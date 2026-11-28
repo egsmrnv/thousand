@@ -9,7 +9,8 @@ import { resolveBarrel } from "./barrel.ts";
 // ##############
 
 export function roundPoints(points: number): number {
-    return Math.ceil((points - 2.5) / 5) * 5;
+    const rounded = Math.ceil((points - 2.5) / 5) * 5;
+    return rounded === 0 ? 0 : rounded;
 }
 
 export function isContractDone(contract: ContractState, player: PlayerState): boolean {

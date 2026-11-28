@@ -63,8 +63,10 @@ export function applyPenalty(game: GameState, player: PlayerState): void {
  * @param rotateDealer - Whether to change the dealer. / Менять ли сдающего.
 */
 export function restartUnplayedRound(game: GameState, rotateDealer: boolean = false): void {
-    let dealerIndex = game.players.findIndex(player => player.id === game.dealerId);
+    if (game.phase === GAME_PHASES.SCORING || game.phase === GAME_PHASES.FINISHED || game.roundResult !== null)
+        throw new Error("Cannot restart a completed round.");
 
+    let dealerIndex = game.players.findIndex(player => player.id === game.dealerId);
     if (dealerIndex === -1)
         throw new Error("Dealer not found.");
 

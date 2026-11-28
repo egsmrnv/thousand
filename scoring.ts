@@ -119,7 +119,7 @@ export function calculateRoundScores(game: GameState): RoundScoreResult {
     const exchange = game.exchange;
 
     // (!) Scoring is available only after a completed round.
-    if (game.phase !== GAME_PHASES.SCORING || contract === null || exchange === null || game.winnerId !== null)
+    if (game.phase !== GAME_PHASES.SCORING || contract === null || exchange === null || game.winnerId !== null || game.roundResult !== null)
         throw new Error("Cannot calculate round scores.");
 
     if (game.currentPlayerId !== null || game.currentTrick.length !== 0)

@@ -74,6 +74,9 @@ export function startRound(game: GameState): void {
     if (game.winnerId !== null)
         throw new Error("The game is already finished.");
 
+    if (game.phase === GAME_PHASES.SCORING && (game.roundResult === null || game.roundResult.roundNumber !== game.roundNumber))
+        throw new Error("The previous round has not been scored.");
+
     let dealerIndex = game.players.findIndex(player => player.id === game.dealerId);
 
     if (dealerIndex === -1)

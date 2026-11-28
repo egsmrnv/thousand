@@ -145,3 +145,33 @@ export type PlayCardResult = {
 } | {
     readonly outcome: 1;
 };
+
+/**
+ * Результат подсчёта очков отдельного игрока (!до бочки).
+ * Player round score (!before barrel).
+ */
+export type PlayerRoundScore = {
+    readonly playerId: number;
+    readonly isActive: boolean;
+    readonly wasOnBarrel: boolean;
+
+    readonly previousPoints: number;
+    readonly baseDelta: number;
+    readonly pointsAfterBase: number;
+
+    readonly boltDelta: number;
+    readonly bolts: number;
+
+    readonly totalPoints: number;
+    readonly barrelAttemptsUsed: number;
+};
+
+/**
+ * Очки всех игроков.
+ * Scores of all players.
+ */
+export type RoundScoreResult = {
+    readonly resigned: boolean;
+    readonly contractDone: boolean;
+    readonly players: readonly PlayerRoundScore[];
+};

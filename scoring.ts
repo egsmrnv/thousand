@@ -1,0 +1,200 @@
+import { GAME_PHASES, BARREL_SCORE, BOLT_PENALTY_LIMIT, PENALTY_POINTS } from "./constants.ts";
+import { getActivePlayers, applyScoreReset } from "./state.ts";
+import type { GameState, PlayerState, ContractState, PlayerRoundScore, RoundScoreResult } from "./types.ts";
+
+// ##############
+// Round scoring and contract results.
+// Подсчёт очков и результатов контракта.
+// ##############
+
+export function roundPoints(points: number): number {
+    return Math.ceil((points - 2.5) / 5) * 5;
+}
+
+export function isContractDone(contract: ContractState, player: PlayerState): boolean {
+    return !contract.resigned && contract.playerId === player.id && player.roundPoints >= contract.amount;
+}
+
+/**
+ * Рассчитывает базовое начисление или списание очков:
+ * - Выполнение или невыполнение контракта.
+ * - Очки соперников.
+ * - Роспись (отказ от) контракта.
+ * - Очки прикупа неиграющему сдающему.
+ *
+ * Calculates the base score adjustment:
+ * - Contract success or failure.
+ * - Opponents' earned points.
+ * - Contract resignation.
+ * - Talon points for the inactive dealer.
+ */
+function calculateBaseDelta(player: PlayerState, contract: ContractState, contractFulfilled: boolean, isActive: boolean, dealerTalonPoints: number): number {
+    // (!) Players on the barrel do not receive regular points.
+    // > Barrel attempts and victory are handled separately.
+    if (player.totalPoints === BARREL_SCORE)
+        return 0;
+
+    // (!) Four-player game:
+    // > The inactive dealer receives original talon points.
+    if (!isActive)
+        return roundPoints(dealerTalonPoints);
+
+    // Contract owner to get or to lose points
+    if (player.id === contract.playerId)
+        return contractFulfilled ? contract.amount : -contract.amount;
+
+    // (!) Contract resignation:
+    // > Each active opponent receives half of the contract.
+    if (contract.resigned)
+        return roundPoints(contract.amount / 2);
+
+    // Regular opponent's earned points
+    return roundPoints(player.roundPoints);
+}
+
+// ##############
+// Bolts and bolt penalties.
+// Болты и штрафы за болты.
+// ##############
+
+/**
+ * Рассчитывает количество болтов и списание очков.
+ * Calculates the bolt count and bolt penalty.
+ *
+ * (!) Does not modify the player state.
+ */
+function calculateBolts(game: GameState, player: PlayerState, isActive: boolean, resigned: boolean): { bolts: number; boltDelta: number } {
+    let bolts = player.bolts;
+
+    // (!) No bolts if:
+    // - Bolts are disabled.
+    // - The player is on the barrel.
+    // - The player is (inactive) dealer.
+    // - The contract was resigned.
+    // - The player won at least one trick.
+    if (!game.rules.enableBolts || player.totalPoints === BARREL_SCORE || !isActive || resigned || player.tricksWon > 0)
+        return {
+            bolts: bolts,
+            boltDelta: 0
+        };
+
+    // Add one bolt
+    bolts++;
+
+    // (!) Three accumulated bolts
+    if (bolts >= BOLT_PENALTY_LIMIT)
+        return {
+            bolts: 0,
+            boltDelta: -PENALTY_POINTS
+        };
+
+    return {
+        bolts: bolts,
+        boltDelta: 0
+    };
+}
+
+// ##############
+// Round results calculation.
+// Расчёт результатов раздачи.
+// ##############
+
+/**
+ * Рассчитывает результаты завершённой раздачи.
+ * - Проверяет выполнение контракта.
+ * - Проверяет самосвал.
+ * - Болты и затем повторно проверяет самосвал.
+ *
+ * Calculates completed round results.
+ * - Checks that contract is completed (done).
+ * - Applies score reset if needed.
+ * - Checks bolts and checks score reset again.
+ *
+ * (!) Does not modify the game state.
+ * (!) Barrel resolution is handled separately.
+ */
+export function calculateRoundScores(game: GameState): RoundScoreResult {
+    const contract = game.contract;
+    const exchange = game.exchange;
+
+    // (!) Scoring is available only after a completed round.
+    if (game.phase !== GAME_PHASES.SCORING || contract === null || exchange === null || game.winnerId !== null)
+        throw new Error("Cannot calculate round scores.");
+
+    if (game.currentPlayerId !== null || game.currentTrick.length !== 0)
+        throw new Error("Round is not completed.");
+
+    const activePlayers = getActivePlayers(game);
+    const contractPlayer = activePlayers.find(player => player.id === contract.playerId);
+
+    if (contractPlayer === undefined)
+        throw new Error("Contract player not found.");
+
+    // (!) Validate the round completion type.
+    if (contract.resigned)
+    {
+        // > A player on the barrel cannot resign.
+        if (contractPlayer.totalPoints === BARREL_SCORE)
+            throw new Error("Cannot resign on the barrel.");
+
+        // > Resignation is allowed only before the first play.
+        if (activePlayers.some(player => player.tricksWon !== 0 || player.roundPoints !== 0))
+            throw new Error("Invalid resignation state.");
+    }
+    else 
+    {
+        // > All active players must have played their cards.
+        if (activePlayers.some(player => player.hand.length !== 0))
+            throw new Error("Not all cards have been played.");
+
+        const expectedTricks = game.players.length === 2 ? 11 : 8;
+
+        const completedTricks = activePlayers.reduce((sum, player) => sum + player.tricksWon, 0);
+
+        if (completedTricks !== expectedTricks)
+            throw new Error("Invalid number of completed tricks.");
+    }
+
+    const contractDone = isContractDone(contract, contractPlayer);
+
+    const activePlayerIds = new Set(activePlayers.map(player => player.id));
+    const players: PlayerRoundScore[] = [];
+
+    for (const player of game.players) {
+        const isActive = activePlayerIds.has(player.id);
+        const wasOnBarrel = player.totalPoints === BARREL_SCORE;
+        const baseDelta = calculateBaseDelta(player, contract, contractDone, isActive, exchange.dealerTalonPoints);
+
+        // Check score reset.
+        const pointsAfterBase = applyScoreReset(player.totalPoints + baseDelta, game.rules.enableScoreReset);
+
+        // Calculate bolts and penalties.
+        const { bolts, boltDelta } = calculateBolts(game, player, isActive, contract.resigned);
+
+        // Check score reset again.
+        const totalPoints = applyScoreReset(pointsAfterBase + boltDelta, game.rules.enableScoreReset);
+
+        // Save the calculated result without modifying the player.
+        players.push({
+            playerId: player.id,
+            isActive: isActive,
+            wasOnBarrel: wasOnBarrel,
+
+            previousPoints: player.totalPoints,
+            baseDelta: baseDelta,
+            pointsAfterBase: pointsAfterBase,
+
+            boltDelta: boltDelta,
+            bolts: bolts,
+
+            totalPoints: totalPoints,
+            barrelAttemptsUsed: player.barrelAttemptsUsed
+        });
+    }
+
+    return {
+        resigned: contract.resigned,
+        contractDone: contractDone,
+        players: players
+    };
+}

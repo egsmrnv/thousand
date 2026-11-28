@@ -19,6 +19,16 @@ export function getActivePlayers(game: GameState): readonly PlayerState[] {
 }
 
 /**
+ * Обнуляет счёт при точном попадании в +/-SCORE_RESET_VALUE (если enableScoreReset=true)
+ */
+export function applyScoreReset(points: number, enabled: boolean): number {
+    if (enabled && Math.abs(points) === SCORE_RESET_VALUE)
+        return 0;
+
+    return points;
+}
+
+/**
  * Применяет штраф к игроку.
  * Applies penalty to a player.
 */
@@ -26,20 +36,16 @@ export function applyPenalty(game: GameState, player: PlayerState): void {
     if (!game.rules.enablePenalties)
         return;
 
-    if (player.totalPoints === BARREL_SCORE) {
+    if (player.totalPoints === BARREL_SCORE)
+    {
         player.totalPoints -= BARREL_PENALTY_POINTS;
         player.barrelAttemptsUsed = 0;
     }
-    else {
+    else
         player.totalPoints -= PENALTY_POINTS;
-    }
 
     // Score reset (+/- 555)
-    if (
-        game.rules.enableScoreReset &&
-        Math.abs(player.totalPoints) === SCORE_RESET_VALUE
-    )
-        player.totalPoints = 0;
+    player.totalPoints = applyScoreReset(player.totalPoints, game.rules.enableScoreReset);
 }
 
 /**

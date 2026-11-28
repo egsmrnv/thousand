@@ -50,7 +50,7 @@ export function getMaxContract(game: GameState, playerId: number): number | null
         return null;
 
     // (!) Losing a marriage during the exchange does not cancel or modify the winning bid.
-    // > The player "remains responsible for fulfilling the contract" - not so seriously for this game, but like so LoL :).
+    // > The player "remains responsible for submiting the contract" - not so seriously for this game, but like so LoL :).
     return Math.max(minContract, getMaxBid(player.hand, game.rules));
 }
 

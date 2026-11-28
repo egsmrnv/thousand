@@ -12,9 +12,9 @@ At tables of three or four, three players take part in each deal. At a four-play
 
 At a two-player table, each player receives ten cards and there are two face-down talons of two cards each. The auction winner chooses one blindly and gives one card to the opponent. Eleven two-card tricks follow. The winner of the last trick also earns the card points of the remaining talon, without marriage bonuses. The same bidding limits and barrel rules apply. [Two-player rules](./RULES.md#21-игра-вдвоём-с-двумя-прикупами).
 
-The final contract cannot be lower than the winning bid, even if a marriage is lost during the exchange. The player remains responsible for fulfilling the contract; losing a marriage is not a penalty.
+The final contract cannot be lower than the winning bid, even if a marriage is lost during the exchange. The player remains responsible for submiting the contract; losing a marriage is not a penalty.
 
-At 880 a player enters the *barrel*. They can still bid below 120, but their final contract must be at least 120 and at least their winning bid. They have three attempts to win the auction and fulfil the contract in the same deal. [Rules v1.3 and a worked deal (in Russian)](./RULES.md#пример-одной-раздачи)
+At 880 a player enters the *barrel*. They can still bid below 120, but their final contract must be at least 120 and at least their winning bid. They have three attempts to win the auction and submit the contract in the same deal. [Rules v1.3 and a worked deal (in Russian)](./RULES.md#пример-одной-раздачи)
 
 ### What works today
 

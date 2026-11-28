@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createGame, startRound, cutDeck } from '../thousand_game_engine.ts';
-import { restartUnplayedRound } from '../state.ts';
-import { canExchangeCards, exchangeCards } from '../exchange.ts';
-import { challengeBid } from '../bidding.ts';
-import { declareContract, resignContract } from '../contract.ts';
-import { playCard } from '../tricks.ts';
-import { scoreRound } from '../scoring.ts';
-import { GAME_PHASES, RANKS, SUITS } from '../constants.ts';
-import { createGameRules } from '../settings.ts';
+import {
+    createGame, startRound, cutDeck,
+    canExchangeCards, exchangeCards,
+    challengeBid,
+    declareContract, resignContract,
+    playCard,
+    scoreRound,
+    GAME_PHASES, RANKS, SUITS,
+    createGameRules
+} from 'thousand-game';
+import { restartUnplayedRound } from '../src/engine/state.ts';
 import { expectUnchanged, finishExchange, takeWinningTalon } from './fixtures.mjs';
 
 test('createGame rejects unsupported table sizes at the entry point', () => {

@@ -53,23 +53,32 @@ The next playable milestone is a small command-line client. The browser client w
 
 ### Where to work
 
-Start with [thousand_game_engine.ts](./thousand_game_engine.ts) and follow `createGame()`, `startRound()` and `cutDeck()` to see how the game changes state. Shared state operations live in [state.ts](./state.ts): `getActivePlayers()`, `applyScoreReset()`, `applyPenalty()` and `restartUnplayedRound()`. The engine and other gameplay modules import them directly; `state.ts` does not import the engine. Import card, deck, bidding, exchange, contract, trick and scoring operations directly from the modules below.
+Game rules live in [src/engine](./src/engine). The [src/cli](./src/cli) directory is reserved for the interactive command-line client. Clients and the simulator access the engine through one public entry point. From a module in this project:
+
+```ts
+import { createGame, startRound } from "thousand-game";
+
+const game = createGame(3);
+startRound(game);
+```
+
+The package name resolves to [src/engine/index.ts](./src/engine/index.ts), which exports game actions, queries, settings, constants and types. Within the engine, modules import their dependencies directly.
 
 | Module | What belongs here |
 | --- | --- |
-| [constants.ts](./constants.ts) | Suits, ranks, card and marriage values, phases and fixed thresholds. |
-| [settings.ts](./settings.ts) | House rules, defaults and per-game overrides (`createGameRules`). |
-| [types.ts](./types.ts) | Shared types such as `Card`, `PlayedCard` and `GameState`. |
-| [state.ts](./state.ts) | Active players, score reset, standard penalties and restarting a cancelled round. |
-| [thousand_game_engine.ts](./thousand_game_engine.ts) | Game initialization, starting a round, cutting, dealing, hand-based redeals and protection against skipping scoring. |
-| [cards.ts](./cards.ts) | Card points and combinations in a hand. `findMarriages()` finds king–queen pairs. |
-| [deck.ts](./deck.ts) | Create, validate, shuffle and deal a deck. `dealCards()` returns hands and one or two talons. |
-| [bidding.ts](./bidding.ts) | Bid limits, opening and finishing the auction, raising, passing and challenging bids. |
-| [exchange.ts](./exchange.ts) | Taking and showing the selected talon, weak-talon redeals and exchanging cards. |
-| [contract.ts](./contract.ts) | Final contract limits, validation, declaration and resignation. |
-| [tricks.ts](./tricks.ts) | Legal moves, card play, marriage declarations, trick completion and DangerZone. |
-| [scoring.ts](./scoring.ts) | Rounding, contract results, resignation, dealer points, bolts, score reset and one-time recording of round results. |
-| [barrel.ts](./barrel.ts) | Barrel entry, attempts, displacement, simultaneous entry and victory resolution. |
+| [constants.ts](./src/engine/constants.ts) | Suits, ranks, card and marriage values, phases and fixed thresholds. |
+| [settings.ts](./src/engine/settings.ts) | House rules, defaults and per-game overrides (`createGameRules`). |
+| [types.ts](./src/engine/types.ts) | Shared types such as `Card`, `PlayedCard` and `GameState`. |
+| [state.ts](./src/engine/state.ts) | Active players, score reset, standard penalties and restarting a cancelled round. |
+| [engine.ts](./src/engine/engine.ts) | Game initialization, starting a round, cutting, dealing, hand-based redeals and protection against skipping scoring. |
+| [cards.ts](./src/engine/cards.ts) | Card points and combinations in a hand. `findMarriages()` finds king–queen pairs. |
+| [deck.ts](./src/engine/deck.ts) | Create, validate, shuffle and deal a deck. `dealCards()` returns hands and one or two talons. |
+| [bidding.ts](./src/engine/bidding.ts) | Bid limits, opening and finishing the auction, raising, passing and challenging bids. |
+| [exchange.ts](./src/engine/exchange.ts) | Taking and showing the selected talon, weak-talon redeals and exchanging cards. |
+| [contract.ts](./src/engine/contract.ts) | Final contract limits, validation, declaration and resignation. |
+| [tricks.ts](./src/engine/tricks.ts) | Legal moves, card play, marriage declarations, trick completion and DangerZone. |
+| [scoring.ts](./src/engine/scoring.ts) | Rounding, contract results, resignation, dealer points, bolts, score reset and one-time recording of round results. |
+| [barrel.ts](./src/engine/barrel.ts) | Barrel entry, attempts, displacement, simultaneous entry and victory resolution. |
 
 [Rules and reference scenarios](./RULES.md#18-контрольные-сценарии) give the expected results for individual plays and deals.
 
@@ -132,23 +141,32 @@ npm run simulate -- 1 10
 
 ### Файлы проекта
 
-Начните с [thousand_game_engine.ts](./thousand_game_engine.ts). По функциям `createGame()`, `startRound()` и `cutDeck()` можно проследить, как меняется состояние партии. Общие операции с состоянием находятся в [state.ts](./state.ts): `getActivePlayers()`, `applyScoreReset()`, `applyPenalty()` и `restartUnplayedRound()`. Движок и игровые модули импортируют их напрямую; `state.ts` не импортирует движок. Функции для работы с картами, колодой, торгами, обменом, контрактом, взятками и подсчётом очков импортируйте напрямую из модулей ниже.
+Игровые правила находятся в [src/engine](./src/engine). Каталог [src/cli](./src/cli) отведён под интерактивный консольный клиент. Клиенты и симулятор обращаются к движку через единую точку входа. Пример для модуля внутри проекта:
+
+```ts
+import { createGame, startRound } from "thousand-game";
+
+const game = createGame(3);
+startRound(game);
+```
+
+Имя пакета ведёт в [src/engine/index.ts](./src/engine/index.ts). Оттуда доступны игровые команды, проверки, настройки, константы и типы. Внутри движка модули импортируют зависимости напрямую.
 
 | Модуль | Что в нём искать |
 | --- | --- |
-| [constants.ts](./constants.ts) | Масти, ранги, стоимость карт и марьяжей, фазы и фиксированные пороги. |
-| [settings.ts](./settings.ts) | Договорные правила, стандартные значения и настройки отдельной партии (`createGameRules`). |
-| [types.ts](./types.ts) | Общие типы, в том числе `Card`, `PlayedCard` и `GameState`. |
-| [state.ts](./state.ts) | Активные игроки, самосвал, стандартные штрафы и перезапуск отменённой раздачи. |
-| [thousand_game_engine.ts](./thousand_game_engine.ts) | Создание партии, начало раздачи, снятие, раздача карт, пересдача по руке и защита от пропуска подсчёта. |
-| [cards.ts](./cards.ts) | Карточные очки и комбинации в руке. Например, `findMarriages()` находит пары из короля и дамы. |
-| [deck.ts](./deck.ts) | Создание, проверка, перемешивание и раздача колоды. `dealCards()` возвращает руки и один или два прикупа. |
-| [bidding.ts](./bidding.ts) | Предел ставки, начало и завершение торгов, повышение, пас и оспаривание ставки. |
-| [exchange.ts](./exchange.ts) | Получение и показ выбранного прикупа, пересдача по слабому прикупу и обмен картами. |
-| [contract.ts](./contract.ts) | Границы окончательного заказа, проверка, объявление и роспись контракта. |
-| [tricks.ts](./tricks.ts) | Допустимые ходы, розыгрыш карт, объявление марьяжей, завершение взяток и DangerZone. |
-| [scoring.ts](./scoring.ts) | Округление, результаты контракта, роспись, очки сдающего, болты, самосвал и однократная запись итогов. |
-| [barrel.ts](./barrel.ts) | Вход на бочку, попытки, вытеснение, одновременное попадание и победа. |
+| [constants.ts](./src/engine/constants.ts) | Масти, ранги, стоимость карт и марьяжей, фазы и фиксированные пороги. |
+| [settings.ts](./src/engine/settings.ts) | Договорные правила, стандартные значения и настройки отдельной партии (`createGameRules`). |
+| [types.ts](./src/engine/types.ts) | Общие типы, в том числе `Card`, `PlayedCard` и `GameState`. |
+| [state.ts](./src/engine/state.ts) | Активные игроки, самосвал, стандартные штрафы и перезапуск отменённой раздачи. |
+| [engine.ts](./src/engine/engine.ts) | Создание партии, начало раздачи, снятие, раздача карт, пересдача по руке и защита от пропуска подсчёта. |
+| [cards.ts](./src/engine/cards.ts) | Карточные очки и комбинации в руке. Например, `findMarriages()` находит пары из короля и дамы. |
+| [deck.ts](./src/engine/deck.ts) | Создание, проверка, перемешивание и раздача колоды. `dealCards()` возвращает руки и один или два прикупа. |
+| [bidding.ts](./src/engine/bidding.ts) | Предел ставки, начало и завершение торгов, повышение, пас и оспаривание ставки. |
+| [exchange.ts](./src/engine/exchange.ts) | Получение и показ выбранного прикупа, пересдача по слабому прикупу и обмен картами. |
+| [contract.ts](./src/engine/contract.ts) | Границы окончательного заказа, проверка, объявление и роспись контракта. |
+| [tricks.ts](./src/engine/tricks.ts) | Допустимые ходы, розыгрыш карт, объявление марьяжей, завершение взяток и DangerZone. |
+| [scoring.ts](./src/engine/scoring.ts) | Округление, результаты контракта, роспись, очки сдающего, болты, самосвал и однократная запись итогов. |
+| [barrel.ts](./src/engine/barrel.ts) | Вход на бочку, попытки, вытеснение, одновременное попадание и победа. |
 
 В [контрольных сценариях](./RULES.md#18-контрольные-сценарии) можно сверить ожидаемый результат хода или раздачи.
 

@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
-import { GAME_PHASES } from '../constants.ts';
-import { createDeck } from '../deck.ts';
-import { getCardId } from '../cards.ts';
-import { createGameRules } from '../settings.ts';
-import { createGame, startRound, cutDeck, dealRound } from '../thousand_game_engine.ts';
-import { startBidding, passBid, raiseBid } from '../bidding.ts';
-import { takeTalon, exchangeCards } from '../exchange.ts';
-import { getActivePlayers } from '../state.ts';
+import {
+    GAME_PHASES,
+    getCardId,
+    createGameRules,
+    createGame, startRound, cutDeck, dealRound,
+    startBidding, passBid, raiseBid,
+    takeTalon, exchangeCards,
+    getActivePlayers
+} from 'thousand-game';
+import { createDeck } from '../src/engine/deck.ts';
 
 // Arrange the actual deck before cutting. dealRound() still distributes all 24 cards.
 export function dealWithTalon(game, tail = []) {

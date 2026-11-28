@@ -151,7 +151,7 @@
 
 Пересдачу по слабому прикупу может потребовать только победитель торгов после получения прикупа и до передачи первой карты сопернику. Вдвоём он проверяет только две карты выбранного прикупа. Например, если в выбранном прикупе K♥ и 9♣, это 4 очка и победитель вправе потребовать пересдачу. Если в нём Q♥ и J♣, это ровно 5 очков и права на пересдачу по прикупу нет.
 
-В движке пересдача по руке доступна после раздачи карт до торгов (`requestRedeal()`). По слабому прикупу пересдача доступна после `takeTalon()` и до завершения `exchangeCards()` (`requestTalonRedeal()` в [exchange.ts](./exchange.ts)). Обе функции начинают новую сдачу с тем же сдающим.
+В движке пересдача по руке доступна после раздачи карт до торгов (`requestRedeal()`). По слабому прикупу пересдача доступна после `takeTalon()` и до завершения `exchangeCards()` (`requestTalonRedeal()` в [exchange.ts](./src/engine/exchange.ts)). Обе функции начинают новую сдачу с тем же сдающим.
 
 Пересдача не считается сыгранной раздачей, не расходует попытку на бочке и не начисляет болты. Пересдачу по составу или стоимости руки можно требовать только до начала торгов. После получения прикупа проверяют исключительно выбранный прикуп, а не изменившуюся руку. При обычной пересдаче сдающий не меняется.
 
@@ -522,7 +522,7 @@ const canBluff = rules.enablePenalties && rules.allowBidBluff;
 5. В остальных случаях определить расход попытки прежнего владельца и полный набор новых претендентов на бочку. При одном претенденте он занимает бочку, прежний владелец (если есть) получает 760. При нескольких претендентах все они и прежний владелец получают 760. Если претендентов нет, прежний владелец сохраняет бочку, кроме случая исчерпания попыток. При совпадении причин слёта не применять повторное списание.
 6. Записать итоговый счёт, счётчики, победителя и статус завершения одновременно. Новую раздачу можно начинать только после успешной однократной записи итогов.
 
-Этот порядок реализован в `calculateRoundScores()` и `scoreRound()` из [scoring.ts](./scoring.ts) и `resolveBarrel()` из [barrel.ts](./barrel.ts); шаги базового начисления и болтов считаются отдельными официальными изменениями общего счёта для самосвала, а не промежуточными карточными очками.
+Этот порядок реализован в `calculateRoundScores()` и `scoreRound()` из [scoring.ts](./src/engine/scoring.ts) и `resolveBarrel()` из [barrel.ts](./src/engine/barrel.ts); шаги базового начисления и болтов считаются отдельными официальными изменениями общего счёта для самосвала, а не промежуточными карточными очками.
 
 ## 16. Константы и настройки
 
@@ -530,7 +530,7 @@ const canBluff = rules.enablePenalties && rules.allowBidBluff;
 
 ### 16.1. `constants.ts`
 
-В таблице приведены игровые величины. Фазы партии перечислены в `GAME_PHASES` в [constants.ts](./constants.ts).
+В таблице приведены игровые величины. Фазы партии перечислены в `GAME_PHASES` в [constants.ts](./src/engine/constants.ts).
 
 | Идентификатор | Значение | Назначение |
 |---|---|---|
@@ -591,14 +591,14 @@ const canBluff = rules.enablePenalties && rules.allowBidBluff;
 
 | Механика | Модуль и функции |
 |---|---|
-| Случайный первый сдающий, снятие, раздача и пересдача по руке, включая порог 28 для десятикарточной руки | [thousand_game_engine.ts](./thousand_game_engine.ts): `createGame()`, `startRound()`, `cutDeck()`, `dealRound()`, `canRequestRedeal()`, `requestRedeal()` |
-| Ограничение необоснованной ставки 320 очками и оспаривание блефа | [bidding.ts](./bidding.ts): `canRaiseBid()`, `challengeBid()`; [constants.ts](./constants.ts): `MAX_BLUFF_BID` |
-| Выбор и видимость прикупа, пересдача по прикупу, обмен и сохранение очков сдающего | [exchange.ts](./exchange.ts): `takeTalon()`, `getVisibleTalon()`, `requestTalonRedeal()`, `exchangeCards()` |
-| Окончательный заказ и роспись | [contract.ts](./contract.ts): `declareContract()`, `resignContract()` |
-| Допустимые ходы, марьяжи, взятки, оставшийся прикуп вдвоём и отмена раздачи в DangerZone | [tricks.ts](./tricks.ts): `getPlayerLegalMoves()`, `canPlayCard()`, `canDeclareMarriageOnPlay()`, `playCard()`, `finishTrick()` |
-| Контракт, округление, роспись, очки сдающего, болты и самосвал | [scoring.ts](./scoring.ts): `roundPoints()`, `isContractDone()`, `calculateRoundScores()`; [state.ts](./state.ts): `applyScoreReset()` |
-| Бочка, попытки, вытеснение, одновременное попадание и победа | [barrel.ts](./barrel.ts): `resolveBarrel()` |
-| Однократная запись итогов и запрет начала новой раздачи до подсчёта | [scoring.ts](./scoring.ts): `scoreRound()`; [thousand_game_engine.ts](./thousand_game_engine.ts): `startRound()`; [types.ts](./types.ts): `GameState.roundResult` |
+| Случайный первый сдающий, снятие, раздача и пересдача по руке, включая порог 28 для десятикарточной руки | [engine.ts](./src/engine/engine.ts): `createGame()`, `startRound()`, `cutDeck()`, `dealRound()`, `canRequestRedeal()`, `requestRedeal()` |
+| Ограничение необоснованной ставки 320 очками и оспаривание блефа | [bidding.ts](./src/engine/bidding.ts): `canRaiseBid()`, `challengeBid()`; [constants.ts](./src/engine/constants.ts): `MAX_BLUFF_BID` |
+| Выбор и видимость прикупа, пересдача по прикупу, обмен и сохранение очков сдающего | [exchange.ts](./src/engine/exchange.ts): `takeTalon()`, `getVisibleTalon()`, `requestTalonRedeal()`, `exchangeCards()` |
+| Окончательный заказ и роспись | [contract.ts](./src/engine/contract.ts): `declareContract()`, `resignContract()` |
+| Допустимые ходы, марьяжи, взятки, оставшийся прикуп вдвоём и отмена раздачи в DangerZone | [tricks.ts](./src/engine/tricks.ts): `getPlayerLegalMoves()`, `canPlayCard()`, `canDeclareMarriageOnPlay()`, `playCard()`, `finishTrick()` |
+| Контракт, округление, роспись, очки сдающего, болты и самосвал | [scoring.ts](./src/engine/scoring.ts): `roundPoints()`, `isContractDone()`, `calculateRoundScores()`; [state.ts](./src/engine/state.ts): `applyScoreReset()` |
+| Бочка, попытки, вытеснение, одновременное попадание и победа | [barrel.ts](./src/engine/barrel.ts): `resolveBarrel()` |
+| Однократная запись итогов и запрет начала новой раздачи до подсчёта | [scoring.ts](./src/engine/scoring.ts): `scoreRound()`; [engine.ts](./src/engine/engine.ts): `startRound()`; [types.ts](./src/engine/types.ts): `GameState.roundResult` |
 
 `calculateRoundScores()` и `resolveBarrel()` рассчитывают результат без изменения состояния партии. После последней взятки или росписи необходимо явно вызвать `scoreRound(game)` в фазе `SCORING`. Функция сохраняет `roundResult`, записывает очки и счётчики, при победе переводит игру в `FINISHED`. Если победителя нет, следующая раздача начинается через `startRound(game)` после записи итогов.
 
@@ -712,8 +712,8 @@ const canBluff = rules.enablePenalties && rules.allowBidBluff;
 
 ## Источники
 
-- Игровые величины и настройки партии приведены в [constants.ts](./constants.ts) и [settings.ts](./settings.ts). Начало раздачи и снятие колоды реализованы в [thousand_game_engine.ts](./thousand_game_engine.ts).
-- Получение прикупа, проверка его видимости, пересдача по слабому прикупу и обмен картами реализованы в [exchange.ts](./exchange.ts).
-- Объявление окончательного контракта и переход при росписи описаны в [contract.ts](./contract.ts).
-- Допустимость хода, марьяжи, взятки и DangerZone реализованы в [tricks.ts](./tricks.ts).
-- Подсчёт очков и запись результатов находятся в [scoring.ts](./scoring.ts), обработка бочки и победы — в [barrel.ts](./barrel.ts), общие операции с состоянием и самосвал — в [state.ts](./state.ts).
+- Игровые величины и настройки партии приведены в [constants.ts](./src/engine/constants.ts) и [settings.ts](./src/engine/settings.ts). Начало раздачи и снятие колоды реализованы в [engine.ts](./src/engine/engine.ts).
+- Получение прикупа, проверка его видимости, пересдача по слабому прикупу и обмен картами реализованы в [exchange.ts](./src/engine/exchange.ts).
+- Объявление окончательного контракта и переход при росписи описаны в [contract.ts](./src/engine/contract.ts).
+- Допустимость хода, марьяжи, взятки и DangerZone реализованы в [tricks.ts](./src/engine/tricks.ts).
+- Подсчёт очков и запись результатов находятся в [scoring.ts](./src/engine/scoring.ts), обработка бочки и победы — в [barrel.ts](./src/engine/barrel.ts), общие операции с состоянием и самосвал — в [state.ts](./src/engine/state.ts).

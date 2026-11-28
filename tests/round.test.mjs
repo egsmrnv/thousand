@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { GAME_PHASES, RANKS, SUITS } from '../constants.ts';
-import { createDeck } from '../deck.ts';
-import { getCardsPoints } from '../cards.ts';
-import { createGameRules } from '../settings.ts';
-import { createGame, startRound, cutDeck, requestRedeal, canRequestRedeal } from '../thousand_game_engine.ts';
-import { startBidding, passBid, raiseBid, challengeBid, getMaxBid } from '../bidding.ts';
-import { canRequestTalonRedeal, requestTalonRedeal, getVisibleTalon, takeTalon, exchangeCards } from '../exchange.ts';
-import { getMinContract, canDeclareContract, canResignContract, declareContract, resignContract } from '../contract.ts';
-import { getPlayerLegalMoves, playCard } from '../tricks.ts';
-import { calculateRoundScores, scoreRound } from '../scoring.ts';
+import {
+    GAME_PHASES, RANKS, SUITS,
+    getCardsPoints,
+    createGameRules,
+    createGame, startRound, cutDeck, requestRedeal, canRequestRedeal,
+    startBidding, passBid, raiseBid, challengeBid, getMaxBid,
+    canRequestTalonRedeal, requestTalonRedeal, getVisibleTalon, takeTalon, exchangeCards,
+    getMinContract, canDeclareContract, canResignContract, declareContract, resignContract,
+    getPlayerLegalMoves, playCard,
+    calculateRoundScores, scoreRound
+} from 'thousand-game';
+import { createDeck } from '../src/engine/deck.ts';
 import { dealWithTalon, expectUnchanged, finishExchange, takeWinningTalon } from './fixtures.mjs';
 
 const card = (suit, rank) => ({ suit, rank });

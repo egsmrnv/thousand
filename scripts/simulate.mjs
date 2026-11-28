@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
-import { GAME_PHASES, BID_STEP, MARRIAGE_ACE_POINTS, RANKS, WIN_SCORE } from '../constants.ts';
-import { getCardsPoints, getMarriagePoints } from '../cards.ts';
-import { validateDeck, validateDeal } from '../deck.ts';
-import { createGameRules } from '../settings.ts';
-import { createGame, startRound, cutDeck, dealRound } from '../thousand_game_engine.ts';
-import { getActivePlayers } from '../state.ts';
-import { startBidding, raiseBid, canRaiseBid, passBid } from '../bidding.ts';
-import { takeTalon, exchangeCards } from '../exchange.ts';
-import { getMinContract, declareContract } from '../contract.ts';
-import { getPlayerLegalMoves, canDeclareMarriageOnPlay, playCard } from '../tricks.ts';
-import { scoreRound } from '../scoring.ts';
+import {
+    GAME_PHASES, BID_STEP, MARRIAGE_ACE_POINTS, RANKS, WIN_SCORE,
+    getCardsPoints, getMarriagePoints,
+    validateDeck, validateDeal,
+    createGameRules,
+    createGame, startRound, cutDeck, dealRound,
+    getActivePlayers,
+    startBidding, raiseBid, canRaiseBid, passBid,
+    takeTalon, exchangeCards,
+    getMinContract, declareContract,
+    getPlayerLegalMoves, canDeclareMarriageOnPlay, playCard,
+    scoreRound
+} from 'thousand-game';
 
 function seededRandom(seed) {
     let state = seed >>> 0;

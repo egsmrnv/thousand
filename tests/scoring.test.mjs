@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { GAME_PHASES } from '../constants.ts';
-import { declareContract, resignContract } from '../contract.ts';
-import { calculateRoundScores, scoreRound } from '../scoring.ts';
+import {
+    GAME_PHASES,
+    declareContract, resignContract,
+    calculateRoundScores, scoreRound
+} from 'thousand-game';
 import { expectUnchanged, finishExchange, takeWinningTalon } from './fixtures.mjs';
 
 // Enter play through the same auction and exchange as a real deal.

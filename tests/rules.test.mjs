@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { GAME_PHASES, RANKS, SUITS } from '../constants.ts';
-import { createDeck, validateDeck } from '../deck.ts';
-import { getCardsPoints, getCardsPointsWithMarriages } from '../cards.ts';
-import { createGameRules } from '../settings.ts';
-import { createGame, canRequestRedeal } from '../thousand_game_engine.ts';
-import { canRaiseBid, getMaxBid } from '../bidding.ts';
-import { getLegalMoves, canDeclareMarriage } from '../tricks.ts';
-import { roundPoints } from '../scoring.ts';
-import { applyScoreReset } from '../state.ts';
+import { GAME_PHASES, RANKS, SUITS } from '../src/engine/constants.ts';
+import { createDeck, validateDeck } from '../src/engine/deck.ts';
+import { getCardsPoints, getCardsPointsWithMarriages } from '../src/engine/cards.ts';
+import { createGameRules } from '../src/engine/settings.ts';
+import { createGame, canRequestRedeal } from '../src/engine/engine.ts';
+import { canRaiseBid, getMaxBid } from '../src/engine/bidding.ts';
+import { getLegalMoves, canDeclareMarriage } from '../src/engine/tricks.ts';
+import { roundPoints } from '../src/engine/scoring.ts';
+import { applyScoreReset } from '../src/engine/state.ts';
 
 const { NINE, JACK, QUEEN, KING, TEN, ACE } = RANKS;
 const { HEARTS, CLUBS, SPADES, DIAMONDS } = SUITS;

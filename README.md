@@ -1,4 +1,4 @@
-# Thousand
+# Thousand [![Engine CI](https://github.com/egsmrnv/thousand/actions/workflows/ci.yml/badge.svg)](https://github.com/egsmrnv/thousand/actions/workflows/ci.yml)
 
 [English](#english) · [Русская версия](#русская-версия)
 

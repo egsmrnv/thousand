@@ -12,42 +12,51 @@ At tables of three or four, three players take part in each deal. At a four-play
 
 At a two-player table, each player receives ten cards and there are two face-down talons of two cards each. The auction winner chooses one blindly and gives one card to the opponent. Eleven two-card tricks follow. The winner of the last trick also earns the card points of the remaining talon, without marriage bonuses. The same bidding limits and barrel rules apply. [Two-player rules](./RULES.md#21-игра-вдвоём-с-двумя-прикупами).
 
-The final contract cannot be lower than the winning bid, even if a marriage is lost during the exchange. The player remains responsible for submiting the contract; losing a marriage is not a penalty.
+The final contract cannot be lower than the winning bid, even if a marriage is lost during the exchange. The player remains responsible for fulfilling the contract; losing a marriage is not a penalty.
 
-At 880 a player enters the *barrel*. They can still bid below 120, but their final contract must be at least 120 and at least their winning bid. They have three attempts to win the auction and submit the contract in the same deal. [Rules v1.3 and a worked deal (in Russian)](./RULES.md#пример-одной-раздачи)
+At 880 a player enters the *barrel*. They can still bid below 120, but their final contract must be at least 120 and at least their winning bid. They have three attempts to win the auction and fulfil the contract in the same deal. [Rules v1.3 and a worked deal (in Russian)](./RULES.md#пример-одной-раздачи)
 
 ### What works today
+
+The core TypeScript engine is implemented through the end of a game (tasks 40–42). This is an implementation milestone, not a tested release. Automated verification against the rules is the next step.
 
 - `createGame()` initializes two, three or four players at round zero in `WAITING`. Scores start at zero, hands are empty, and the first dealer is chosen at random.
 - `startRound()` shuffles the deck and assigns the cutter. After scoring, the next player deals. `cutDeck()` handles retries and penalties, then moves the game to `DEALING` on a successful cut.
 - At tables of two, three or four, `dealRound()` assigns hands and the talon (two talons for two players). A player may request a redeal on hand-based grounds (including fewer than 14 points in a seven-card hand or fewer than 28 in a ten-card hand). `startBidding()` opens at 100, `raiseBid()` advances the auction, `passBid()` passes and finishes the auction when one bidder remains, and `challengeBid()` checks the latest raise when bluffing and penalties are enabled. An unsupported bid is capped at 320. A confirmed bluff penalizes the bidder and restarts the deal with the next dealer.
 - The winner uses `takeTalon()` to take the talon or choose one of two in a two-player game. `getVisibleTalon()` applies the auction’s visibility rule or the `alwaysRevealTalon` setting. At a four-player table, the engine saves the original talon value for the dealer’s later scoring.
 - With redeals enabled, the winner can use `requestTalonRedeal()` after taking a talon worth fewer than five card points. If play continues, the winner uses `exchangeCards()` to give one card to each active opponent and advance to `CONTRACT`.
-- `getMinContract()` and `getMaxContract()` determine the final contract range after the exchange, including the barrel minimum and the winning bid. `canDeclareContract()` validates the amount in steps of five; `declareContract()` stores it separately from the auction bid and advances to `PLAYING`, with the winner leading the first trick. `canResignContract()` and `resignContract()` allow resignation before the first card is played, except on the barrel. Resignation moves the deal to `SCORING`; score settlement is not implemented yet.
+- `getMinContract()` and `getMaxContract()` determine the final contract range after the exchange, including the barrel minimum and the winning bid. `canDeclareContract()` validates the amount in steps of five; `declareContract()` stores it separately from the auction bid and advances to `PLAYING`, with the winner leading the first trick. `canResignContract()` and `resignContract()` allow resignation before the first card is played, except on the barrel. Resignation moves the deal to `SCORING` without playing tricks.
 - With `createGameRules({ enableDrums: true })`, each player starts with three drums. A successful redeal request based on either the hand or the talon spends one drum. The option is off by default. [Redeal rules (in Russian)](./RULES.md#41-барабаны)
-- Individual functions can deal and validate hands, detect marriages, find legal moves and determine a trick’s winner and points.
+- `getPlayerLegalMoves()` and `canPlayCard()` check moves against the current game state. `canDeclareMarriageOnPlay()` checks the right to declare a marriage, and `playCard()` applies the move, updates trump and marriage points when applicable, and completes tricks. The last trick moves the deal to `SCORING`; in a two-player game its winner also receives the remaining talon's card points.
+- With both `enablePenalties` and `enableDangerZone` enabled, an illegal attempt to play a card from the current active player's own hand incurs a standard penalty, cancels the deal and passes the deal to the next dealer. Ordinary illegal moves are rejected without scoring; network replay and stale-command protection belong to the future multiplayer layer.
+- `calculateRoundScores()` computes contract success or failure from unrounded points, opponent and resignation payouts, the four-player dealer's original talon value, rounding, bolts and exact ±555 score resets. It does not modify the game state.
+- `resolveBarrel()` resolves entry, attempts, displacement, simultaneous entry and victory using the calculated results of all players. `scoreRound()` commits the final scores and counters once, stores `roundResult`, and moves the game to `FINISHED` if someone wins. Otherwise `startRound()` can begin the next deal only after the result has been recorded.
+
+After the last trick or `resignContract()`, call `scoreRound(game)` explicitly while the game is in `SCORING`. Read its returned result (also stored in `game.roundResult`) before calling `startRound(game)` if the game has not finished.
 
 ### Roadmap
 
-Next come playing tricks, declaring marriages during play and enforcing DangerZone (already present as a setting). Scoring will include the dealer’s original talon value at a four-player table and the remaining talon’s card points for the winner of the last trick in a two-player game. Later milestones include automated tests, a React client with animated SVG cards, computer opponents and online play.
+The next milestone is verification of the core engine: configure TypeScript and the test runner, add unit and integration tests based on [the reference scenarios](./RULES.md#18-контрольные-сценарии), and simulate full games for two, three and four players. A small command-line client can then make the engine playable before the browser interface. Later milestones include a React client with animated SVG cards, computer opponents and online play with server-side validation.
 
 ### Where to work
 
-Start with [thousand_game_engine.ts](./thousand_game_engine.ts) and follow `createGame()`, `startRound()` and `cutDeck()` to see how the game changes state. Shared state operations live in [state.ts](./state.ts): `getActivePlayers()`, `applyPenalty()` and `restartUnplayedRound()`. The engine and other gameplay modules import them directly; `state.ts` does not import the engine. Import card, deck, bidding, exchange, contract and trick operations directly from the modules below.
+Start with [thousand_game_engine.ts](./thousand_game_engine.ts) and follow `createGame()`, `startRound()` and `cutDeck()` to see how the game changes state. Shared state operations live in [state.ts](./state.ts): `getActivePlayers()`, `applyScoreReset()`, `applyPenalty()` and `restartUnplayedRound()`. The engine and other gameplay modules import them directly; `state.ts` does not import the engine. Import card, deck, bidding, exchange, contract, trick and scoring operations directly from the modules below.
 
 | Module | What belongs here |
 | --- | --- |
 | [constants.ts](./constants.ts) | Suits, ranks, card and marriage values, phases and fixed thresholds. |
 | [settings.ts](./settings.ts) | House rules, defaults and per-game overrides (`createGameRules`). |
 | [types.ts](./types.ts) | Shared types such as `Card`, `PlayedCard` and `GameState`. |
-| [state.ts](./state.ts) | Active players, standard penalties and restarting an unplayed or cancelled round. |
-| [thousand_game_engine.ts](./thousand_game_engine.ts) | Game initialization, starting a round, cutting, dealing and hand-based redeals. |
+| [state.ts](./state.ts) | Active players, score reset, standard penalties and restarting a cancelled round. |
+| [thousand_game_engine.ts](./thousand_game_engine.ts) | Game initialization, starting a round, cutting, dealing, hand-based redeals and protection against skipping scoring. |
 | [cards.ts](./cards.ts) | Card points and combinations in a hand. `findMarriages()` finds king–queen pairs. |
 | [deck.ts](./deck.ts) | Create, validate, shuffle and deal a deck. `dealCards()` returns hands and one or two talons. |
 | [bidding.ts](./bidding.ts) | Bid limits, opening and finishing the auction, raising, passing and challenging bids. |
 | [exchange.ts](./exchange.ts) | Taking and showing the selected talon, weak-talon redeals and exchanging cards. |
 | [contract.ts](./contract.ts) | Final contract limits, validation, declaration and resignation. |
-| [tricks.ts](./tricks.ts) | Which card can be played, whether a marriage can be declared on that play, and who wins the trick. |
+| [tricks.ts](./tricks.ts) | Legal moves, card play, marriage declarations, trick completion and DangerZone. |
+| [scoring.ts](./scoring.ts) | Rounding, contract results, resignation, dealer points, bolts, score reset and one-time recording of round results. |
+| [barrel.ts](./barrel.ts) | Barrel entry, attempts, displacement, simultaneous entry and victory resolution. |
 
 [Rules and reference scenarios](./RULES.md#18-контрольные-сценарии) give the expected results for individual plays and deals.
 
@@ -78,36 +87,45 @@ All rights reserved. See [LICENSE](./LICENSE) for details.
 
 ### Что уже работает
 
+Основная логика движка на TypeScript реализована до завершения партии (задания №40–42). Это этап реализации, а не подтверждённый тестами релиз. Следующий шаг — автоматическая проверка соответствия правилам.
+
 - `createGame()` создаёт двух, трёх или четырёх игроков в фазе `WAITING`. Номер раздачи и очки равны нулю, руки пусты. Первый сдающий выбирается случайно.
 - `startRound()` перемешивает колоду и назначает снимающего. После подсчёта очков сдаёт следующий игрок. `cutDeck()` обрабатывает повторные снятия и штрафы, а при успешном снятии переводит партию в `DEALING`.
 - Вдвоём, втроём и вчетвером `dealRound()` раздаёт руки и прикуп (вдвоём — два прикупа). Игрок может запросить пересдачу по своей руке (в том числе при менее 14 очках в семикарточной руке или менее 28 в десятикарточной). `startBidding()` открывает торги со 100, `raiseBid()` повышает ставку, `passBid()` обрабатывает пас и завершает торги, когда остаётся один участник. При включённых блефе и штрафах соперник может оспорить последнее повышение через `challengeBid()`. Необоснованная ставка ограничена 320 очками. Подтверждённый блеф ведёт к штрафу и новой сдаче со следующим сдающим.
 - Победитель торгов получает прикуп через `takeTalon()`, а вдвоём выбирает один из двух. `getVisibleTalon()` учитывает ход торгов и настройку `alwaysRevealTalon`. Вчетвером движок сохраняет исходную стоимость прикупа для последующего начисления сдающему.
 - При включённых пересдачах победитель может вызвать `requestTalonRedeal()` после получения прикупа стоимостью меньше пяти карточных очков. Если раздача продолжается, победитель передаёт по одной карте каждому активному сопернику через `exchangeCards()`. Движок переходит в `CONTRACT`.
-- `getMinContract()` и `getMaxContract()` определяют границы окончательного заказа после обмена с учётом бочки и выигранной ставки. `canDeclareContract()` проверяет заказ, кратный пяти; `declareContract()` сохраняет его отдельно от ставки торгов и переводит игру в `PLAYING`, оставляя первый ход заказчику. `canResignContract()` и `resignContract()` разрешают роспись до первого сыгранного хода, кроме заказчика на бочке. Роспись переводит раздачу в `SCORING`; запись итоговых очков ещё не реализована.
+- `getMinContract()` и `getMaxContract()` определяют границы окончательного заказа после обмена с учётом бочки и выигранной ставки. `canDeclareContract()` проверяет заказ, кратный пяти; `declareContract()` сохраняет его отдельно от ставки торгов и переводит игру в `PLAYING`, оставляя первый ход заказчику. `canResignContract()` и `resignContract()` разрешают роспись до первого сыгранного хода, кроме заказчика на бочке. Роспись переводит раздачу в `SCORING` без розыгрыша взяток.
 - При `createGameRules({ enableDrums: true })` у каждого игрока по три барабана на партию. Успешная пересдача по руке или прикупу расходует один барабан. По умолчанию опция выключена. [Правила пересдачи](./RULES.md#41-барабаны)
-- Отдельные функции раскладывают карты по рукам, проверяют раздачу, находят марьяжи и допустимые ходы, определяют победителя и стоимость взятки.
+- `getPlayerLegalMoves()` и `canPlayCard()` проверяют допустимость хода с учётом состояния партии. `canDeclareMarriageOnPlay()` проверяет право объявить марьяж, а `playCard()` выполняет ход, при необходимости обновляет козырь и очки за марьяж, завершает взятки. После последней взятки раздача переходит в `SCORING`; вдвоём её победитель также получает карточные очки оставшегося прикупа.
+- При включённых `enablePenalties` и `enableDangerZone` попытка текущего активного игрока сыграть недопустимую карту из собственной руки ведёт к обычному штрафу, отмене раздачи и смене сдающего. В обычном режиме недопустимый ход блокируется без начислений. Защита от повторных и устаревших сетевых команд относится к будущему мультиплееру.
+- `calculateRoundScores()` рассчитывает выполнение контракта по неокруглённым очкам, начисления соперникам, выплаты при росписи, очки исходного прикупа сдающему вчетвером, округление, болты и самосвал при точном попадании в ±555. Состояние партии при этом не изменяется.
+- `resolveBarrel()` обрабатывает вход на бочку, попытки, вытеснение, одновременное попадание и победу по результатам всех игроков. `scoreRound()` однократно записывает итоговые очки и счётчики, сохраняет `roundResult` и при победе переводит партию в `FINISHED`. В остальных случаях `startRound()` разрешает начать следующую раздачу только после записи результата.
+
+После последней взятки или `resignContract()` в фазе `SCORING` нужно явно вызвать `scoreRound(game)`. Возвращённый результат (он же `game.roundResult`) можно прочитать до вызова `startRound(game)`, если партия не закончилась.
 
 ### План разработки
 
-Ближайшие шаги — розыгрыш взяток, объявление марьяжей во время розыгрыша и реализация DangerZone (переключатель уже существует). При подсчёте очков предстоит учесть стоимость исходного прикупа у сдающего вчетвером и карточные очки оставшегося прикупа у победителя последней взятки вдвоём. Дальше в планах автотесты, интерфейс на React с анимированными SVG-картами, компьютерные соперники и игра по сети.
+Ближайший этап — проверка движка: настройка TypeScript и запуска тестов, модульные и интеграционные тесты по [контрольным сценариям](./RULES.md#18-контрольные-сценарии), симуляция полных партий вдвоём, втроём и вчетвером. Затем можно сделать небольшой консольный клиент для игры до разработки браузерного интерфейса. Дальше в планах интерфейс на React с анимированными SVG-картами, компьютерные соперники и игра по сети с серверной проверкой команд.
 
 ### Файлы проекта
 
-Начните с [thousand_game_engine.ts](./thousand_game_engine.ts). По функциям `createGame()`, `startRound()` и `cutDeck()` можно проследить, как меняется состояние партии. Общие операции с состоянием находятся в [state.ts](./state.ts): `getActivePlayers()`, `applyPenalty()` и `restartUnplayedRound()`. Движок и игровые модули импортируют их напрямую; `state.ts` не импортирует движок. Функции для работы с картами, колодой, торгами, обменом, контрактом и взятками импортируйте напрямую из модулей ниже.
+Начните с [thousand_game_engine.ts](./thousand_game_engine.ts). По функциям `createGame()`, `startRound()` и `cutDeck()` можно проследить, как меняется состояние партии. Общие операции с состоянием находятся в [state.ts](./state.ts): `getActivePlayers()`, `applyScoreReset()`, `applyPenalty()` и `restartUnplayedRound()`. Движок и игровые модули импортируют их напрямую; `state.ts` не импортирует движок. Функции для работы с картами, колодой, торгами, обменом, контрактом, взятками и подсчётом очков импортируйте напрямую из модулей ниже.
 
 | Модуль | Что в нём искать |
 | --- | --- |
 | [constants.ts](./constants.ts) | Масти, ранги, стоимость карт и марьяжей, фазы и фиксированные пороги. |
 | [settings.ts](./settings.ts) | Договорные правила, стандартные значения и настройки отдельной партии (`createGameRules`). |
 | [types.ts](./types.ts) | Общие типы, в том числе `Card`, `PlayedCard` и `GameState`. |
-| [state.ts](./state.ts) | Активные игроки, стандартные штрафы и перезапуск несостоявшейся или отменённой раздачи. |
-| [thousand_game_engine.ts](./thousand_game_engine.ts) | Создание партии, начало раздачи, снятие, раздача карт и пересдача по руке. |
+| [state.ts](./state.ts) | Активные игроки, самосвал, стандартные штрафы и перезапуск отменённой раздачи. |
+| [thousand_game_engine.ts](./thousand_game_engine.ts) | Создание партии, начало раздачи, снятие, раздача карт, пересдача по руке и защита от пропуска подсчёта. |
 | [cards.ts](./cards.ts) | Карточные очки и комбинации в руке. Например, `findMarriages()` находит пары из короля и дамы. |
 | [deck.ts](./deck.ts) | Создание, проверка, перемешивание и раздача колоды. `dealCards()` возвращает руки и один или два прикупа. |
 | [bidding.ts](./bidding.ts) | Предел ставки, начало и завершение торгов, повышение, пас и оспаривание ставки. |
 | [exchange.ts](./exchange.ts) | Получение и показ выбранного прикупа, пересдача по слабому прикупу и обмен картами. |
 | [contract.ts](./contract.ts) | Границы окончательного заказа, проверка, объявление и роспись контракта. |
-| [tricks.ts](./tricks.ts) | Какой картой можно пойти, можно ли объявить марьяж при этом ходе и кто забирает взятку. |
+| [tricks.ts](./tricks.ts) | Допустимые ходы, розыгрыш карт, объявление марьяжей, завершение взяток и DangerZone. |
+| [scoring.ts](./scoring.ts) | Округление, результаты контракта, роспись, очки сдающего, болты, самосвал и однократная запись итогов. |
+| [barrel.ts](./barrel.ts) | Вход на бочку, попытки, вытеснение, одновременное попадание и победа. |
 
 В [контрольных сценариях](./RULES.md#18-контрольные-сценарии) можно сверить ожидаемый результат хода или раздачи.
 

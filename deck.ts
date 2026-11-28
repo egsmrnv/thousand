@@ -37,6 +37,15 @@ export function validateDeck(deck: readonly Card[]): boolean {
     return cardIds.size === deck.length;
 }
 
+/** @internal */
+export function getRandomIndex(length: number, random: () => number): number {
+    const value = random();
+    if (!Number.isFinite(value) || value < 0 || value >= 1)
+        throw new RangeError("Random source must return a number in [0, 1).");
+
+    return Math.floor(value * length);
+}
+
 /**
  * Fisher–Yates shuffle.
  * Based on Laurens Holst's implementation:
@@ -46,11 +55,11 @@ export function validateDeck(deck: readonly Card[]): boolean {
  * Source: CC BY-SA 4.0
  * https://creativecommons.org/licenses/by-sa/4.0/
 */
-export function shuffleDeck(deck: readonly Card[]): Card[] {
+export function shuffleDeck(deck: readonly Card[], random: () => number = Math.random): Card[] {
     const deckCopy = [...deck];
 
     for (let i = deckCopy.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
+        const j = getRandomIndex(i + 1, random);
         [deckCopy[i], deckCopy[j]] = [deckCopy[j], deckCopy[i]];
     }
 

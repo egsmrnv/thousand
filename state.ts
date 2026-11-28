@@ -1,11 +1,24 @@
 import { GAME_PHASES, PENALTY_POINTS, BARREL_SCORE, BARREL_PENALTY_POINTS, SCORE_RESET_VALUE } from "./constants.ts";
 import { createDeck, shuffleDeck } from "./deck.ts";
-import type { GameState, PlayerState } from "./types.ts";
+import type { Card, GameState, PlayerState } from "./types.ts";
 
 // ##############
 // Shared game state operations.
 // Общие операции с состоянием партии.
 // ##############
+
+// Keep optional simulation generators outside the serializable game state.
+const randomSources = new WeakMap<GameState, () => number>();
+
+/** @internal */
+export function setGameRandomSource(game: GameState, random: () => number): void {
+    randomSources.set(game, random);
+}
+
+/** @internal */
+export function shuffleRoundDeck(game: GameState, deck: readonly Card[] = createDeck()): Card[] {
+    return shuffleDeck(deck, randomSources.get(game));
+}
 
 /**
  * Возвращает активных игроков текущей раздачи.
@@ -49,6 +62,7 @@ export function applyPenalty(game: GameState, player: PlayerState): void {
 }
 
 /**
+ * @internal
  * Отменяет текущую раздачу и начинает её заново.
  * - Сбрасывает состояние розыгрыша, торгов, прикупа и контракта.
  * - Сохраняет общий счёт игроков и накопленные счётчики.
@@ -63,12 +77,17 @@ export function applyPenalty(game: GameState, player: PlayerState): void {
  * @param rotateDealer - Whether to change the dealer. / Менять ли сдающего.
 */
 export function restartUnplayedRound(game: GameState, rotateDealer: boolean = false): void {
-    if (game.phase === GAME_PHASES.SCORING || game.phase === GAME_PHASES.FINISHED || game.roundResult !== null)
-        throw new Error("Cannot restart a completed round.");
+    const allowedPhase = rotateDealer
+        ? game.phase === GAME_PHASES.BIDDING || game.phase === GAME_PHASES.PLAYING
+        : game.phase === GAME_PHASES.DEALING || game.phase === GAME_PHASES.EXCHANGING;
+    if (!allowedPhase || game.roundNumber < 1 || game.roundResult !== null || game.winnerId !== null)
+        throw new Error("Cannot restart the round in the current phase.");
 
     let dealerIndex = game.players.findIndex(player => player.id === game.dealerId);
     if (dealerIndex === -1)
         throw new Error("Dealer not found.");
+
+    const deck = shuffleRoundDeck(game);
 
     if (rotateDealer)
     {
@@ -78,6 +97,15 @@ export function restartUnplayedRound(game: GameState, rotateDealer: boolean = fa
 
     const cutterIndex = (dealerIndex + 1) % game.players.length;
 
+    resetRoundState(game, deck);
+
+    // Return to CUTTING game phase
+    game.currentPlayerId = game.players[cutterIndex].id;
+    game.phase = GAME_PHASES.CUTTING;
+}
+
+/** @internal */
+export function resetRoundState(game: GameState, deck: readonly Card[]): void {
     // Reset round state of all players
     for (const player of game.players) {
         player.hand = [];
@@ -86,15 +114,18 @@ export function restartUnplayedRound(game: GameState, rotateDealer: boolean = fa
     }
 
     // Prepare a new deck, reset trump
-    game.deck = shuffleDeck(createDeck());
+    game.deck = deck;
     game.talon = [];
     game.secondTalon = [];
-    game.currentTrick = [];
+
+    // Reset states
     game.bidding = null;
     game.exchange = null;
     game.contract = null;
     game.roundResult = null;
 
+    // Reset trump and current trick
+    game.currentTrick = [];
     game.trump = {
         suit: null,
         playerId: null
@@ -105,8 +136,4 @@ export function restartUnplayedRound(game: GameState, rotateDealer: boolean = fa
         jackCount: 0,
         nineCount: 0
     };
-
-    // Return to CUTTING game phase
-    game.currentPlayerId = game.players[cutterIndex].id;
-    game.phase = GAME_PHASES.CUTTING;
 }

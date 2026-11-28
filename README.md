@@ -4,7 +4,7 @@
 
 ## English
 
-Thousand («Тысяча») is my TypeScript learning project. I am building the engine for a browser game with configurable house rules for tables of two, three or four.
+Thousand («Тысяча») is an independent hobby project to design and build a browser card game. Its TypeScript engine supports two, three or four players and configurable house rules. The planned interface will make the auction, legal moves and scoring visible at the table.
 
 ### How a game works
 
@@ -18,7 +18,7 @@ At 880 a player enters the *barrel*. They can still bid below 120, but their fin
 
 ### What works today
 
-The core TypeScript engine is implemented through the end of a game (tasks 40–42). This is an implementation milestone, not a tested release. Automated verification against the rules is the next step.
+The engine plays a full game from the first deal through victory on the barrel. The automated suite covers individual rules, rejected actions, scoring boundaries and complete games at all three table sizes.
 
 - `createGame()` initializes two, three or four players at round zero in `WAITING`. Scores start at zero, hands are empty, and the first dealer is chosen at random.
 - `startRound()` shuffles the deck and assigns the cutter. After scoring, the next player deals. `cutDeck()` handles retries and penalties, then moves the game to `DEALING` on a successful cut.
@@ -34,9 +34,22 @@ The core TypeScript engine is implemented through the end of a game (tasks 40–
 
 After the last trick or `resignContract()`, call `scoreRound(game)` explicitly while the game is in `SCORING`. Read its returned result (also stored in `game.roundResult`) before calling `startRound(game)` if the game has not finished.
 
+### Running the checks
+
+Use Node.js 24 or later. TypeScript is the only development dependency. The tests use Node’s built-in test runner.
+
+```sh
+npm ci
+npm run typecheck
+npm test
+npm run simulate -- 1 10
+```
+
+The last command plays ten games at each table size, starting with seed 1. To replay a failing seed, pass that seed and a game count of 1. The simulator drives the public game actions and checks the deck, trick points, round scoring and victory. For deterministic deals in your own tests, pass a function returning numbers in `[0, 1)` as the third argument to `createGame()`. The generator belongs to that game instance and is kept outside its serializable state. [Tests](./tests) · [Simulator](./scripts/simulate.mjs)
+
 ### Roadmap
 
-The next milestone is verification of the core engine: configure TypeScript and the test runner, add unit and integration tests based on [the reference scenarios](./RULES.md#18-контрольные-сценарии), and simulate full games for two, three and four players. A small command-line client can then make the engine playable before the browser interface. Later milestones include a React client with animated SVG cards, computer opponents and online play with server-side validation.
+The next playable milestone is a small command-line client. The browser client will use React and animated SVG cards. Computer opponents and online play with server-side validation are planned.
 
 ### Where to work
 
@@ -62,10 +75,7 @@ Start with [thousand_game_engine.ts](./thousand_game_engine.ts) and follow `crea
 
 ### Author
 
-Egor Smirnov (egsmrnv)  
-https://egsmrnv.com
-
-Thousand is my personal learning project. I design the architecture and write the code myself while learning TypeScript, data structures, and algorithms. I seek advice as I work, including from ChatGPT, which helps me think through tricky algorithmic cases and draft and translate `README.md` and `RULES.md`.
+[Egor Smirnov (egsmrnv)](https://egsmrnv.com)
 
 ### License
 
@@ -73,7 +83,7 @@ All rights reserved. See [LICENSE](./LICENSE) for details.
 
 ## Русская версия
 
-«Тысяча» — мой учебный проект на TypeScript. Я пишу движок браузерной игры для двоих, троих и четверых с настраиваемыми договорными правилами.
+«Тысяча» — самостоятельный хобби-проект по разработке и дизайну браузерной карточной игры. Движок на TypeScript поддерживает столы на двух, трёх и четырёх игроков и договорные правила. Будущий интерфейс должен помочь игрокам следить за торгами, видеть доступные ходы и понимать, как складывается счёт.
 
 ### Как проходит партия
 
@@ -87,7 +97,7 @@ All rights reserved. See [LICENSE](./LICENSE) for details.
 
 ### Что уже работает
 
-Основная логика движка на TypeScript реализована до завершения партии (задания №40–42). Это этап реализации, а не подтверждённый тестами релиз. Следующий шаг — автоматическая проверка соответствия правилам.
+Движок проводит партию от первой сдачи до победы на бочке. Автоматические тесты проверяют отдельные правила, отклонение недопустимых действий, границы начисления очков и полные партии для всех трёх размеров стола.
 
 - `createGame()` создаёт двух, трёх или четырёх игроков в фазе `WAITING`. Номер раздачи и очки равны нулю, руки пусты. Первый сдающий выбирается случайно.
 - `startRound()` перемешивает колоду и назначает снимающего. После подсчёта очков сдаёт следующий игрок. `cutDeck()` обрабатывает повторные снятия и штрафы, а при успешном снятии переводит партию в `DEALING`.
@@ -103,9 +113,22 @@ All rights reserved. See [LICENSE](./LICENSE) for details.
 
 После последней взятки или `resignContract()` в фазе `SCORING` нужно явно вызвать `scoreRound(game)`. Возвращённый результат (он же `game.roundResult`) можно прочитать до вызова `startRound(game)`, если партия не закончилась.
 
+### Проверка движка
+
+Нужен Node.js 24 или новее. Единственная зависимость для разработки — TypeScript. Для тестов используется встроенный модуль Node.js.
+
+```sh
+npm ci
+npm run typecheck
+npm test
+npm run simulate -- 1 10
+```
+
+Последняя команда играет по десять партий за столами на двоих, троих и четверых, начиная с seed 1. Для повтора сбоя передайте его seed и число партий 1. Симулятор вызывает игровые команды и проверяет состав колоды, очки взяток, запись результатов и победу. Для повторяемых раздач в собственном тесте передайте в `createGame()` третьим аргументом генератор чисел из диапазона `[0, 1)`. Генератор привязан к экземпляру партии и хранится вне сериализуемого состояния. [Тесты](./tests) · [Симулятор](./scripts/simulate.mjs)
+
 ### План разработки
 
-Ближайший этап — проверка движка: настройка TypeScript и запуска тестов, модульные и интеграционные тесты по [контрольным сценариям](./RULES.md#18-контрольные-сценарии), симуляция полных партий вдвоём, втроём и вчетвером. Затем можно сделать небольшой консольный клиент для игры до разработки браузерного интерфейса. Дальше в планах интерфейс на React с анимированными SVG-картами, компьютерные соперники и игра по сети с серверной проверкой команд.
+Ближайший этап — небольшой консольный клиент, в котором можно сыграть партию. Дальше в планах браузерный интерфейс на React с анимированными SVG-картами, компьютерные соперники и сетевая игра с серверной проверкой команд.
 
 ### Файлы проекта
 
@@ -132,8 +155,6 @@ All rights reserved. See [LICENSE](./LICENSE) for details.
 ### Об авторе
 
 [Егор Смирнов (egsmrnv)](https://egsmrnv.com)
-
-Я сам проектирую архитектуру и пишу код, изучая TypeScript, структуры данных и алгоритмы. По ходу работы обращаюсь за советом, в том числе к ChatGPT. Он помогает мне разбирать сложные случаи в алгоритмах, готовить и переводить README.md и RULES.md.
 
 ### Лицензия
 

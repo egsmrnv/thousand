@@ -230,8 +230,8 @@ export function playCard(game: GameState, playerId: number, card: Card, declareM
         // (!) DANGER ZONE
         if (game.rules.enablePenalties && game.rules.enableDangerZone)
         {
-            applyPenalty(game, player);
             restartUnplayedRound(game, true);
+            applyPenalty(game, player);
 
             return { outcome: 1 };
         }

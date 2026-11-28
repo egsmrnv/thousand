@@ -1,10 +1,10 @@
 import { RANKS, GAME_PHASES, CUT_PENALTY_LIMIT, MIN_HAND_POINTS, DRUMS_COUNT, MIN_HAND_POINTS_TWO_PLAYERS } from "./constants.ts";
 import { DEFAULT_GAME_RULES } from "./settings.ts";
 import type { GameRules } from "./settings.ts";
-import { createDeck, shuffleDeck, validateDeck, dealCards, validateDeal } from "./deck.ts";
+import { getRandomIndex, validateDeck, dealCards, validateDeal } from "./deck.ts";
 import type { GameState, PlayerState, CutResult } from "./types.ts";
 import { getCardsPoints } from "./cards.ts";
-import { getActivePlayers, applyPenalty, restartUnplayedRound } from "./state.ts";
+import { getActivePlayers, applyPenalty, restartUnplayedRound, resetRoundState, setGameRandomSource, shuffleRoundDeck } from "./state.ts";
 
 // ##############
 // Logic for game phases, rounds, and states.
@@ -16,9 +16,13 @@ import { getActivePlayers, applyPenalty, restartUnplayedRound } from "./state.ts
  *
  * @param playerCount - Number of players. / Количество игроков.
  * @param rules - Game rules. / Правила игры.
+ * @param random - Source of numbers in [0, 1). / Источник чисел от 0 включительно до 1 исключительно.
  * @returns Initial game state. / Начальное состояние игры.
 */
-export function createGame(playerCount: 2 | 3 | 4, rules: Readonly<GameRules> = DEFAULT_GAME_RULES): GameState {
+export function createGame(playerCount: 2 | 3 | 4, rules: Readonly<GameRules> = DEFAULT_GAME_RULES, random: () => number = Math.random): GameState {
+    if (playerCount !== 2 && playerCount !== 3 && playerCount !== 4)
+        throw new Error("Unsupported player count.");
+
     const players: PlayerState[] = [];
 
     for (let i = 0; i < playerCount; i++) {
@@ -34,7 +38,7 @@ export function createGame(playerCount: 2 | 3 | 4, rules: Readonly<GameRules> = 
         });
     }
 
-    return {
+    const game: GameState = {
         rules: Object.freeze({ ...rules }),
         players: players,
         bidding: null,
@@ -50,7 +54,7 @@ export function createGame(playerCount: 2 | 3 | 4, rules: Readonly<GameRules> = 
         deck: [],
         talon: [],
         secondTalon: [],
-        dealerId: players[Math.floor(Math.random() * players.length)].id,
+        dealerId: players[getRandomIndex(players.length, random)].id,
         currentPlayerId: null,
         trump: {
             suit: null,
@@ -59,6 +63,11 @@ export function createGame(playerCount: 2 | 3 | 4, rules: Readonly<GameRules> = 
         currentTrick: [],
         winnerId: null
     };
+
+    if (random !== Math.random)
+        setGameRandomSource(game, random);
+
+    return game;
 }
 
 /**
@@ -82,6 +91,9 @@ export function startRound(game: GameState): void {
     if (dealerIndex === -1)
         throw new Error("Dealer not found.");
 
+    // Prepare a new deck
+    const deck = shuffleRoundDeck(game);
+
     if (game.phase === GAME_PHASES.SCORING) {
         dealerIndex = (dealerIndex + 1) % game.players.length;
         game.dealerId = game.players[dealerIndex].id;
@@ -90,37 +102,8 @@ export function startRound(game: GameState): void {
     const cutterIndex = (dealerIndex + 1) % game.players.length;
     const cutter = game.players[cutterIndex];
 
-    // Reset players round state
-    for (const player of game.players) {
-        player.hand = [];
-        player.roundPoints = 0;
-        player.tricksWon = 0;
-    }
-
-    // Reset states
-    game.bidding = null;
-    game.exchange = null;
-    game.contract = null;
-    game.roundResult = null;
-
-    game.cutting = {
-        jackCount: 0,
-        nineCount: 0
-    };
-
-    // Prepare a new deck
+    resetRoundState(game, deck);
     game.roundNumber++;
-    game.deck = shuffleDeck(createDeck());
-    game.talon = [];
-    game.secondTalon = [];
-
-    // Reset trump and current trick
-    game.trump = {
-        suit: null,
-        playerId: null
-    };
-
-    game.currentTrick = [];
 
     // Start deck cutting phase
     game.currentPlayerId = cutter.id;
@@ -168,20 +151,15 @@ export function cutDeck(game: GameState, cutCount: number): CutResult {
     const top = game.deck.slice(0, cutCount);
     const bottom = game.deck.slice(cutCount);
 
-    game.deck = [...bottom, ...top];
+    const cutCards = [...bottom, ...top];
 
     // Reveal the bottom card
-    const revealedCard = game.deck[game.deck.length - 1];
+    const revealedCard = cutCards[cutCards.length - 1];
 
     // (!) Check the revealed card
-    if (revealedCard.rank === RANKS.JACK)
-        game.cutting.jackCount++;
-
-    else if (revealedCard.rank === RANKS.NINE)
-        game.cutting.nineCount++;
-
-    else {
+    if (revealedCard.rank !== RANKS.JACK && revealedCard.rank !== RANKS.NINE) {
         // > Successful cut
+        game.deck = cutCards;
         game.phase = GAME_PHASES.DEALING;
         game.currentPlayerId = null;
 
@@ -190,6 +168,13 @@ export function cutDeck(game: GameState, cutCount: number): CutResult {
             outcome: 0
         };
     }
+
+    // > Shuffle the deck and repeat the cut
+    game.deck = shuffleRoundDeck(game, cutCards);
+    if (revealedCard.rank === RANKS.JACK)
+        game.cutting.jackCount++;
+    else
+        game.cutting.nineCount++;
 
     // Determine the player responsible for the penalty
     const penalizedPlayer =
@@ -218,8 +203,6 @@ export function cutDeck(game: GameState, cutCount: number): CutResult {
             nineCount: 0
         };
 
-        game.deck = shuffleDeck(game.deck);
-
         return {
             revealedCard,
             outcome: 2
@@ -227,9 +210,6 @@ export function cutDeck(game: GameState, cutCount: number): CutResult {
     }
 
     // (!) First or second Jack / Nine
-    // > Shuffle the deck and repeat the cut
-    game.deck = shuffleDeck(game.deck);
-
     return {
         revealedCard,
         outcome: 1

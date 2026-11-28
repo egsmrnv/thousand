@@ -103,17 +103,17 @@ export function challengeBid(game: GameState, playerId: number): boolean {
         throw new Error("Bidder not found.");
 
     const maxBid = getMaxBid(bidder.hand, game.rules);
-    bidding.challengeOpen = false;
 
     // (!) The bid is justified
-    if (bidding.currentBid <= maxBid)
+    if (bidding.currentBid <= maxBid) {
+        bidding.challengeOpen = false;
         return false;
+    }
 
     // (!) Bluff confirmed
-    applyPenalty(game, bidder);
-
     // Cancel the round and rotate the dealer
     restartUnplayedRound(game, true);
+    applyPenalty(game, bidder);
 
     return true;
 }

@@ -1,4 +1,4 @@
-import { GAME_PHASES, BARREL_SCORE, BOLT_PENALTY_LIMIT, PENALTY_POINTS } from "./constants.ts";
+import { GAME_PHASES, MIN_BID, BID_STEP, BARREL_SCORE, WIN_SCORE, BOLT_PENALTY_LIMIT, PENALTY_POINTS } from "./constants.ts";
 import { getActivePlayers, applyScoreReset } from "./state.ts";
 import type { GameState, PlayerState, ContractState, PlayerRoundScore, RoundScoreResult, RoundResult } from "./types.ts";
 import { resolveBarrel } from "./barrel.ts";
@@ -131,6 +131,18 @@ export function calculateRoundScores(game: GameState): RoundScoreResult {
 
     if (contractPlayer === undefined)
         throw new Error("Contract player not found.");
+
+    const bidding = game.bidding;
+    if (bidding === null || bidding.highestBidderId !== contract.playerId)
+        throw new Error("Contract does not match the winning bidder.");
+
+    const winningBid = bidding.currentBid;
+    if (!Number.isSafeInteger(winningBid) || winningBid < MIN_BID || winningBid % BID_STEP !== 0)
+        throw new Error("Invalid winning bid for scoring.");
+
+    const minimum = contractPlayer.totalPoints === BARREL_SCORE ? Math.max(winningBid, WIN_SCORE - BARREL_SCORE) : winningBid;
+    if (!Number.isSafeInteger(contract.amount) || contract.amount < minimum || contract.amount % BID_STEP !== 0)
+        throw new Error("Invalid contract for scoring.");
 
     // (!) Validate the round completion type.
     if (contract.resigned)

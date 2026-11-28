@@ -117,13 +117,16 @@ export function canExchangeCards(game: GameState, playerId: number, transfers: r
         return false;
 
     // (!) Each opponent must receive exactly one card
-    if (transfers.length !== opponents.length)
+    if (!Array.isArray(transfers) || transfers.length !== opponents.length)
         return false;
 
     const recipientIds = new Set<number>();
     const cardIds = new Set<number>();
 
     for (const transfer of transfers) {
+        if (!transfer?.card)
+            return false;
+
         const opponent = opponents.find(opponent => opponent.id === transfer.recipientId);
 
         if (opponent === undefined)

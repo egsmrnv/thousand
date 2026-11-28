@@ -3,13 +3,13 @@ export type GameRules = {
      * Разрешить пересдачу карт при определённых условиях?
      * - 4x9 Четыре девятки в руке.
      * - 4xJ Четыре валета в руке.
-     * - Менее MIN_HAND_POINTS в руке.
+     * - Менее MIN_HAND_POINTS в руке из семи карт или MIN_HAND_POINTS_TWO_PLAYERS в руке из десяти.
      * - Менее MIN_TALON_POINTS в прикупе.
      *
      * Allow redealing cards under certain conditions?
      * - 4x9 Four Nines in the hand.
      * - 4xJ Four Jacks in the hand.
-     * - Fewer than MIN_HAND_POINTS in the hand.
+     * - Fewer than MIN_HAND_POINTS in a seven-card hand or MIN_HAND_POINTS_TWO_PLAYERS in a ten-card hand.
      * - Fewer than MIN_TALON_POINTS in the talon.
     */
     allowRedeal: boolean;

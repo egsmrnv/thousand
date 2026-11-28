@@ -50,6 +50,7 @@ export type GameState = {
 
     phase: GamePhase;
     roundNumber: number;
+    roundResult: RoundResult | null;
 
     deck: readonly Card[];
     talon: readonly Card[];
@@ -174,4 +175,24 @@ export type RoundScoreResult = {
     readonly resigned: boolean;
     readonly contractDone: boolean;
     readonly players: readonly PlayerRoundScore[];
+};
+
+/**
+ * Итоговый результат игрока после обработки бочки.
+ * Final player score after barrel resolution.
+ */
+export type FinalPlayerRoundScore = PlayerRoundScore & {
+    readonly barrelDelta: number;
+};
+
+/**
+ * Итоговый результат раздачи.
+ * Final round result.
+ */
+export type RoundResult = {
+    readonly roundNumber: number;
+    readonly resigned: boolean;
+    readonly contractDone: boolean;
+    readonly winnerId: number | null;
+    readonly players: readonly FinalPlayerRoundScore[];
 };

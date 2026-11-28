@@ -1,6 +1,7 @@
 import { GAME_PHASES, BARREL_SCORE, BOLT_PENALTY_LIMIT, PENALTY_POINTS } from "./constants.ts";
 import { getActivePlayers, applyScoreReset } from "./state.ts";
-import type { GameState, PlayerState, ContractState, PlayerRoundScore, RoundScoreResult } from "./types.ts";
+import type { GameState, PlayerState, ContractState, PlayerRoundScore, RoundScoreResult, RoundResult } from "./types.ts";
+import { resolveBarrel } from "./barrel.ts";
 
 // ##############
 // Round scoring and contract results.
@@ -197,4 +198,54 @@ export function calculateRoundScores(game: GameState): RoundScoreResult {
         contractDone: contractDone,
         players: players
     };
+}
+
+// ##############
+// Final round scoring. (!) Can be executed only once per round.
+// Запись итоговых результатов раздачи. (!) Один раз за раздачу.
+// ##############
+
+/**
+ * Подсчитывает и записывает результаты раздачи.
+ * (основные начисления, болты, самосвал, события бочки и условия победы)
+ *
+ * Calculates and saves the round results.
+ * (base scores, bolts, score resets, barrel events and victory conditions)
+ */
+export function scoreRound(game: GameState): RoundResult {
+    if (game.phase !== GAME_PHASES.SCORING)
+        throw new Error("Cannot score in the current phase.");
+
+    // (!) Prevent repeated scoring.
+    if (game.roundResult !== null)
+        throw new Error("Round has already been scored.");
+
+    const calculatedScores = calculateRoundScores(game);
+    const result = resolveBarrel(game, calculatedScores);
+
+    // Match players with their calculated results.
+    const updates = game.players.map(player => {
+        const score = result.players.find(score => score.playerId === player.id);
+
+        if (score === undefined)
+            throw new Error("Player score not found.");
+
+        return { player, score };
+    });
+
+    // Save final scores.
+    for (const { player, score } of updates) {
+        player.totalPoints = score.totalPoints;
+        player.bolts = score.bolts;
+        player.barrelAttemptsUsed = score.barrelAttemptsUsed;
+    }
+
+    game.roundResult = result;
+    game.winnerId = result.winnerId;
+
+    // FINISH THE GAME if a winner has been determined.
+    if (result.winnerId !== null)
+        game.phase = GAME_PHASES.FINISHED;
+
+    return result;
 }

@@ -42,6 +42,7 @@ export function createGame(playerCount: 2 | 3 | 4, rules: Readonly<GameRules> = 
         contract: null,
         phase: GAME_PHASES.WAITING,
         roundNumber: 0,
+        roundResult: null,
         cutting: {
             jackCount: 0,
             nineCount: 0
@@ -97,6 +98,7 @@ export function startRound(game: GameState): void {
     game.bidding = null;
     game.exchange = null;
     game.contract = null;
+    game.roundResult = null;
 
     game.cutting = {
         jackCount: 0,

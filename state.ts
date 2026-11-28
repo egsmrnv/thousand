@@ -91,6 +91,7 @@ export function restartUnplayedRound(game: GameState, rotateDealer: boolean = fa
     game.bidding = null;
     game.exchange = null;
     game.contract = null;
+    game.roundResult = null;
 
     game.trump = {
         suit: null,

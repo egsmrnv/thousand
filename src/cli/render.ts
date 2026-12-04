@@ -185,3 +185,51 @@ export function renderBiddingWinner(game: GameState): void {
     renderTXT(`Winning bid: ${bidding.currentBid}`);
     renderTXT("");
 }
+
+
+// ##############
+// Talon and card exchange render.
+// Отображение прикупа и обмена картами.
+// ##############
+
+/**
+ * Отображает доступные карты прикупа.
+ * Displays visible talon cards.
+ */
+export function renderTalon(cards: readonly Card[]): void {
+    renderTXT("TALON");
+    renderTXT("--------------------------------");
+
+    if (cards.length === 0)
+        renderTXT("Hidden.");
+    else {
+        renderTXT(cards.map(formatCard).join("  "));
+        renderTXT(`Card points: ${getCardsPoints(cards)}`);
+    }
+
+    renderTXT("");
+}
+
+/**
+ * Отображает пронумерованный список карт.
+ * Displays a numbered list of cards.
+ */
+export function renderCardChoices(cards: readonly Card[]): void {
+    cards.forEach((card, index) => { renderTXT(`${index + 1}. ${formatCard(card)}`); });
+
+    renderTXT("");
+}
+
+export function renderContract(game: GameState): void {
+    const contract = game.contract;
+
+    if (contract === null)
+        throw new Error("Contract is not initialized.");
+
+    renderTXT("CONTRACT");
+    renderTXT("--------------------------------");
+    renderTXT(`Contract player: ${formatPlayer(contract.playerId)}`);
+    renderTXT(`Contract amount: ${contract.amount}`);
+    renderTXT(`Resigned: ${contract.resigned ? "Yes" : "No"}`);
+    renderTXT("");
+}

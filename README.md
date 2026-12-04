@@ -1,6 +1,7 @@
 # Thousand [![Engine CI](https://github.com/egsmrnv/thousand/actions/workflows/ci.yml/badge.svg)](https://github.com/egsmrnv/thousand/actions/workflows/ci.yml)
 
 [English](#english) · [Русская версия](#русская-версия)
+[Game Rules](./RULES.md) · [Computer Opponents](./BOTS.md)
 
 ## English
 
@@ -61,6 +62,22 @@ npm run simulate -- 1 10
 ```
 
 The last command plays ten games at each table size, starting with seed 1. To replay a failing seed, pass that seed and a game count of 1. The simulator drives the public game actions and checks the deck, trick points, round scoring and victory. For deterministic deals in your own tests, pass a function returning numbers in `[0, 1)` as the third argument to `createGame()`. The generator belongs to that game instance and is kept outside its serializable state. [Tests](./tests) · [Simulator](./scripts/simulate.mjs)
+
+### Computer opponents
+
+The computer opponent module introduces 13 permanent
+zodiac-inspired characters, each with individual difficulty,
+risk and bluff characteristics.
+
+The module separates player observation, decision-making
+strategies and game action execution.
+
+The mathematical models, heuristic weights, personality
+coefficients and strategy architecture are documented in
+[BOTS.md](./BOTS.md).
+
+Computer opponents are currently in development
+as part of v0.3.0.
 
 ### Development Roadmap
 
@@ -176,6 +193,23 @@ npm run simulate -- 1 10
 ```
 
 Последняя команда играет по десять партий за столами на двоих, троих и четверых, начиная с seed 1. Для повтора сбоя передайте его seed и число партий 1. Симулятор вызывает игровые команды и проверяет состав колоды, очки взяток, запись результатов и победу. Для повторяемых раздач в собственном тесте передайте в `createGame()` третьим аргументом генератор чисел из диапазона `[0, 1)`. Генератор привязан к экземпляру партии и хранится вне сериализуемого состояния. [Тесты](./tests) · [Симулятор](./scripts/simulate.mjs)
+
+### Компьютерные соперники
+
+Модуль компьютерных соперников предусматривает
+13 постоянных персонажей, названных в честь знаков
+зодиака, с индивидуальными характеристиками сложности,
+риска и склонности к блефу.
+
+Архитектура разделяет наблюдение за игровым состоянием,
+принятие решений и выполнение игровых действий.
+
+Математические модели, эвристические веса,
+коэффициенты характера и алгоритмы принятия решений
+описаны в [BOTS.md](./BOTS.md).
+
+Компьютерные соперники находятся в разработке
+в рамках версии v0.3.0.
 
 ### План разработки
 

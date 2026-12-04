@@ -100,6 +100,8 @@ and may evolve as the project progresses.
 
 ### Where to work
 
+The architecture guide traces a move from the interface to the engine, explains who owns the game state, and shows how to connect another client. [Architecture guide (in Russian)](./SCHEME.md)
+
 Game rules live in [src/engine](./src/engine). The [CLI controller](./src/cli/game.ts) dispatches game phases to their handlers. The [Hot Seat screen](./src/cli/hotseat.ts) handles terminal handoffs. [render.ts](./src/cli/render.ts) draws the table and cards, and [results.ts](./src/cli/results.ts) displays round scores and the game winner. The [language catalogs](./src/cli/locales) contain the CLI messages and card labels. Clients and the simulator access the engine through one public entry point. From a module in this project:
 
 ```ts
@@ -239,6 +241,8 @@ npm run simulate -- 1 10
 и может изменяться по мере развития проекта.
 
 ### Файлы проекта
+
+Архитектурная схема показывает, где хранится состояние партии, как ход человека или бота попадает в движок и как подключить другой интерфейс. [Схема проекта](./SCHEME.md)
 
 Игровые правила находятся в [src/engine](./src/engine). [Контроллер CLI](./src/cli/game.ts) вызывает обработчик текущей фазы. [Экран Hot Seat](./src/cli/hotseat.ts) отвечает за передачу терминала. [render.ts](./src/cli/render.ts) выводит стол и карты, [results.ts](./src/cli/results.ts) — итог раздачи и победителя партии. [Языковые каталоги](./src/cli/locales) содержат тексты интерфейса и обозначения карт. Клиенты и симулятор обращаются к движку через единую точку входа. Пример для модуля внутри проекта:
 

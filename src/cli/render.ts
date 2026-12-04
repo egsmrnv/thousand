@@ -1,4 +1,6 @@
-import { messages } from "./i18n.ts";
+import { language, messages } from "./i18n.ts";
+import { getBotName, getBotSymbol } from "../bots/index.ts";
+import { getBotSession } from "./bot-session.ts";
 import { SUITS, getCardsPoints } from "thousand-game";
 import type { Card, Suit, GameState, PlayerState, CutResult, TrickResult } from "thousand-game";
 
@@ -64,7 +66,10 @@ export function formatCard(card: Card): string {
  * Формирует имя игрока по его идентификатору.
  * Formats a player name from the player ID.
  */
-export function formatPlayer(playerId: number): string {
+export function formatPlayer(playerId: number, game?: GameState): string {
+    const botId = game === undefined ? undefined : getBotSession(game)?.getBotId(playerId);
+    if (botId !== undefined)
+        return `${getBotSymbol(botId)} ${getBotName(botId, language)}`;
     return messages.player(playerId + 1);
 }
 
@@ -79,14 +84,14 @@ export function renderRoundInfo(game: GameState): void {
     for (const player of game.players) {
         const dealer = player.id === game.dealerId ? messages.dealerTag : "";
 
-        renderTXT(`${formatPlayer(player.id)}: ${player.totalPoints}${dealer}`);
+        renderTXT(`${formatPlayer(player.id, game)}: ${player.totalPoints}${dealer}`);
     }
 
     renderTXT("");
 }
 
-export function renderHand(player: PlayerState): void {
-    renderTXT(messages.yourHand(formatPlayer(player.id)));
+export function renderHand(player: PlayerState, game?: GameState): void {
+    renderTXT(messages.yourHand(formatPlayer(player.id, game)));
     renderTXT("--------------------------------");
 
     const cards = player.hand.map(card => formatCard(card));
@@ -139,12 +144,12 @@ export function renderBiddingInfo(game: GameState): void {
     renderTXT("--------------------------------");
 
     renderTXT(messages.currentBid(bidding.currentBid));
-    renderTXT(messages.highestBidder(formatPlayer(bidding.highestBidderId)));
+    renderTXT(messages.highestBidder(formatPlayer(bidding.highestBidderId, game)));
 
     if (game.currentPlayerId !== null)
-        renderTXT(messages.currentPlayer(formatPlayer(game.currentPlayerId)));
+        renderTXT(messages.currentPlayer(formatPlayer(game.currentPlayerId, game)));
 
-    const passedPlayers = bidding.passedPlayerIds.map(formatPlayer);
+    const passedPlayers = bidding.passedPlayerIds.map(id => formatPlayer(id, game));
 
     renderTXT(messages.passedPlayers(passedPlayers.join(", ") || messages.none));
     renderTXT("");
@@ -161,7 +166,7 @@ export function renderBiddingWinner(game: GameState): void {
 
     renderTXT(messages.biddingDone);
     renderTXT("--------------------------------");
-    renderTXT(messages.winner(formatPlayer(bidding.highestBidderId)));
+    renderTXT(messages.winner(formatPlayer(bidding.highestBidderId, game)));
     renderTXT(messages.winningBid(bidding.currentBid));
     renderTXT("");
 }
@@ -208,7 +213,7 @@ export function renderContract(game: GameState): void {
 
     renderTXT(messages.contract);
     renderTXT("--------------------------------");
-    renderTXT(messages.contractPlayer(formatPlayer(contract.playerId)));
+    renderTXT(messages.contractPlayer(formatPlayer(contract.playerId, game)));
     renderTXT(messages.contractAmount(contract.amount));
     renderTXT(messages.resignedStatus(contract.resigned ? messages.yes : messages.no));
     renderTXT("");
@@ -236,7 +241,7 @@ export function renderTrump(game: GameState): void {
     renderTXT(messages.trump(formatSuit(game.trump.suit)));
 
     if (game.trump.playerId !== null)
-        renderTXT(messages.trumpOwner(formatPlayer(game.trump.playerId)));
+        renderTXT(messages.trumpOwner(formatPlayer(game.trump.playerId, game)));
 
     renderTXT("");
 }
@@ -256,7 +261,7 @@ export function renderCurrentTrick(game: GameState): void {
     else
     {
         for (const play of game.currentTrick)
-            renderTXT(`${formatPlayer(play.playerId)}: ${formatCard(play.card)}`);
+            renderTXT(`${formatPlayer(play.playerId, game)}: ${formatCard(play.card)}`);
     }
 
     renderTXT("");
@@ -266,15 +271,15 @@ export function renderCurrentTrick(game: GameState): void {
  * Отображает результат завершённой взятки.
  * Displays the completed trick result.
  */
-export function renderTrickResult(result: TrickResult): void {
+export function renderTrickResult(result: TrickResult, game?: GameState): void {
     renderTXT(messages.trickDone);
     renderTXT("--------------------------------");
 
     for (const play of result.cards)
-        renderTXT(`${formatPlayer(play.playerId)}: ${formatCard(play.card)}`);
+        renderTXT(`${formatPlayer(play.playerId, game)}: ${formatCard(play.card)}`);
 
     renderTXT("");
-    renderTXT(messages.winner(formatPlayer(result.winnerId)));
+    renderTXT(messages.winner(formatPlayer(result.winnerId, game)));
     renderTXT(messages.trickPoints(getCardsPoints(result.cards.map(play => play.card))));
 
     // (!) Two-player game:

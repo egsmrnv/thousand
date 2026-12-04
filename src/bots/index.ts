@@ -165,3 +165,11 @@ export {
 export {
     applyBotDecision
 } from "./decision.ts";
+
+// ##############
+// Computer opponent session.
+// Сессия компьютерных соперников.
+// ##############
+
+export { createBotSession } from "./session.ts";
+export type { BotSession } from "./session.ts";

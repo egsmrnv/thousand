@@ -43,7 +43,7 @@ export async function handleContract(input: CLIInput, game: GameState): Promise<
     clearScreen();
     renderHDR();
     renderRoundInfo(game);
-    renderHand(player);
+    renderHand(player, game);
 
     renderTXT(messages.finalContract);
     renderTXT("--------------------------------");

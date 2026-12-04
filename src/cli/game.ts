@@ -1,3 +1,5 @@
+import { getBotSession } from "./bot-session.ts";
+import { acknowledgeBot, handleBotTurn } from "./bot-turn.ts";
 import { messages } from "./i18n.ts";
 import { GAME_PHASES, startRound, cutDeck, dealRound, getActivePlayers, canRequestRedeal, requestRedeal, startBidding } from "thousand-game";
 import { passTerminal } from "./hotseat.ts";
@@ -34,7 +36,7 @@ async function handleCutting(input: CLIInput, game: GameState): Promise<boolean>
         throw new Error(messages.missingCutter);
 
     renderTXT(messages.cutting);
-    renderTXT(messages.cutter(formatPlayer(cutterId)));
+    renderTXT(messages.cutter(formatPlayer(cutterId, game)));
     renderTXT(messages.jacks(game.cutting.jackCount));
     renderTXT(messages.nines(game.cutting.nineCount));
     renderTXT("");
@@ -73,11 +75,27 @@ async function handleDealing(input: CLIInput, game: GameState): Promise<boolean>
     // (!) Hot Seat mode.
     // > Each active player reviews only their own hand.
     for (const player of activePlayers) {
+        const session = getBotSession(game);
+        if (session !== undefined && session.getBotId(player.id) !== undefined)
+        {
+            const decision = session.decide(player.id, "handReview");
+            if (decision.kind === "skip")
+                continue;
+            if (decision.kind !== "requestRedeal")
+                throw new Error("Unexpected hand review decision.");
+
+            session.apply(player.id, decision);
+            clearScreen();
+            renderHDR();
+            renderTXT(messages.handRedeal(formatPlayer(player.id, game)));
+            return acknowledgeBot(input);
+        }
+
         await passTerminal(input, game, player.id);
 
         clearScreen();
         renderHDR();
-        renderHand(player);
+        renderHand(player, game);
 
         if (game.rules.enableDrums)
             renderTXT(messages.drums(player.drumsRemaining));
@@ -110,9 +128,10 @@ async function handleDealing(input: CLIInput, game: GameState): Promise<boolean>
 
         if (choice === "2") {
             requestRedeal(game, player.id);
+            session?.resetMemory();
 
             renderHDR();
-            renderTXT(messages.handRedeal(formatPlayer(player.id)));
+            renderTXT(messages.handRedeal(formatPlayer(player.id, game)));
 
             await ask(input, messages.continuePrompt);
 
@@ -133,6 +152,23 @@ async function handleDealing(input: CLIInput, game: GameState): Promise<boolean>
  */
 export async function runGame(input: CLIInput, game: GameState): Promise<void> {
     while (true) {
+        const session = getBotSession(game);
+
+        // (!) A restart can preserve roundNumber. Reset on every cutting entry.
+        if (game.phase === GAME_PHASES.CUTTING)
+            session?.resetMemory();
+
+        const playerId = game.currentPlayerId;
+        if (session !== undefined && playerId !== null && session.getBotId(playerId) !== undefined &&
+            (game.phase === GAME_PHASES.CUTTING || game.phase === GAME_PHASES.EXCHANGING ||
+             game.phase === GAME_PHASES.CONTRACT || game.phase === GAME_PHASES.PLAYING))
+        {
+            if (!await handleBotTurn(input, game, session, playerId))
+                return;
+            continue;
+        }
+
+        // (!) Bidding has its own challenge window before the current turn.
         switch (game.phase) {
             case GAME_PHASES.WAITING:
                 startRound(game);

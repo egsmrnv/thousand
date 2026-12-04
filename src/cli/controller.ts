@@ -1,3 +1,4 @@
+import { setupBotGame } from "./bot-setup.ts";
 import { language, messages, setLanguage } from "./i18n.ts";
 import { createGameRules } from "thousand-game";
 import { askChoice } from "./input.ts";
@@ -23,10 +24,11 @@ export async function runCLI(input: CLIInput): Promise<void> {
             messages.newGameOption,
             messages.settingsOption,
             messages.languageOption,
+            messages.botGameOption,
             messages.exitOption
         ]);
 
-        const choice = await askChoice(input, messages.selectOption, ["1", "2", "3", "0"]);
+        const choice = await askChoice(input, messages.selectOption, ["1", "2", "3", "4", "0"]);
 
         switch (choice) {
             case "1": {
@@ -46,6 +48,13 @@ export async function runCLI(input: CLIInput): Promise<void> {
             case "3":
                 setLanguage(language === "en" ? "ru" : "en");
                 break;
+
+            case "4": {
+                const game = await setupBotGame(input, rules);
+                if (game !== null)
+                    await runGame(input, game);
+                break;
+            }
 
             case "0":
                 renderTXT(messages.goodbye);

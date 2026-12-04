@@ -2,6 +2,20 @@ import { RANKS } from "thousand-game";
 
 export const en = {
     // Menus and input
+    botGameOption: "4. Play against computer opponents",
+    botSelection: "OPPONENT SELECTION",
+    randomOpponents: "1. Random opponents",
+    manualOpponents: "2. Choose opponents",
+    chooseOpponent: (number: number, total: number) => `Choose opponent ${number}/${total}`,
+    opponents: "OPPONENTS",
+    confirmOpponents: "CONFIRM OPPONENTS",
+    botTraits: (difficulty: number, risk: number, bluff: number) => `Difficulty ${difficulty} | Risk ${risk} | Bluff ${bluff}`,
+    botContinuePrompt: "Press Enter to continue or 0 to quit game: ",
+    botCut: (player: string, count: number) => `${player} cut ${count} cards.`,
+    botTookTalon: (player: string, number: number) => `${player} took talon ${number}.`,
+    botExchanged: (player: string) => `${player} exchanged cards.`,
+    challengedNamed: (player: string, bidder: string) => `${player} challenged ${bidder}.`,
+    transferCardNamed: (player: string) => `Select a card for ${player}.`,
     title: "            THOUSAND",
     edition: "         Console Edition",
     mainMenu: "MAIN MENU",

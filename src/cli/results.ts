@@ -21,7 +21,7 @@ function formatDelta(points: number): string {
  * Displays a player's result.
  */
 function renderPlayerResult(game: GameState, score: FinalPlayerRoundScore, winnerId: number | null): void {
-    renderTXT(formatPlayer(score.playerId));
+    renderTXT(formatPlayer(score.playerId, game));
     renderTXT("--------------------------------");
 
     if (!score.isActive)
@@ -133,7 +133,7 @@ export function renderGameWinner(game: GameState): void {
     renderTXT("================================");
     renderTXT("");
 
-    renderTXT(messages.winner(formatPlayer(winnerId)));
+    renderTXT(messages.winner(formatPlayer(winnerId, game)));
     renderTXT(messages.roundsPlayed(game.roundNumber));
     renderTXT("");
 
@@ -145,7 +145,7 @@ export function renderGameWinner(game: GameState): void {
         const winner = player.id === winnerId ? messages.winnerTag : "";
 
         renderTXT(
-            `${formatPlayer(player.id)}: ${player.totalPoints}${winner}`
+            `${formatPlayer(player.id, game)}: ${player.totalPoints}${winner}`
         );
     }
 

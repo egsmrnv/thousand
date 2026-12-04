@@ -1,3 +1,5 @@
+import { getBotSession } from "./bot-session.ts";
+import { acknowledgeBot, handleBotTurn } from "./bot-turn.ts";
 import { messages } from "./i18n.ts";
 import { GAME_PHASES, BID_STEP, getActivePlayers, getMaxBid, canRaiseBid, canPassBid, raiseBid, passBid, challengeBid } from "thousand-game";
 import { passTerminal } from "./hotseat.ts";
@@ -34,42 +36,67 @@ async function handleChallengeWindow(input: CLIInput, game: GameState): Promise<
     // > Only the bidder and inactive dealer are excluded.
     const challengers = getActivePlayers(game).filter(player => player.id !== bidderId);
 
+    const session = getBotSession(game);
+
     for (const challenger of challengers) {
+        let confirmed: boolean;
+        const isBot = session !== undefined && session.getBotId(challenger.id) !== undefined;
+
+        if (session !== undefined && isBot)
+        {
+            const decision = session.decide(challenger.id, "challenge");
+            if (decision.kind === "skip")
+                continue;
+            if (decision.kind !== "challengeBid")
+                throw new Error("Unexpected challenge decision.");
+            const result = session.apply(challenger.id, decision);
+            if (result.kind !== "challenge")
+                throw new Error("Missing challenge result.");
+            confirmed = result.confirmed;
+        }
+        else
+        {
+            clearScreen();
+            renderHDR();
+            renderRoundInfo(game);
+            renderBiddingInfo(game);
+
+            renderTXT(messages.challengeOpportunity(formatPlayer(challenger.id, game)));
+            if (session !== undefined)
+                renderHand(challenger, game);
+            renderTXT("");
+
+            renderMNU(messages.challenge, [
+                messages.challengeOption(bidding.currentBid),
+                messages.skipChallenge,
+                messages.quitGame
+            ]);
+
+            const choice = await askChoice(input, messages.selectOption, ["1", "2", "0"]);
+
+            if (choice === "0")
+                return false;
+
+            // > Another opponent may still challenge.
+            if (choice === "2")
+                continue;
+
+            // (!) The engine checks the bidder's actual hand.
+            confirmed = challengeBid(game, challenger.id);
+            if (confirmed) session?.resetMemory();
+        }
+
         clearScreen();
         renderHDR();
-        renderRoundInfo(game);
-        renderBiddingInfo(game);
 
-        renderTXT(messages.challengeOpportunity(formatPlayer(challenger.id)));
-        renderTXT("");
-
-        renderMNU(messages.challenge, [
-            messages.challengeOption(bidding.currentBid),
-            messages.skipChallenge,
-            messages.quitGame
-        ]);
-
-        const choice = await askChoice(input, messages.selectOption, ["1", "2", "0"]);
-
-        if (choice === "0")
-            return false;
-
-        // > Another opponent may still challenge.
-        if (choice === "2")
-            continue;
-
-        // (!) The engine checks the bidder's actual hand.
-        const confirmed = challengeBid(game, challenger.id);
-
-        clearScreen();
-        renderHDR();
-
-        renderTXT(messages.challenged(formatPlayer(challenger.id), bidderId + 1));
+        renderTXT(session === undefined
+            ? messages.challenged(formatPlayer(challenger.id, game), bidderId + 1)
+            : messages.challengedNamed(formatPlayer(challenger.id, game), formatPlayer(bidderId, game)));
         renderTXT("");
 
         if (confirmed) {
             renderTXT(messages.confirmedBluff);
-            renderTXT(messages.penalized(formatPlayer(bidderId)));
+            renderTXT(messages.penalized(formatPlayer(bidderId, game)));
             renderTXT(messages.cancelled);
             renderTXT(messages.dealerChanged);
         }
@@ -81,6 +108,8 @@ async function handleChallengeWindow(input: CLIInput, game: GameState): Promise<
         renderTXT("");
         renderRoundInfo(game);
 
+        if (isBot)
+            return acknowledgeBot(input);
         await ask(input, messages.continuePrompt);
 
         // (!) The first challenge closes the window.
@@ -118,6 +147,10 @@ export async function handleBidding(input: CLIInput, game: GameState): Promise<b
     if (player === undefined)
         throw new Error(messages.missingBidder);
 
+    const session = getBotSession(game);
+    if (session !== undefined && session.getBotId(playerId) !== undefined)
+        return handleBotTurn(input, game, session, playerId);
+
     // (!) Hot Seat mode.
     await passTerminal(input, game, playerId, renderBiddingInfo);
 
@@ -126,7 +159,7 @@ export async function handleBidding(input: CLIInput, game: GameState): Promise<b
     renderHDR();
     renderRoundInfo(game);
     renderBiddingInfo(game);
-    renderHand(player);
+    renderHand(player, game);
 
     const nextBid = bidding.currentBid + BID_STEP;
     const maxBid = getMaxBid(player.hand, game.rules);
@@ -172,9 +205,9 @@ export async function handleBidding(input: CLIInput, game: GameState): Promise<b
     renderHDR();
 
     if (choice === "1")
-        renderTXT(messages.raised(formatPlayer(playerId), nextBid));
+        renderTXT(messages.raised(formatPlayer(playerId, game), nextBid));
     else
-        renderTXT(messages.passed(formatPlayer(playerId)));
+        renderTXT(messages.passed(formatPlayer(playerId, game)));
 
     renderTXT("");
 

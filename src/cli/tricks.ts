@@ -1,3 +1,4 @@
+import { getBotSession } from "./bot-session.ts";
 import { messages } from "./i18n.ts";
 import { RANKS, MARRIAGE_ACE_POINTS, getActivePlayers, getPlayerLegalMoves, canDeclareMarriageOnPlay, getMarriagePoints, playCard } from "thousand-game";
 import { passTerminal } from "./hotseat.ts";
@@ -16,15 +17,15 @@ import type { CLIInput } from "./input.ts";
  * Отображает объявление марьяжа.
  * Displays the marriage declaration.
  */
-function renderMarriageDeclaration(playerId: number, card: Card): void {
+export function renderMarriageDeclaration(playerId: number, card: Card, game?: GameState): void {
     if (card.rank === RANKS.ACE)
     {
-        renderTXT(messages.aceMarriage(formatPlayer(playerId)));
+        renderTXT(messages.aceMarriage(formatPlayer(playerId, game)));
         renderTXT(messages.marriageBonus(MARRIAGE_ACE_POINTS));
     }
     else
     {
-        renderTXT(messages.suitMarriage(formatPlayer(playerId), formatSuit(card.suit)));
+        renderTXT(messages.suitMarriage(formatPlayer(playerId, game), formatSuit(card.suit)));
         renderTXT(messages.marriageBonus(getMarriagePoints(card.suit)));
     }
 
@@ -82,7 +83,7 @@ export async function handlePlaying(input: CLIInput, game: GameState): Promise<b
         renderHDR();
         renderRoundInfo(game);
         renderPlayingInfo(game);
-        renderHand(player);
+        renderHand(player, game);
 
         renderTXT(messages.roundPoints(player.roundPoints));
         renderTXT(messages.tricksWon(player.tricksWon));
@@ -178,6 +179,9 @@ export async function handlePlaying(input: CLIInput, game: GameState): Promise<b
         declareMarriage
     );
 
+    // (!) Public completed tricks include human moves as well as bot moves.
+    getBotSession(game)?.recordPlay(result);
+
     renderHDR();
 
     // (!) DANGER ZONE
@@ -188,7 +192,7 @@ export async function handlePlaying(input: CLIInput, game: GameState): Promise<b
         renderTXT(messages.illegalMove);
         renderTXT("--------------------------------");
 
-        renderTXT(messages.attempted(formatPlayer(playerId), formatCard(selectedCard)));
+        renderTXT(messages.attempted(formatPlayer(playerId, game), formatCard(selectedCard)));
         renderTXT(messages.previousScore(previousPoints));
         renderTXT(messages.currentScore(player.totalPoints));
         renderTXT("");
@@ -208,21 +212,21 @@ export async function handlePlaying(input: CLIInput, game: GameState): Promise<b
     // Публичный результат хода.
     // ##############
 
-    renderTXT(messages.played(formatPlayer(playerId), formatCard(selectedCard)));
+    renderTXT(messages.played(formatPlayer(playerId, game), formatCard(selectedCard)));
     renderTXT("");
 
     if (declareMarriage)
-        renderMarriageDeclaration(playerId, selectedCard);
+        renderMarriageDeclaration(playerId, selectedCard, game);
 
     renderTrump(game);
 
     if (result.completedTrick !== null)
-        renderTrickResult(result.completedTrick);
+        renderTrickResult(result.completedTrick, game);
     else
         renderCurrentTrick(game);
 
     if (game.currentPlayerId !== null)
-        renderTXT(messages.nextPlayer(formatPlayer(game.currentPlayerId)));
+        renderTXT(messages.nextPlayer(formatPlayer(game.currentPlayerId, game)));
     else
         renderTXT(messages.roundDone);
 

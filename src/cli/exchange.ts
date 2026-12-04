@@ -1,3 +1,4 @@
+import { getBotSession } from "./bot-session.ts";
 import { messages } from "./i18n.ts";
 import { getActivePlayers, canTakeTalon, takeTalon, getVisibleTalon, canRequestTalonRedeal, requestTalonRedeal, canExchangeCards, exchangeCards } from "thousand-game";
 import { passTerminal } from "./hotseat.ts";
@@ -89,7 +90,7 @@ export async function handleExchange(input: CLIInput, game: GameState): Promise<
     renderRoundInfo(game);
 
     renderTalon(visibleTalon);
-    renderHand(player);
+    renderHand(player, game);
 
     if (game.rules.enableDrums)
         renderTXT(messages.drums(player.drumsRemaining));
@@ -119,9 +120,10 @@ export async function handleExchange(input: CLIInput, game: GameState): Promise<
     if (choice === "2")
     {
         requestTalonRedeal(game, playerId);
+        getBotSession(game)?.resetMemory();
 
         renderHDR();
-        renderTXT(messages.talonRedeal(formatPlayer(playerId)));
+        renderTXT(messages.talonRedeal(formatPlayer(playerId, game)));
 
         await ask(input, messages.continuePrompt);
         return true;
@@ -141,7 +143,9 @@ export async function handleExchange(input: CLIInput, game: GameState): Promise<
         renderHDR();
 
         renderTXT(messages.exchange);
-        renderTXT(messages.transferCard(opponent.id + 1));
+        renderTXT(getBotSession(game) === undefined
+            ? messages.transferCard(opponent.id + 1)
+            : messages.transferCardNamed(formatPlayer(opponent.id, game)));
         renderTXT("");
 
         renderCardChoices(availableCards);

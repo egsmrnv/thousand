@@ -3,6 +3,20 @@ import type { en } from "./en.ts";
 
 export const ru = {
     // Menus and input
+    botGameOption: "4. Игра против компьютера",
+    botSelection: "ВЫБОР СОПЕРНИКОВ",
+    randomOpponents: "1. Случайные соперники",
+    manualOpponents: "2. Выбрать соперников",
+    chooseOpponent: (number: number, total: number) => `Выберите соперника ${number}/${total}`,
+    opponents: "СОПЕРНИКИ",
+    confirmOpponents: "ПОДТВЕРЖДЕНИЕ СОПЕРНИКОВ",
+    botTraits: (difficulty: number, risk: number, bluff: number) => `Сложность ${difficulty} | Риск ${risk} | Блеф ${bluff}`,
+    botContinuePrompt: "Нажмите Enter, чтобы продолжить, или 0 для выхода из партии: ",
+    botCut: (player: string, count: number) => `${player}: снятие колоды (${count} карт).`,
+    botTookTalon: (player: string, number: number) => `${player}: выбран прикуп ${number}.`,
+    botExchanged: (player: string) => `${player}: обмен картами завершён.`,
+    challengedNamed: (player: string, bidder: string) => `${player}: оспаривание ставки — ${bidder}.`,
+    transferCardNamed: (player: string) => `Выберите карту для соперника ${player}.`,
     title: "             ТЫСЯЧА",
     edition: "       Консольная версия",
     mainMenu: "ГЛАВНОЕ МЕНЮ",

@@ -128,6 +128,19 @@ export type {
 } from "./strategies/contract.ts";
 
 // ##############
+// Trick strategy.
+// Стратегия розыгрыша.
+// ##############
+
+export {
+    evaluateTrickMove,
+    getTrickMoveEvaluations,
+    chooseTrickDecision
+} from "./strategies/tricks.ts";
+
+export type { TrickMoveEvaluation } from "./strategies/tricks.ts";
+
+// ##############
 // Strategy selection.
 // Выбор стратегии.
 // ##############

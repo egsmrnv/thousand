@@ -8,6 +8,7 @@ import { chooseRandomDecision } from "./random.ts";
 import { chooseBiddingDecision, chooseChallengeDecision } from "./strategies/bidding.ts";
 import { chooseExchangeDecision } from "./strategies/exchange.ts";
 import { chooseContractDecision, chooseResignationDecision } from "./strategies/contract.ts";
+import { chooseTrickDecision } from "./strategies/tricks.ts";
 
 // ##############
 // Computer player strategy selector.
@@ -71,7 +72,15 @@ export const chooseBotDecision: BotStrategy = (observation, profile, stage, rand
     if (stage === "resignation")
         return chooseResignationDecision(observation, profile);
 
+    // ##############
+    // Intelligent trick play.
+    // Интеллектуальный розыгрыш.
+    // ##############
+
+    if (stage === "turn" && observation.phase === GAME_PHASES.PLAYING)
+        return chooseTrickDecision(observation, profile);
+
     // (!) Temporary fallback for remaining game phases.
     // > Replace progressively as new strategies are implemented.
     return chooseRandomDecision(observation, profile, stage, random);
-};
+}

@@ -15,7 +15,7 @@ export {
 export {
     getMinContract, getMaxContract, canDeclareContract, declareContract, canResignContract, resignContract
 } from "./contract.ts";
-export { getPlayerLegalMoves, canPlayCard, canDeclareMarriageOnPlay, playCard } from "./tricks.ts";
+export { beats, getTrickWinner, getPlayerLegalMoves, canPlayCard, canDeclareMarriageOnPlay, playCard } from "./tricks.ts";
 export { calculateRoundScores, scoreRound } from "./scoring.ts";
 
 export {

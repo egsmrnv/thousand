@@ -126,6 +126,7 @@ The package name resolves to [src/engine/index.ts](./src/engine/index.ts), which
 | [barrel.ts](./src/engine/barrel.ts) | Barrel entry, attempts, displacement, simultaneous entry and victory resolution. |
 | [Bot exchange strategy](./src/bots/strategies/exchange.ts) | Exhaustive evaluation of card exchanges and strategic talon redeals. |
 | [Bot contract strategy](./src/bots/strategies/contract.ts) | Final contract planning, barrel-aware decisions and resignation assessment. |
+| [Bot trick strategy](./src/bots/strategies/tricks.ts) | Heuristic card play, trick security, marriage preservation and contract-aware decisions. |
 
 [Rules and reference scenarios](./RULES.md#18-контрольные-сценарии) give the expected results for individual plays and deals.
 
@@ -262,6 +263,7 @@ startRound(game);
 | [barrel.ts](./src/engine/barrel.ts) | Вход на бочку, попытки, вытеснение, одновременное попадание и победа. |
 | [Стратегия обмена](./src/bots/strategies/exchange.ts) | Перебор вариантов обмена, оценка передаваемых карт и пересдача по прикупу. |
 | [Стратегия заказа](./src/bots/strategies/contract.ts) | Планирование окончательного заказа с учётом бочки, самосвала и росписи. |
+| [Стратегия розыгрыша](./src/bots/strategies/tricks.ts) | Оценка полезности хода, надёжности взятки, сохранение марьяжей и учёт заказа. |
 
 В [контрольных сценариях](./RULES.md#18-контрольные-сценарии) можно сверить ожидаемый результат хода или раздачи.
 

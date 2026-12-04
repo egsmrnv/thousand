@@ -1,3 +1,4 @@
+import type { GameState } from "thousand-game";
 
 // ##############
 // CLI rendering operations.
@@ -26,4 +27,25 @@ export function renderTXT(txt: string): void {
 
 export function renderERR(txt: string): void {
     console.error(`Error: ${txt}`);
+}
+
+export function renderMNU(title: string, options: readonly string[]): void {
+    renderTXT(title);
+    renderTXT("--------------------------------");
+
+    for (const option of options)
+        renderTXT(option);
+
+    renderTXT("");
+}
+
+export function renderGameInfo(game: GameState): void {
+    renderTXT("Game initialized.");
+    renderTXT("--------------------------------");
+
+    renderTXT(`Players: ${game.players.length}`);
+    renderTXT(`Round: ${game.roundNumber}`);
+    renderTXT(`Dealer ID: ${game.dealerId}`);
+
+    renderTXT("");
 }

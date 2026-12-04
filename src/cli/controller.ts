@@ -1,7 +1,8 @@
 
-import { createGame } from "thousand-game";
-import { ask } from "./input.ts";
-import { clearScreen, renderHDR, renderTXT } from "./render.ts";
+import { createGameRules } from "thousand-game";
+import { ask, askChoice } from "./input.ts";
+import { clearScreen, renderHDR, renderTXT, renderMNU, renderGameInfo } from "./render.ts";
+import { setupGame, configureRules } from "./setup.ts";
 import type { Interface } from "node:readline/promises";
 
 // ##############
@@ -10,20 +11,47 @@ import type { Interface } from "node:readline/promises";
 // ##############
 
 export async function runCLI(input: Interface): Promise<void> {
-    clearScreen();
-    renderHDR();
+    let rules = createGameRules();
 
-    const name = await ask(input, "Player name: ");
+    // (!) Main application loop.
+    while (true) {
+        clearScreen();
+        renderHDR();
 
-    renderTXT(`Welcome, ${name || "Player"}!`);
+        renderMNU("MAIN MENU", [
+            "1. New game",
+            "2. Game settings",
+            "0. Exit"
+        ]);
 
-    // (!) Temporary engine connection test.
-    // > Full game setup will be implemented separately.
-    const game = createGame(3);
+        const choice = await askChoice(input, "Select option: ", ["1", "2", "0"]);
 
-    renderTXT("");
-    renderTXT("Game engine initialized.");
-    renderTXT(`Players: ${game.players.length}`);
-    renderTXT(`Round: ${game.roundNumber}`);
-    renderTXT(`Dealer ID: ${game.dealerId}`);
+        switch (choice) {
+            case "1": {
+                const game = await setupGame(input, rules);
+
+                if (game === null)
+                    break;
+
+                clearScreen();
+                renderHDR();
+                renderGameInfo(game);
+
+                // (!) Temporary engine connection test.
+                // > Full game setup will be implemented separately.
+                // > The round controller is not implemented yet.
+
+                await ask(input, "Press Enter to return...");
+                break;
+            }
+
+            case "2":
+                rules = await configureRules(input, rules);
+                break;
+
+            case "0":
+                renderTXT("Goodbye!");
+                return;
+        }
+    }
 }

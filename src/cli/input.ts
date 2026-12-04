@@ -21,6 +21,17 @@ export function createInput(): Interface {
  */
 export async function ask(input: Interface, txt: string): Promise<string> {
     const answer = await input.question(txt);
-
     return answer.trim();
+}
+
+export async function askChoice<T extends string>(input: Interface, txt: string, choices: readonly T[]): Promise<T> {
+    while (true) {
+        const answer = await ask(input, txt);
+        const choice = choices.find(choice => choice === answer);
+
+        if (choice !== undefined)
+            return choice;
+
+        console.log("Invalid option. Try again.");
+    }
 }

@@ -62,9 +62,21 @@ npm run simulate -- 1 10
 
 The last command plays ten games at each table size, starting with seed 1. To replay a failing seed, pass that seed and a game count of 1. The simulator drives the public game actions and checks the deck, trick points, round scoring and victory. For deterministic deals in your own tests, pass a function returning numbers in `[0, 1)` as the third argument to `createGame()`. The generator belongs to that game instance and is kept outside its serializable state. [Tests](./tests) · [Simulator](./scripts/simulate.mjs)
 
-### Roadmap
+### Development Roadmap
 
-The browser client will use React and animated SVG cards. Computer opponents and online play with server-side validation are planned.
+| Version | Milestone | Description | Status |
+|---|---|---|---|
+| v0.1.0 | Game Engine | TypeScript engine, game rules, tests and simulations | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.1.0) |
+| v0.2.0 | Console Edition | CLI, Hot Seat multiplayer, English and Russian localization | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.2.0) |
+| v0.3.0 | Computer Opponents | Computer players, decision algorithms, strategies and difficulty levels | In development |
+| v0.4.0 | Browser Edition | React-based browser client and interactive game interface | Planned |
+| v0.5.0 | Visual Design | Custom SVG playing cards, visual identity and animations | Planned |
+| v0.6.0 | Multiplayer | Game server, online rooms and state synchronization | Planned |
+| v0.9.0 | Beta | Comprehensive testing, optimization and bug fixes | Planned |
+| v1.0.0 | Release | First stable public release | Planned |
+
+The roadmap reflects the current development priorities
+and may evolve as the project progresses.
 
 ### Where to work
 
@@ -167,7 +179,19 @@ npm run simulate -- 1 10
 
 ### План разработки
 
-В планах браузерный интерфейс на React с анимированными SVG-картами, компьютерные соперники и сетевая игра с серверной проверкой команд.
+| Версия | Этап | Описание | Статус |
+|---|---|---|---|
+| v0.1.0 | Game Engine | Движок на TypeScript, игровые правила, тесты и симуляции | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.1.0) |
+| v0.2.0 | Console Edition | CLI, локальная игра Hot Seat, русский и английский языки | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.2.0) |
+| v0.3.0 | Computer Opponents | Компьютерные соперники, алгоритмы принятия решений, стратегии и уровни сложности | В разработке |
+| v0.4.0 | Browser Edition | Браузерный клиент на React и интерактивный игровой интерфейс | Запланировано |
+| v0.5.0 | Visual Design | Собственные SVG-карты, визуальный стиль и анимации | Запланировано |
+| v0.6.0 | Multiplayer | Игровой сервер, сетевые комнаты и синхронизация состояния | Запланировано |
+| v0.9.0 | Beta | Комплексное тестирование, оптимизация и исправление ошибок | Запланировано |
+| v1.0.0 | Release | Первая стабильная публичная версия | Запланировано |
+
+План отражает текущие приоритеты разработки
+и может изменяться по мере развития проекта.
 
 ### Файлы проекта
 

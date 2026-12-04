@@ -1,5 +1,5 @@
 import { SUITS, RANKS, getCardsPoints } from "thousand-game";
-import type { Card, GameState, PlayerState, CutResult } from "thousand-game";
+import type { Card, Suit, GameState, PlayerState, CutResult, TrickResult } from "thousand-game";
 
 // ##############
 // CLI rendering operations.
@@ -231,5 +231,82 @@ export function renderContract(game: GameState): void {
     renderTXT(`Contract player: ${formatPlayer(contract.playerId)}`);
     renderTXT(`Contract amount: ${contract.amount}`);
     renderTXT(`Resigned: ${contract.resigned ? "Yes" : "No"}`);
+    renderTXT("");
+}
+
+
+// ##############
+// Trick and marriage render.
+// Отображение взяток и марьяжей.
+// ##############
+
+/**
+ * Формирует текстовое обозначение масти.
+ * Formats a suit for display.
+ */
+export function formatSuit(suit: Suit | null): string {
+    return suit === null ? "None" : SUIT_LABELS[suit];
+}
+
+/**
+ * Отображает текущий козырь и его владельца.
+ * Displays the current trump suit and its owner.
+ */
+export function renderTrump(game: GameState): void {
+    renderTXT(`Trump: ${formatSuit(game.trump.suit)}`);
+
+    if (game.trump.playerId !== null)
+        renderTXT(`Trump owner: ${formatPlayer(game.trump.playerId)}`);
+
+    renderTXT("");
+}
+
+/**
+ * Отображает текущую взятку.
+ * Displays the current trick.
+ */
+export function renderCurrentTrick(game: GameState): void {
+    const completedTricks = game.players.reduce((sum, player) => sum + player.tricksWon, 0);
+
+    renderTXT(`TRICK ${completedTricks + 1}`);
+    renderTXT("--------------------------------");
+
+    if (game.currentTrick.length === 0)
+        renderTXT("No cards played yet.");
+    else
+    {
+        for (const play of game.currentTrick)
+            renderTXT(`${formatPlayer(play.playerId)}: ${formatCard(play.card)}`);
+    }
+
+    renderTXT("");
+}
+
+/**
+ * Отображает результат завершённой взятки.
+ * Displays the completed trick result.
+ */
+export function renderTrickResult(result: TrickResult): void {
+    renderTXT("TRICK COMPLETED");
+    renderTXT("--------------------------------");
+
+    for (const play of result.cards)
+        renderTXT(`${formatPlayer(play.playerId)}: ${formatCard(play.card)}`);
+
+    renderTXT("");
+    renderTXT(`Winner: ${formatPlayer(result.winnerId)}`);
+    renderTXT(`Trick points: ${getCardsPoints(result.cards.map(play => play.card))}`);
+
+    // (!) Two-player game:
+    // > Reveal the remaining talon only after the final trick.
+    if (result.remainingTalon.length > 0)
+    {
+        renderTXT("");
+        renderTXT("REMAINING TALON");
+
+        renderTalon(result.remainingTalon);
+    }
+
+    renderTXT(`Total awarded points: ${result.points}`);
     renderTXT("");
 }

@@ -2,9 +2,11 @@
 import { GAME_PHASES, startRound, cutDeck, dealRound, getActivePlayers, canRequestRedeal, requestRedeal, startBidding } from "thousand-game";
 import { ask, askChoice } from "./input.ts";
 import { clearScreen, renderHDR, renderTXT, renderMNU, renderRoundInfo, renderHand, renderCutResult, formatPlayer, renderContract } from "./render.ts";
+
 import { handleBidding } from "./bidding.ts";
 import { handleExchange } from "./exchange.ts";
 import { handleContract } from "./contract.ts";
+import { handlePlaying } from "./tricks.ts";
 
 import type { GameState } from "thousand-game";
 import type { Interface } from "node:readline/promises";
@@ -130,6 +132,7 @@ async function handleDealing(input: Interface, game: GameState): Promise<boolean
 }
 
 
+
 /**
  * Запускает игровой цикл.
  * Runs the game loop.
@@ -140,51 +143,30 @@ export async function runGame(input: Interface, game: GameState): Promise<void> 
             case GAME_PHASES.WAITING:
                 startRound(game);
                 break;
-
             case GAME_PHASES.CUTTING:
                 if (!await handleCutting(input, game))
                     return;
-
                 break;
-
             case GAME_PHASES.DEALING:
                 if (!await handleDealing(input, game))
                     return;
-
                 break;
-
             case GAME_PHASES.BIDDING:
                 if (!await handleBidding(input, game))
                     return;
-
                 break;
-
             case GAME_PHASES.EXCHANGING:
                 if (!await handleExchange(input, game))
                     return;
-
                 break;
-
             case GAME_PHASES.CONTRACT:
                 if (!await handleContract(input, game))
                     return;
-
                 break;
-
             case GAME_PHASES.PLAYING:
-                clearScreen();
-                renderHDR();
-                renderRoundInfo(game);
-                renderContract(game);
-
-                renderTXT("Ready to play the first trick.");
-
-                // (!) Temporary development checkpoint.
-                // > Playing tricks will be implemented separately.
-                await ask(input, "Press Enter to return to main menu...");
-
-                return;
-
+                if (!await handlePlaying(input, game))
+                    return;
+                break;
             case GAME_PHASES.SCORING:
                 clearScreen();
                 renderHDR();

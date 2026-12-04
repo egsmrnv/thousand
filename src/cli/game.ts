@@ -1,7 +1,8 @@
 
 import { GAME_PHASES, startRound, cutDeck, dealRound, getActivePlayers, canRequestRedeal, requestRedeal, startBidding } from "thousand-game";
 import { ask, askChoice } from "./input.ts";
-import { clearScreen, renderHDR, renderTXT, renderMNU, renderRoundInfo, renderHand, renderCutResult, formatPlayer } from "./render.ts";
+import { clearScreen, renderHDR, renderTXT, renderMNU, renderRoundInfo, renderHand, renderCutResult, formatPlayer, renderBiddingWinner } from "./render.ts";
+import { handleBidding } from "./bidding.ts";
 
 import type { GameState } from "thousand-game";
 import type { Interface } from "node:readline/promises";
@@ -150,21 +151,19 @@ export async function runGame(input: Interface, game: GameState): Promise<void> 
                 break;
 
             case GAME_PHASES.BIDDING:
+                if (!await handleBidding(input, game))
+                    return;
+
+                break;
+                
+            case GAME_PHASES.EXCHANGING:
                 clearScreen();
                 renderHDR();
                 renderRoundInfo(game);
-
-                if (game.bidding === null || game.currentPlayerId === null)
-                    throw new Error("Bidding is not initialized.");
-
-                renderTXT("BIDDING");
-                renderTXT(`Current bid: ${game.bidding.currentBid}`);
-                renderTXT(`Highest bidder: ${formatPlayer(game.bidding.highestBidderId)}`);
-                renderTXT(`Current player: ${formatPlayer(game.currentPlayerId)}`);
-                renderTXT("");
+                renderBiddingWinner(game);
 
                 // (!) Temporary development checkpoint.
-                // > Bidding interaction will be implemented separately.
+                // > Talon and exchange will be implemented separately.
                 await ask(input, "Press Enter to return to main menu...");
 
                 return;

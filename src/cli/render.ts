@@ -139,3 +139,49 @@ export function renderCutResult(result: CutResult): void {
 
     renderTXT("");
 }
+
+
+// ##############
+// Bidding render.
+// Отображение торговли.
+// ##############
+
+/**
+ * Отображает текущее состояние торгов.
+ */
+export function renderBiddingInfo(game: GameState): void {
+    const bidding = game.bidding;
+
+    if (bidding === null)
+        throw new Error("Bidding is not initialized.");
+
+    renderTXT("BIDDING");
+    renderTXT("--------------------------------");
+
+    renderTXT(`Current bid: ${bidding.currentBid}`);
+    renderTXT(`Highest bidder: ${formatPlayer(bidding.highestBidderId)}`);
+
+    if (game.currentPlayerId !== null)
+        renderTXT(`Current player: ${formatPlayer(game.currentPlayerId)}`);
+
+    const passedPlayers = bidding.passedPlayerIds.map(formatPlayer);
+
+    renderTXT(`Passed: ${passedPlayers.join(", ") || "None"}`);
+    renderTXT("");
+}
+
+/**
+ * Отображает победителя торгов.
+ */
+export function renderBiddingWinner(game: GameState): void {
+    const bidding = game.bidding;
+
+    if (bidding === null)
+        throw new Error("Bidding is not initialized.");
+
+    renderTXT("BIDDING COMPLETED");
+    renderTXT("--------------------------------");
+    renderTXT(`Winner: ${formatPlayer(bidding.highestBidderId)}`);
+    renderTXT(`Winning bid: ${bidding.currentBid}`);
+    renderTXT("");
+}

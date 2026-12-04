@@ -1,7 +1,7 @@
 
 import { createGameRules } from "thousand-game";
 import { askChoice } from "./input.ts";
-import { clearScreen, renderHDR, renderTXT, renderMNU, renderGameInfo } from "./render.ts";
+import { clearScreen, renderHDR, renderTXT, renderMNU } from "./render.ts";
 import { setupGame, configureRules } from "./setup.ts";
 import type { Interface } from "node:readline/promises";
 import { runGame } from "./game.ts";

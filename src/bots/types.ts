@@ -1,6 +1,9 @@
+import type { Card, PlayedCard, GamePhase, GameRules, TrumpState, BiddingState, ContractState, CuttingState } from "thousand-game";
+import type { BotId } from "./profiles.ts";
+
 // ##############
-// Computer player types.
-// Типы компьютерных игроков.
+// Computer player characteristics.
+// Характеристики компьютерных игроков.
 // ##############
 
 export const BOT_DIFFICULTIES = {
@@ -9,13 +12,149 @@ export const BOT_DIFFICULTIES = {
     HARD: 2
 } as const;
 
+export const BOT_RISK_LEVELS = {
+    LOW: 0,
+    MEDIUM: 1,
+    HIGH: 2
+} as const;
+
+export const BOT_BLUFF_LEVELS = {
+    NEVER: 0,
+    OCCASIONAL: 1,
+    FREQUENT: 2
+} as const;
+
 export type BotDifficulty = (typeof BOT_DIFFICULTIES)[keyof typeof BOT_DIFFICULTIES];
+export type BotRisk = (typeof BOT_RISK_LEVELS)[keyof typeof BOT_RISK_LEVELS];
+export type BotBluff = (typeof BOT_BLUFF_LEVELS)[keyof typeof BOT_BLUFF_LEVELS];
+
+export type BotLanguage = "en" | "ru";
+
+// ##############
+// Computer player profile and configuration.
+// Профиль и конфигурация компьютерного игрока.
+// ##############
 
 /**
- * Конфигурация компьютерного игрока.
- * Computer player configuration.
+ * Постоянный профиль компьютерного игрока.
+ * Permanent computer player profile.
+ */
+export type BotProfile = {
+    readonly name: Readonly<Record<BotLanguage, string>>;
+    readonly symbol: string;
+
+    readonly difficulty: BotDifficulty;
+    readonly risk: BotRisk;
+    readonly bluff: BotBluff;
+};
+
+/**
+ * Конфигурация компьютерного игрока в конкретной партии.
+ * Computer player configuration within a specific game.
+ *
+ * playerId - Seat at the game table. / Место за игровым столом.
+ * botId - Permanent bot identity. / Постоянный ID бота.
  */
 export type BotConfig = {
     readonly playerId: number;
-    readonly difficulty: BotDifficulty;
+    readonly botId: BotId;
+};
+
+// ##############
+// Player observation.
+// Доступное игроку состояние партии.
+// ##############
+
+/**
+ * Общедоступная информация об игроке.
+ * Public player information.
+ *
+ * (!) Does not contain private cards.
+ * (!) Не содержит закрытых карт.
+ */
+export type PublicPlayerState = {
+    readonly playerId: number;
+    readonly isActive: boolean;
+
+    readonly handSize: number;
+
+    readonly totalPoints: number;
+    readonly roundPoints: number;
+    readonly tricksWon: number;
+
+    readonly bolts: number;
+    readonly drumsRemaining: number;
+    readonly barrelAttemptsUsed: number;
+};
+
+/**
+ * Доступные игроку действия.
+ * Available player actions.
+ */
+export type PlayerActions = {
+    // Cutting / Снятие
+    readonly maxCutCount: number | null;
+
+    // Dealing / Раздача
+    readonly canRequestRedeal: boolean;
+
+    // Bidding / Торговля
+    readonly nextBid: number | null;
+    readonly canPass: boolean;
+    readonly canChallenge: boolean;
+
+    // Talon and exchange / Прикуп и обмен
+    readonly talonChoices: readonly (0 | 1)[];
+    readonly canRequestTalonRedeal: boolean;
+
+    readonly exchangeRecipients: readonly number[];
+
+    // Contract / Заказ
+    readonly minContract: number | null;
+    readonly maxContract: number | null;
+    readonly canResign: boolean;
+
+    // Playing / Розыгрыш
+    readonly legalMoves: readonly Card[];
+    readonly marriageMoves: readonly Card[];
+};
+
+/**
+ * Ограниченное представление игрового состояния.
+ * Restricted representation of the game state.
+ *
+ * (!) Only information available to the observing player.
+ * (!) Только информация, доступная наблюдающему игроку.
+ */
+export type PlayerObservation = {
+    readonly playerId: number;
+
+    readonly phase: GamePhase;
+    readonly roundNumber: number;
+
+    readonly rules: Readonly<GameRules>;
+
+    readonly dealerId: number;
+    readonly currentPlayerId: number | null;
+
+    // (!) Private hand of the observing player.
+    readonly hand: readonly Card[];
+
+    // (!) Public information about all players.
+    readonly players: readonly PublicPlayerState[];
+
+    readonly cutting: Readonly<CuttingState>;
+
+    readonly bidding: Readonly<BiddingState> | null;
+    readonly contract: Readonly<ContractState> | null;
+
+    readonly trump: TrumpState;
+    readonly currentTrick: readonly PlayedCard[];
+
+    // (!) Only the visible talon cards.
+    readonly visibleTalon: readonly Card[];
+
+    readonly actions: PlayerActions;
+
+    readonly winnerId: number | null;
 };

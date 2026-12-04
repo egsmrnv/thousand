@@ -69,13 +69,18 @@ export type {
 } from "./evaluation.ts";
 
 // ##############
-// Bot strategies.
-// Стратегии компьютерных игроков.
+// Random strategy.
+// Случайная стратегия.
 // ##############
 
 export {
     chooseRandomDecision
 } from "./random.ts";
+
+// ##############
+// Bidding strategy.
+// Стратегия торговли.
+// ##############
 
 export {
     getBiddingPlan,
@@ -88,6 +93,44 @@ export type {
     BiddingPlan,
     ChallengeAssessment
 } from "./strategies/bidding.ts";
+
+// ##############
+// Exchange strategy.
+// Стратегия обмена.
+// ##############
+
+export {
+    evaluateGiftCost,
+    getExchangePlan,
+    shouldRequestTalonRedeal,
+    chooseExchangeDecision
+} from "./strategies/exchange.ts";
+
+export type {
+    ExchangePlan
+} from "./strategies/exchange.ts";
+
+// ##############
+// Contract strategy.
+// Стратегия заказа.
+// ##############
+
+export {
+    getContractPlan,
+    chooseContractDecision,
+    assessResignation,
+    chooseResignationDecision
+} from "./strategies/contract.ts";
+
+export type {
+    ContractPlan,
+    ResignationAssessment
+} from "./strategies/contract.ts";
+
+// ##############
+// Strategy selection.
+// Выбор стратегии.
+// ##############
 
 export {
     chooseBotDecision

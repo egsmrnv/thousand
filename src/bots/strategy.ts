@@ -6,6 +6,8 @@ import type { BotStrategy } from "./types.ts";
 import { chooseRandomDecision } from "./random.ts";
 
 import { chooseBiddingDecision, chooseChallengeDecision } from "./strategies/bidding.ts";
+import { chooseExchangeDecision } from "./strategies/exchange.ts";
+import { chooseContractDecision, chooseResignationDecision } from "./strategies/contract.ts";
 
 // ##############
 // Computer player strategy selector.
@@ -43,7 +45,31 @@ export const chooseBotDecision: BotStrategy = (observation, profile, stage, rand
     // ##############
 
     if (stage === "turn" && observation.phase === GAME_PHASES.BIDDING)
-        return chooseBiddingDecision(observation,profile, random);
+        return chooseBiddingDecision(observation, profile, random);
+
+    // ##############
+    // Intelligent exchange.
+    // Интеллектуальный обмен.
+    // ##############
+
+    if (stage === "turn" && observation.phase === GAME_PHASES.EXCHANGING)
+        return chooseExchangeDecision(observation, profile, random);
+
+    // ##############
+    // Intelligent contract.
+    // Интеллектуальный заказ.
+    // ##############
+
+    if (stage === "turn" && observation.phase === GAME_PHASES.CONTRACT)
+        return chooseContractDecision(observation, profile);
+
+    // ##############
+    // Intelligent resignation.
+    // Интеллектуальная роспись.
+    // ##############
+
+    if (stage === "resignation")
+        return chooseResignationDecision(observation, profile);
 
     // (!) Temporary fallback for remaining game phases.
     // > Replace progressively as new strategies are implemented.

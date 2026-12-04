@@ -1,6 +1,7 @@
 # Thousand [![Engine CI](https://github.com/egsmrnv/thousand/actions/workflows/ci.yml/badge.svg)](https://github.com/egsmrnv/thousand/actions/workflows/ci.yml)
 
 [English](#english) · [Русская версия](#русская-версия)
+
 [Game Rules](./RULES.md) · [Computer Opponents](./BOTS.md)
 
 ## English
@@ -123,6 +124,8 @@ The package name resolves to [src/engine/index.ts](./src/engine/index.ts), which
 | [tricks.ts](./src/engine/tricks.ts) | Legal moves, card play, marriage declarations, trick completion and DangerZone. |
 | [scoring.ts](./src/engine/scoring.ts) | Rounding, contract results, resignation, dealer points, bolts, score reset and one-time recording of round results. |
 | [barrel.ts](./src/engine/barrel.ts) | Barrel entry, attempts, displacement, simultaneous entry and victory resolution. |
+| [Bot exchange strategy](./src/bots/strategies/exchange.ts) | Exhaustive evaluation of card exchanges and strategic talon redeals. |
+| [Bot contract strategy](./src/bots/strategies/contract.ts) | Final contract planning, barrel-aware decisions and resignation assessment. |
 
 [Rules and reference scenarios](./RULES.md#18-контрольные-сценарии) give the expected results for individual plays and deals.
 
@@ -137,6 +140,8 @@ All rights reserved. See [LICENSE](./LICENSE) for details.
 ## Русская версия
 
 «Тысяча» — самостоятельный хобби-проект по разработке и дизайну браузерной карточной игры. Движок на TypeScript поддерживает столы на двух, трёх и четырёх игроков и договорные правила. В консольной версии можно сыграть полную партию за одним терминалом. Интерфейс доступен на русском и английском языках.
+
+[Правила игры](./RULES.md) · [Боты](./BOTS.md)
 
 ### Как сыграть в терминале
 
@@ -255,6 +260,8 @@ startRound(game);
 | [tricks.ts](./src/engine/tricks.ts) | Допустимые ходы, розыгрыш карт, объявление марьяжей, завершение взяток и DangerZone. |
 | [scoring.ts](./src/engine/scoring.ts) | Округление, результаты контракта, роспись, очки сдающего, болты, самосвал и однократная запись итогов. |
 | [barrel.ts](./src/engine/barrel.ts) | Вход на бочку, попытки, вытеснение, одновременное попадание и победа. |
+| [Стратегия обмена](./src/bots/strategies/exchange.ts) | Перебор вариантов обмена, оценка передаваемых карт и пересдача по прикупу. |
+| [Стратегия заказа](./src/bots/strategies/contract.ts) | Планирование окончательного заказа с учётом бочки, самосвала и росписи. |
 
 В [контрольных сценариях](./RULES.md#18-контрольные-сценарии) можно сверить ожидаемый результат хода или раздачи.
 

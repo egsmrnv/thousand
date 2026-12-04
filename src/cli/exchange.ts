@@ -1,10 +1,11 @@
 
 import { getActivePlayers, canTakeTalon, takeTalon, getVisibleTalon, canRequestTalonRedeal, requestTalonRedeal, canExchangeCards, exchangeCards } from "thousand-game";
+import { passTerminal } from "./hotseat.ts";
 import { ask, askChoice } from "./input.ts";
 import { clearScreen, renderHDR, renderTXT, renderMNU, renderRoundInfo, renderBiddingWinner, renderHand, renderTalon, renderCardChoices, formatPlayer } from "./render.ts";
 
 import type { GameState, CardTransfer } from "thousand-game";
-import type { Interface } from "node:readline/promises";
+import type { CLIInput } from "./input.ts";
 
 // ##############
 // CLI talon and card exchange operations.
@@ -18,7 +19,7 @@ import type { Interface } from "node:readline/promises";
  *
  * @returns Whether to continue the game. / Продолжать ли партию. (true / false)
  */
-export async function handleExchange(input: Interface, game: GameState): Promise<boolean> {
+export async function handleExchange(input: CLIInput, game: GameState): Promise<boolean> {
     const bidding = game.bidding;
     const playerId = game.currentPlayerId;
 
@@ -30,14 +31,7 @@ export async function handleExchange(input: Interface, game: GameState): Promise
     if (player === undefined)
         throw new Error("Winning bidder not found.");
 
-    clearScreen();
-    renderHDR();
-    renderRoundInfo(game);
-    renderBiddingWinner(game);
-
-    renderTXT(`Pass the terminal to ${formatPlayer(playerId)}.`);
-
-    await ask(input, "Press Enter when ready...");
+    await passTerminal(input, game, playerId, renderBiddingWinner);
 
     // (!) Select the talon without revealing its cards.
     if (game.exchange === null) {
@@ -86,6 +80,7 @@ export async function handleExchange(input: Interface, game: GameState): Promise
         renderTalon(visibleTalon);
 
         await ask(input, "Press Enter to continue...");
+        await passTerminal(input, game, playerId);
     }
 
     // (!) Private information of the winning bidder.

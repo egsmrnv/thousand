@@ -1,30 +1,46 @@
 
-import { createInterface } from "node:readline/promises";
+import { createInterface } from "node:readline";
 import { stdin, stdout } from "node:process";
-import type { Interface } from "node:readline/promises";
 
 // ##############
 // CLI input operations.
 // Операции ввода консольного клиента.
 // ##############
 
-export function createInput(): Interface {
-    return createInterface({
-        input: stdin,
-        output: stdout
-    });
+export interface CLIInput {
+    question(prompt: string): Promise<string>;
+}
+
+export class EndOfInput extends Error {}
+
+export function createInput(): CLIInput & { close(): void } {
+    const reader = createInterface({ input: stdin, output: stdout, crlfDelay: Infinity });
+    const lines = reader[Symbol.asyncIterator]();
+
+    return {
+        async question(prompt: string): Promise<string> {
+            reader.setPrompt(prompt);
+            reader.prompt();
+            const line = await lines.next();
+            if (line.done)
+                throw new EndOfInput();
+
+            return line.value;
+        },
+        close: () => reader.close()
+    };
 }
 
 /**
  * Запрашивает ввод текста.
  * Requests text input.
  */
-export async function ask(input: Interface, txt: string): Promise<string> {
+export async function ask(input: CLIInput, txt: string): Promise<string> {
     const answer = await input.question(txt);
     return answer.trim();
 }
 
-export async function askChoice<T extends string>(input: Interface, txt: string, choices: readonly T[]): Promise<T> {
+export async function askChoice<T extends string>(input: CLIInput, txt: string, choices: readonly T[]): Promise<T> {
     while (true) {
         const answer = await ask(input, txt);
         const choice = choices.find(choice => choice === answer);

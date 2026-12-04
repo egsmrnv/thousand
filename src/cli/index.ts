@@ -1,7 +1,7 @@
 
-import { createInput } from "./input.ts";
+import { createInput, EndOfInput } from "./input.ts";
 import { runCLI } from "./controller.ts";
-import { renderERR } from "./render.ts";
+import { clearScreen, renderERR, renderTXT } from "./render.ts";
 
 // ##############
 // CLI entry point.
@@ -15,6 +15,12 @@ async function main(): Promise<void> {
         await runCLI(input);
     }
     catch (error: unknown) {
+        if (error instanceof EndOfInput) {
+            clearScreen();
+            renderTXT("Goodbye!");
+            return;
+        }
+
         const message = error instanceof Error ? error.message : String(error);
         renderERR(message);
 

@@ -1,10 +1,11 @@
 
 import { scoreRound, startRound } from "thousand-game";
 import { ask, askChoice } from "./input.ts";
-import { clearScreen, renderHDR, renderMNU, renderRoundResult, renderGameWinner } from "./render.ts";
+import { clearScreen, renderHDR, renderMNU } from "./render.ts";
+import { renderRoundResult, renderGameWinner } from "./results.ts";
 
 import type { GameState } from "thousand-game";
-import type { Interface } from "node:readline/promises";
+import type { CLIInput } from "./input.ts";
 
 // ##############
 // CLI scoring and game results.
@@ -17,7 +18,7 @@ import type { Interface } from "node:readline/promises";
  *
  * @returns Whether to continue the game. / Продолжать ли партию. (true / false)
  */
-export async function handleScoring(input: Interface, game: GameState): Promise<boolean> {
+export async function handleScoring(input: CLIInput, game: GameState): Promise<boolean> {
     // (!) Record the round results only once.
     const result = game.roundResult ?? scoreRound(game);
 
@@ -48,7 +49,7 @@ export async function handleScoring(input: Interface, game: GameState): Promise<
  * Обрабатывает завершение партии.
  * Handles the completed game.
  */
-export async function handleFinished(input: Interface, game: GameState): Promise<void> {
+export async function handleFinished(input: CLIInput, game: GameState): Promise<void> {
     clearScreen();
     renderHDR();
     renderGameWinner(game);

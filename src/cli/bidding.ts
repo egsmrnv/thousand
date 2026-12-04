@@ -1,9 +1,10 @@
 import { GAME_PHASES, BID_STEP, getActivePlayers, getMaxBid, canRaiseBid, canPassBid, raiseBid, passBid, challengeBid } from "thousand-game";
+import { passTerminal } from "./hotseat.ts";
 import { ask, askChoice } from "./input.ts";
 import { clearScreen, renderHDR, renderTXT, renderMNU, renderRoundInfo, renderHand, renderBiddingInfo, formatPlayer } from "./render.ts";
 
 import type { GameState } from "thousand-game";
-import type { Interface } from "node:readline/promises";
+import type { CLIInput } from "./input.ts";
 
 // ##############
 // CLI bidding and challenge operations.
@@ -16,7 +17,7 @@ import type { Interface } from "node:readline/promises";
  *
  * @returns Whether to continue the game. / Продолжать ли партию. (true / false)
  */
-async function handleChallengeWindow(input: Interface, game: GameState): Promise<boolean> {
+async function handleChallengeWindow(input: CLIInput, game: GameState): Promise<boolean> {
     const bidding = game.bidding;
 
     if (bidding === null)
@@ -96,7 +97,7 @@ async function handleChallengeWindow(input: Interface, game: GameState): Promise
  *
  * @returns Whether to continue the game. / Продолжать ли партию. (true / false)
  */
-export async function handleBidding(input: Interface, game: GameState): Promise<boolean> {
+export async function handleBidding(input: CLIInput, game: GameState): Promise<boolean> {
     // (!) Challenges must be processed before the next bid or pass.
     if (!await handleChallengeWindow(input, game))
         return false;
@@ -117,14 +118,7 @@ export async function handleBidding(input: Interface, game: GameState): Promise<
         throw new Error("Current bidder not found.");
 
     // (!) Hot Seat mode.
-    clearScreen();
-    renderHDR();
-    renderRoundInfo(game);
-    renderBiddingInfo(game);
-
-    renderTXT(`Pass the terminal to ${formatPlayer(playerId)}.`);
-
-    await ask(input, "Press Enter when ready...");
+    await passTerminal(input, game, playerId, renderBiddingInfo);
 
     // (!) Private bidding information.
     clearScreen();

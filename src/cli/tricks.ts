@@ -1,10 +1,11 @@
 
 import { RANKS, MARRIAGE_ACE_POINTS, getActivePlayers, getPlayerLegalMoves, canDeclareMarriageOnPlay, getMarriagePoints, playCard } from "thousand-game";
+import { passTerminal } from "./hotseat.ts";
 import { ask, askChoice } from "./input.ts";
 import { clearScreen, renderHDR, renderTXT, renderMNU, renderRoundInfo, renderContract, renderHand, renderTrump, renderCurrentTrick, renderTrickResult, renderCardChoices, formatPlayer, formatCard, formatSuit } from "./render.ts";
 
 import type { GameState, Card } from "thousand-game";
-import type { Interface } from "node:readline/promises";
+import type { CLIInput } from "./input.ts";
 
 // ##############
 // CLI card play and trick operations.
@@ -30,13 +31,19 @@ function renderMarriageDeclaration(playerId: number, card: Card): void {
     renderTXT("");
 }
 
+function renderPlayingInfo(game: GameState): void {
+    renderContract(game);
+    renderTrump(game);
+    renderCurrentTrick(game);
+}
+
 /**
  * Обрабатывает один ход игрока.
  * Handles a single move.
  *
  * @returns Whether to continue the game. / Продолжать ли партию. (true / false)
  */
-export async function handlePlaying(input: Interface, game: GameState): Promise<boolean> {
+export async function handlePlaying(input: CLIInput, game: GameState): Promise<boolean> {
     const playerId = game.currentPlayerId;
 
     if (playerId === null || game.contract === null)
@@ -48,16 +55,7 @@ export async function handlePlaying(input: Interface, game: GameState): Promise<
         throw new Error("Current player not found.");
 
     // (!) Hot Seat mode.
-    clearScreen();
-    renderHDR();
-    renderRoundInfo(game);
-    renderContract(game);
-    renderTrump(game);
-    renderCurrentTrick(game);
-
-    renderTXT(`Pass the terminal to ${formatPlayer(playerId)}.`);
-
-    await ask(input, "Press Enter when ready...");
+    await passTerminal(input, game, playerId, renderPlayingInfo);
 
     // (!) DangerZone is available only with penalties enabled.
     const dangerZone = game.rules.enablePenalties && game.rules.enableDangerZone;
@@ -83,9 +81,7 @@ export async function handlePlaying(input: Interface, game: GameState): Promise<
         clearScreen();
         renderHDR();
         renderRoundInfo(game);
-        renderContract(game);
-        renderTrump(game);
-        renderCurrentTrick(game);
+        renderPlayingInfo(game);
         renderHand(player);
 
         renderTXT(`Round points: ${player.roundPoints}`);

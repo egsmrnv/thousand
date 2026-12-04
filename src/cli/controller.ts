@@ -3,7 +3,7 @@ import { createGameRules } from "thousand-game";
 import { askChoice } from "./input.ts";
 import { clearScreen, renderHDR, renderTXT, renderMNU } from "./render.ts";
 import { setupGame, configureRules } from "./setup.ts";
-import type { Interface } from "node:readline/promises";
+import type { CLIInput } from "./input.ts";
 import { runGame } from "./game.ts";
 
 // ##############
@@ -11,7 +11,7 @@ import { runGame } from "./game.ts";
 // Контроллер консольного приложения.
 // ##############
 
-export async function runCLI(input: Interface): Promise<void> {
+export async function runCLI(input: CLIInput): Promise<void> {
     let rules = createGameRules();
 
     // (!) Main application loop.

@@ -3,7 +3,7 @@ import { createGame, createGameRules } from "thousand-game";
 import { askChoice } from "./input.ts";
 import { clearScreen, renderHDR, renderMNU } from "./render.ts";
 import type { GameState, GameRules } from "thousand-game";
-import type { Interface } from "node:readline/promises";
+import type { CLIInput } from "./input.ts";
 
 // ##############
 // Game and rule setup.
@@ -54,7 +54,7 @@ function formatRule(option: RuleOption, rules: Readonly<GameRules>): string {
  * Изменение настроек партии.
  * Game rules change.
  */
-export async function configureRules(input: Interface, initialRules: Readonly<GameRules>): Promise<GameRules> {
+export async function configureRules(input: CLIInput, initialRules: Readonly<GameRules>): Promise<GameRules> {
     let rules = createGameRules(initialRules);
     const choices = RULE_OPTIONS.map((_, index) => String(index + 1));
 
@@ -94,7 +94,7 @@ export async function configureRules(input: Interface, initialRules: Readonly<Ga
  * Подготовить новую партию.
  * New game setup.
  */
-export async function setupGame(input: Interface, rules: Readonly<GameRules>): Promise<GameState | null> {
+export async function setupGame(input: CLIInput, rules: Readonly<GameRules>): Promise<GameState | null> {
     clearScreen();
     renderHDR();
 

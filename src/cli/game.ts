@@ -1,7 +1,8 @@
 
 import { GAME_PHASES, startRound, cutDeck, dealRound, getActivePlayers, canRequestRedeal, requestRedeal, startBidding } from "thousand-game";
+import { passTerminal } from "./hotseat.ts";
 import { ask, askChoice } from "./input.ts";
-import { clearScreen, renderHDR, renderTXT, renderMNU, renderRoundInfo, renderHand, renderCutResult, formatPlayer, renderContract } from "./render.ts";
+import { clearScreen, renderHDR, renderTXT, renderMNU, renderRoundInfo, renderHand, renderCutResult, formatPlayer } from "./render.ts";
 
 import { handleBidding } from "./bidding.ts";
 import { handleExchange } from "./exchange.ts";
@@ -10,7 +11,7 @@ import { handlePlaying } from "./tricks.ts";
 import { handleScoring, handleFinished } from "./scoring.ts";
 
 import type { GameState } from "thousand-game";
-import type { Interface } from "node:readline/promises";
+import type { CLIInput } from "./input.ts";
 
 // ##############
 // Game controller.
@@ -22,7 +23,7 @@ import type { Interface } from "node:readline/promises";
  *
  * @returns Whether to continue the game. / Продолжать ли партию. (true / false)
  */
-async function handleCutting(input: Interface, game: GameState): Promise<boolean> {
+async function handleCutting(input: CLIInput, game: GameState): Promise<boolean> {
     clearScreen();
     renderHDR();
     renderRoundInfo(game);
@@ -41,11 +42,11 @@ async function handleCutting(input: Interface, game: GameState): Promise<boolean
     // (!) The deck must remain hidden.
     const choices = Array.from({ length: game.deck.length - 1 }, (_, index) => String(index + 1));
 
-    renderTXT("q. Quit game");
+    renderTXT("0. Quit game");
 
-    const choice = await askChoice(input, `Cut cards (1-${game.deck.length - 1}): `, [...choices, "q"]);
+    const choice = await askChoice(input, `Cut cards (1-${game.deck.length - 1}): `, [...choices, "0"]);
 
-    if (choice === "q")
+    if (choice === "0")
         return false;
 
     const result = cutDeck(game, Number(choice));
@@ -64,7 +65,7 @@ async function handleCutting(input: Interface, game: GameState): Promise<boolean
  *
  * @returns Whether to continue the game. / Продолжать ли партию. (true / false)
  */
-async function handleDealing(input: Interface, game: GameState): Promise<boolean> {
+async function handleDealing(input: CLIInput, game: GameState): Promise<boolean> {
     dealRound(game);
 
     const activePlayers = getActivePlayers(game);
@@ -72,13 +73,7 @@ async function handleDealing(input: Interface, game: GameState): Promise<boolean
     // (!) Hot Seat mode.
     // > Each active player reviews only their own hand.
     for (const player of activePlayers) {
-        clearScreen();
-        renderHDR();
-        renderRoundInfo(game);
-
-        renderTXT(`Pass the terminal to ${formatPlayer(player.id)}.`);
-
-        await ask(input, "Press Enter when ready...");
+        await passTerminal(input, game, player.id);
 
         clearScreen();
         renderHDR();
@@ -136,7 +131,7 @@ async function handleDealing(input: Interface, game: GameState): Promise<boolean
  * Запускает игровой цикл.
  * Runs the game loop.
  */
-export async function runGame(input: Interface, game: GameState): Promise<void> {
+export async function runGame(input: CLIInput, game: GameState): Promise<void> {
     while (true) {
         switch (game.phase) {
             case GAME_PHASES.WAITING:

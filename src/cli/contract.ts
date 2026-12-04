@@ -1,10 +1,11 @@
 
 import { BID_STEP, getActivePlayers, getMinContract, getMaxContract, canDeclareContract, declareContract, canResignContract, resignContract } from "thousand-game";
+import { passTerminal } from "./hotseat.ts";
 import { ask, askChoice } from "./input.ts";
-import { clearScreen, renderHDR, renderTXT, renderMNU, renderRoundInfo, renderHand, renderContract, formatPlayer } from "./render.ts";
+import { clearScreen, renderHDR, renderTXT, renderMNU, renderRoundInfo, renderHand, renderContract } from "./render.ts";
 
 import type { GameState } from "thousand-game";
-import type { Interface } from "node:readline/promises";
+import type { CLIInput } from "./input.ts";
 
 // ##############
 // CLI contract operations.
@@ -18,7 +19,7 @@ import type { Interface } from "node:readline/promises";
  *
  * @returns Whether to continue the game. / Продолжать ли партию. (true / false)
  */
-export async function handleContract(input: Interface, game: GameState): Promise<boolean> {
+export async function handleContract(input: CLIInput, game: GameState): Promise<boolean> {
     const playerId = game.currentPlayerId;
     const bidding = game.bidding;
 
@@ -37,13 +38,7 @@ export async function handleContract(input: Interface, game: GameState): Promise
         throw new Error("Invalid contract range.");
 
     // (!) Hot Seat mode.
-    clearScreen();
-    renderHDR();
-    renderRoundInfo(game);
-
-    renderTXT(`Pass the terminal to ${formatPlayer(playerId)}.`);
-
-    await ask(input, "Press Enter when ready...");
+    await passTerminal(input, game, playerId);
 
     clearScreen();
     renderHDR();

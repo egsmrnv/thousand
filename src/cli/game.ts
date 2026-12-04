@@ -7,6 +7,7 @@ import { handleBidding } from "./bidding.ts";
 import { handleExchange } from "./exchange.ts";
 import { handleContract } from "./contract.ts";
 import { handlePlaying } from "./tricks.ts";
+import { handleScoring, handleFinished } from "./scoring.ts";
 
 import type { GameState } from "thousand-game";
 import type { Interface } from "node:readline/promises";
@@ -131,8 +132,6 @@ async function handleDealing(input: Interface, game: GameState): Promise<boolean
     return true;
 }
 
-
-
 /**
  * Запускает игровой цикл.
  * Runs the game loop.
@@ -143,46 +142,48 @@ export async function runGame(input: Interface, game: GameState): Promise<void> 
             case GAME_PHASES.WAITING:
                 startRound(game);
                 break;
+
             case GAME_PHASES.CUTTING:
                 if (!await handleCutting(input, game))
                     return;
                 break;
+
             case GAME_PHASES.DEALING:
                 if (!await handleDealing(input, game))
                     return;
                 break;
+
             case GAME_PHASES.BIDDING:
                 if (!await handleBidding(input, game))
                     return;
                 break;
+
             case GAME_PHASES.EXCHANGING:
                 if (!await handleExchange(input, game))
                     return;
                 break;
+
             case GAME_PHASES.CONTRACT:
                 if (!await handleContract(input, game))
                     return;
                 break;
+
             case GAME_PHASES.PLAYING:
                 if (!await handlePlaying(input, game))
                     return;
                 break;
+
             case GAME_PHASES.SCORING:
-                clearScreen();
-                renderHDR();
-                renderRoundInfo(game);
-                renderContract(game);
+                if (!await handleScoring(input, game))
+                    return;
+                break;
 
-                renderTXT("The round is ready for scoring.");
-
-                // (!) Temporary development checkpoint.
-                // > Round scoring will be implemented separately.
-                await ask(input, "Press Enter to return to main menu...");
-
+            case GAME_PHASES.FINISHED:
+                await handleFinished(input, game);
                 return;
 
             default:
-                throw new Error("This game phase is not implemented in CLI yet.");
+                throw new Error("Unknown game phase.");
         }
     }
 }

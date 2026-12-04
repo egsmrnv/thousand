@@ -1,4 +1,5 @@
-import type { GameState } from "thousand-game";
+import { SUITS, RANKS, getCardsPoints } from "thousand-game";
+import type { Card, GameState, PlayerState, CutResult } from "thousand-game";
 
 // ##############
 // CLI rendering operations.
@@ -46,6 +47,95 @@ export function renderGameInfo(game: GameState): void {
     renderTXT(`Players: ${game.players.length}`);
     renderTXT(`Round: ${game.roundNumber}`);
     renderTXT(`Dealer ID: ${game.dealerId}`);
+
+    renderTXT("");
+}
+
+
+// ##############
+// Game state render.
+// ##############
+
+const SUIT_LABELS = {
+    [SUITS.HEARTS]: "♥",
+    [SUITS.DIAMONDS]: "♦",
+    [SUITS.CLUBS]: "♣",
+    [SUITS.SPADES]: "♠"
+};
+
+const RANK_LABELS = {
+    [RANKS.ACE]: "A",
+    [RANKS.TEN]: "10",
+    [RANKS.KING]: "K",
+    [RANKS.QUEEN]: "Q",
+    [RANKS.JACK]: "J",
+    [RANKS.NINE]: "9"
+};
+
+/**
+ * Формирует текстовое обозначение карты.
+ * Formats a card for display.
+ */
+export function formatCard(card: Card): string {
+    return `${RANK_LABELS[card.rank]}${SUIT_LABELS[card.suit]}`;
+}
+
+/**
+ * Формирует имя игрока по его идентификатору.
+ * Formats a player name from the player ID.
+ */
+export function formatPlayer(playerId: number): string {
+    return `Player ${playerId + 1}`;
+}
+
+/**
+ * Отображает общую информацию о раздаче.
+ * Displays public round information.
+ */
+export function renderRoundInfo(game: GameState): void {
+    renderTXT(`ROUND ${game.roundNumber}`);
+    renderTXT("--------------------------------");
+
+    for (const player of game.players) {
+        const dealer = player.id === game.dealerId ? " [Dealer]" : "";
+
+        renderTXT(`${formatPlayer(player.id)}: ${player.totalPoints}${dealer}`);
+    }
+
+    renderTXT("");
+}
+
+export function renderHand(player: PlayerState): void {
+    renderTXT(`${formatPlayer(player.id)} — YOUR HAND`);
+    renderTXT("--------------------------------");
+
+    const cards = player.hand.map(card => formatCard(card));
+
+    renderTXT(cards.join("  "));
+    renderTXT(`Card points: ${getCardsPoints(player.hand)}`);
+    renderTXT("");
+}
+
+/**
+ * Отображает результат снятия колоды.
+ * Displays the deck cut result.
+ */
+export function renderCutResult(result: CutResult): void {
+    renderTXT(`Revealed card: ${formatCard(result.revealedCard)}`);
+
+    switch (result.outcome) {
+        case 0:
+            renderTXT("Successful cut.");
+            break;
+
+        case 1:
+            renderTXT("The deck was shuffled. Cut again.");
+            break;
+
+        case 2:
+            renderTXT("The dealer has changed.");
+            break;
+    }
 
     renderTXT("");
 }

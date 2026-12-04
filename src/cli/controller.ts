@@ -1,9 +1,10 @@
 
 import { createGameRules } from "thousand-game";
-import { ask, askChoice } from "./input.ts";
+import { askChoice } from "./input.ts";
 import { clearScreen, renderHDR, renderTXT, renderMNU, renderGameInfo } from "./render.ts";
 import { setupGame, configureRules } from "./setup.ts";
 import type { Interface } from "node:readline/promises";
+import { runGame } from "./game.ts";
 
 // ##############
 // CLI application controller.
@@ -33,15 +34,7 @@ export async function runCLI(input: Interface): Promise<void> {
                 if (game === null)
                     break;
 
-                clearScreen();
-                renderHDR();
-                renderGameInfo(game);
-
-                // (!) Temporary engine connection test.
-                // > Full game setup will be implemented separately.
-                // > The round controller is not implemented yet.
-
-                await ask(input, "Press Enter to return...");
+                await runGame(input, game);
                 break;
             }
 

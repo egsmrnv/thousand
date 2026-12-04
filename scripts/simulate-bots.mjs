@@ -4,12 +4,16 @@ import {
     getActivePlayers, getMaxBid, scoreRound
 } from "thousand-game";
 import { chooseBotDecision, createBotSession, evaluateHand } from "../src/bots/index.ts";
-import { simulationRandom, simulationRange } from "./simulation-random.mjs";
+import { tournamentSeats } from "./tournament-schedule.mjs";
+import { createTournamentStats, matchCollector, recordMatch, tournamentRates } from "./tournament-stats.mjs";
+import { simulationRandom, tournamentRange, TOURNAMENT_ROUND_LIMIT } from "./simulation-random.mjs";
 
 // A trusted observer may collect evidence for evaluation. Strategies see only player observations.
 export function simulateBotGame(lineup, seed, {
-    rules = createGameRules({ allowBidBluff: true }), strategy = chooseBotDecision, strategyId = strategy.name, onEvent
+    rules = createGameRules({ allowBidBluff: true }), strategy = chooseBotDecision, strategyId = strategy.name, roundLimit = Infinity, onEvent
 } = {}) {
+    if (roundLimit !== Infinity && (!Number.isSafeInteger(roundLimit) || roundLimit < 1))
+        throw new RangeError("Expected a positive round limit.");
     const game = createGame(lineup.length, rules, simulationRandom(seed, "deck"));
     const configs = game.players.map((player, index) => ({ playerId: player.id, botId: lineup[index] }));
     const session = createBotSession(game, configs, simulationRandom(seed, "decisions"), strategy);
@@ -56,7 +60,7 @@ export function simulateBotGame(lineup, seed, {
         emit("match", { seed, configs, strategyId, rules });
     while (game.phase !== GAME_PHASES.FINISHED) {
         if (++steps > 200000)
-            throw new Error(`Bot simulation exceeded its limit: seed=${seed}, round=${game.roundNumber}, attempt=${game.dealAttempt}.`);
+            throw new Error(`Bot simulation exceeded its limit: seed=${seed}, lineup=${lineup.join(",")}, strategy=${strategyId}, round=${game.roundNumber}, attempt=${game.dealAttempt}.`);
         switch (game.phase) {
             case GAME_PHASES.WAITING:
                 startRound(game);
@@ -105,6 +109,8 @@ export function simulateBotGame(lineup, seed, {
                     }));
                     emit("score", { contract: { ...game.contract }, result, observations });
                 }
+                if (game.phase !== GAME_PHASES.FINISHED && game.roundNumber === roundLimit)
+                    return { seed, rounds: game.roundNumber, attempts: game.dealAttempt, winner: null, status: "roundLimit" };
                 if (game.phase !== GAME_PHASES.FINISHED) {
                     startRound(game);
                     startAttempt();
@@ -120,21 +126,30 @@ export function simulateBotGame(lineup, seed, {
                 throw new Error("Unexpected bot simulation phase.");
         }
     }
-    return { seed, rounds: game.roundNumber, attempts: game.dealAttempt, winner: session.getBotId(game.winnerId) };
+    return { seed, rounds: game.roundNumber, attempts: game.dealAttempt, winner: session.getBotId(game.winnerId), status: "finished" };
+}
+
+export function runBotTournament(firstSeed, count, roundLimit = TOURNAMENT_ROUND_LIMIT) {
+    const tables = {};
+    for (const size of [2, 3, 4]) {
+        const stats = createTournamentStats();
+        let games = 0;
+        let limited = 0;
+        for (let seed = firstSeed; seed < firstSeed + count; seed++) {
+            for (const lineup of tournamentSeats(size, seed)) {
+                const result = simulateBotGame(lineup, seed, { roundLimit, onEvent: matchCollector(stats, lineup) });
+                recordMatch(stats, lineup, result);
+                games++;
+                if (result.winner === null) limited++;
+            }
+        }
+        tables[size] = { games, limited, profiles: Object.fromEntries(Object.entries(stats).map(([id, row]) =>
+            [id, { ...row, rates: tournamentRates(row) }])) };
+    }
+    return { firstSeed, count, roundLimit, rules: createGameRules({ allowBidBluff: true }), tables };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-    const { firstSeed, count } = simulationRange(process.argv.slice(2));
-    for (const size of [2, 3, 4]) {
-        const lineup = ["virgo", "libra", "aries", "ophiuchus"].slice(0, size);
-        const wins = Object.fromEntries(lineup.map(bot => [bot, 0]));
-        for (let i = 0; i < count; i++) {
-            for (let offset = 0; offset < size; offset++) {
-                const seats = [...lineup.slice(offset), ...lineup.slice(0, offset)];
-                const result = simulateBotGame(seats, firstSeed + i);
-                wins[result.winner]++;
-            }
-        }
-        console.log(`${size} players | seeds ${firstSeed}–${firstSeed + count - 1} | ${count * size} games | wins ${JSON.stringify(wins)}`);
-    }
+    const { firstSeed, count, roundLimit } = tournamentRange(process.argv.slice(2));
+    console.log(JSON.stringify(runBotTournament(firstSeed, count, roundLimit), null, 2));
 }

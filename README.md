@@ -31,14 +31,14 @@ At a two-player table, each player receives ten cards and there are two face-dow
 
 The final contract cannot be lower than the winning bid, even if a marriage is lost during the exchange. The player remains responsible for fulfilling the contract; losing a marriage is not a penalty.
 
-At 880 a player enters the *barrel*. They can still bid below 120, but their final contract must be at least 120 and at least their winning bid. They have three attempts to win the auction and fulfil the contract in the same deal. [Rules v1.3 and a worked deal (in Russian)](./RULES.md#пример-одной-раздачи)
+At 880 a player enters the *barrel*. They can still bid below 120, but their final contract must be at least 120 and at least their winning bid. They have three attempts to win the auction and fulfil the contract in the same deal. [Rules v1.4 and a worked deal (in Russian)](./RULES.md#пример-одной-раздачи)
 
 ### What works today
 
 The engine plays a full game from the first deal through victory on the barrel. The automated suite covers individual rules, rejected actions, scoring boundaries and complete games at all three table sizes.
 
 - `createGame()` initializes two, three or four players at round zero in `WAITING`. Scores start at zero, hands are empty, and the first dealer is chosen at random.
-- `startRound()` shuffles the deck and assigns the cutter. After scoring, the next player deals. `cutDeck()` handles retries and penalties, then moves the game to `DEALING` on a successful cut.
+- `startRound()` shuffles the deck and assigns the cutter. After scoring, the next player deals. `cutDeck()` handles retries and penalties, then privately reshuffles the 24 cards after a successful reveal and moves the game to `DEALING` on a successful cut.
 - At tables of two, three or four, `dealRound()` assigns hands and the talon (two talons for two players). A player may request a redeal on hand-based grounds (including fewer than 14 points in a seven-card hand or fewer than 28 in a ten-card hand). `startBidding()` opens at 100, `raiseBid()` advances the auction, `passBid()` passes and finishes the auction when one bidder remains, and `challengeBid()` checks the latest raise when bluffing and penalties are enabled. An unsupported bid is capped at 320. A confirmed bluff penalizes the bidder and restarts the deal with the next dealer.
 - The winner uses `takeTalon()` to take the talon or choose one of two in a two-player game. `getVisibleTalon()` applies the auction’s visibility rule or the `alwaysRevealTalon` setting. At a four-player table, the engine saves the original talon value for the dealer’s later scoring.
 - With redeals enabled, the winner can use `requestTalonRedeal()` after taking a talon worth fewer than five card points. If play continues, the winner uses `exchangeCards()` to give one card to each active opponent and advance to `CONTRACT`.
@@ -64,7 +64,7 @@ npm run simulate -- 1 10
 
 The last command plays ten games at each table size, starting with seed 1. To replay a failing seed, pass that seed and a game count of 1. The simulator drives the public game actions and checks the deck, trick points, round scoring and victory. For deterministic deals in your own tests, pass a function returning numbers in `[0, 1)` as the third argument to `createGame()`. The generator belongs to that game instance and is kept outside its serializable state. [Tests](./tests) · [Simulator](./scripts/simulate.mjs)
 
-Run `npm run simulate:bots -- 1 10` to play complete bot matches without a terminal. Each seed runs all cyclic seat rotations on two-, three- and four-player tables (90 games in this example). Deck shuffling and bot decisions use independent deterministic streams. For an exact replay, keep the same seed, seating, rules and strategy version. [Bot simulator](./scripts/simulate-bots.mjs)
+Run `npm run simulate:bots -- 1 10` for a tournament of all 13 characters. Every pair meets at each table size and rotates through the seats. Each seed runs 156 two-player, 78 three-player and 52 four-player games (2,860 games for ten seeds). The JSON report includes wins, contracts, challenges, score changes and hand evaluation errors for every profile. Use `npm run evaluate:bots -- 1 10` to compare policies with one seat changed per replay. The optional third argument sets the maximum scored deals per match (default 200). Games reaching this limit without a winner are counted separately. Decks and decisions use independent deterministic streams. [Tournament](./scripts/simulate-bots.mjs) · [Strategy evaluation](./scripts/evaluate-strategies.mjs)
 
 ### Computer opponents
 
@@ -170,14 +170,14 @@ npm run cli
 
 Окончательный заказ не может быть меньше выигранной ставки, даже если при обмене игрок потерял марьяж. Игрок сам отвечает за выполнение заказа; штраф за потерю марьяжа не начисляется.
 
-При достижении 880 игрок попадает на бочку. Он может торговаться ниже 120, но окончательный заказ должен быть не ниже 120 и не ниже выигранной ставки. Есть три попытки, чтобы выиграть торги и выполнить заказ в той же раздаче. [Правила v1.3 и пример раздачи](./RULES.md#пример-одной-раздачи)
+При достижении 880 игрок попадает на бочку. Он может торговаться ниже 120, но окончательный заказ должен быть не ниже 120 и не ниже выигранной ставки. Есть три попытки, чтобы выиграть торги и выполнить заказ в той же раздаче. [Правила v1.4 и пример раздачи](./RULES.md#пример-одной-раздачи)
 
 ### Что уже работает
 
 Движок проводит партию от первой сдачи до победы на бочке. Автоматические тесты проверяют отдельные правила, отклонение недопустимых действий, границы начисления очков и полные партии для всех трёх размеров стола.
 
 - `createGame()` создаёт двух, трёх или четырёх игроков в фазе `WAITING`. Номер раздачи и очки равны нулю, руки пусты. Первый сдающий выбирается случайно.
-- `startRound()` перемешивает колоду и назначает снимающего. После подсчёта очков сдаёт следующий игрок. `cutDeck()` обрабатывает повторные снятия и штрафы, а при успешном снятии переводит партию в `DEALING`.
+- `startRound()` перемешивает колоду и назначает снимающего. После подсчёта очков сдаёт следующий игрок. `cutDeck()` обрабатывает повторные снятия и штрафы, а после успешного показа скрыто перемешивает 24 карты и переводит партию в `DEALING`.
 - Вдвоём, втроём и вчетвером `dealRound()` раздаёт руки и прикуп (вдвоём — два прикупа). Игрок может запросить пересдачу по своей руке (в том числе при менее 14 очках в семикарточной руке или менее 28 в десятикарточной). `startBidding()` открывает торги со 100, `raiseBid()` повышает ставку, `passBid()` обрабатывает пас и завершает торги, когда остаётся один участник. При включённых блефе и штрафах соперник может оспорить последнее повышение через `challengeBid()`. Необоснованная ставка ограничена 320 очками. Подтверждённый блеф ведёт к штрафу и новой сдаче со следующим сдающим.
 - Победитель торгов получает прикуп через `takeTalon()`, а вдвоём выбирает один из двух. `getVisibleTalon()` учитывает ход торгов и настройку `alwaysRevealTalon`. Вчетвером движок сохраняет исходную стоимость прикупа для последующего начисления сдающему.
 - При включённых пересдачах победитель может вызвать `requestTalonRedeal()` после получения прикупа стоимостью меньше пяти карточных очков. Если раздача продолжается, победитель передаёт по одной карте каждому активному сопернику через `exchangeCards()`. Движок переходит в `CONTRACT`.
@@ -203,7 +203,7 @@ npm run simulate -- 1 10
 
 Последняя команда играет по десять партий за столами на двоих, троих и четверых, начиная с seed 1. Для повтора сбоя передайте его seed и число партий 1. Симулятор вызывает игровые команды и проверяет состав колоды, очки взяток, запись результатов и победу. Для повторяемых раздач в собственном тесте передайте в `createGame()` третьим аргументом генератор чисел из диапазона `[0, 1)`. Генератор привязан к экземпляру партии и хранится вне сериализуемого состояния. [Тесты](./tests) · [Симулятор](./scripts/simulate.mjs)
 
-Команда `npm run simulate:bots -- 1 10` запускает полные партии ботов без терминала. Для каждого seed состав по очереди сдвигается на каждое место за столами на двоих, троих и четверых. В этом примере получится 90 партий. Колода и решения используют отдельные воспроизводимые генераторы. Для точного повтора сохраните seed, рассадку, правила и версию стратегии. [Симулятор ботов](./scripts/simulate-bots.mjs)
+Команда `npm run simulate:bots -- 1 10` проводит турнир всех 13 персонажей. Каждая пара встречается за каждым размером стола, а соперники меняются местами. На один seed приходятся 156 партий вдвоём, 78 втроём и 52 вчетвером (2 860 партий для десяти seed). В JSON по каждому профилю доступны победы, заказы, оспаривания, изменения счёта и ошибки прогноза руки. Команда `npm run evaluate:bots -- 1 10` сравнивает алгоритмы, меняя стратегию одного места в повторной партии. Третий аргумент задаёт предел записанных раздач на партию (по умолчанию 200). Партии, дошедшие до него без победителя, учитываются отдельно. Колода и решения используют отдельные воспроизводимые генераторы. [Турнир](./scripts/simulate-bots.mjs) · [Сравнение стратегий](./scripts/evaluate-strategies.mjs)
 
 ### Компьютерные соперники
 

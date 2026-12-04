@@ -160,7 +160,8 @@ export function cutDeck(game: GameState, cutCount: number): CutResult {
     // (!) Check the revealed card
     if (revealedCard.rank !== RANKS.JACK && revealedCard.rank !== RANKS.NINE) {
         // > Successful cut
-        game.deck = cutCards;
+        // Keep the public cut card independent of every hand and hidden talon slot.
+        game.deck = shuffleRoundDeck(game, cutCards);
         game.phase = GAME_PHASES.DEALING;
         game.currentPlayerId = null;
 

@@ -1,0 +1,802 @@
+{
+  "firstSeed": 101,
+  "count": 16,
+  "roundLimit": 200,
+  "profiles": [
+    "aries",
+    "sagittarius"
+  ],
+  "rules": {
+    "allowRedeal": true,
+    "allowAceMarriage": true,
+    "mustTrump": true,
+    "allowForeignTrumpLead": false,
+    "mustBeat": true,
+    "requireTrickBeforeMarriage": true,
+    "enablePenalties": true,
+    "allowBidBluff": true,
+    "enableScoreReset": true,
+    "enableBolts": true,
+    "enableDrums": false,
+    "alwaysRevealTalon": false,
+    "enableDangerZone": false
+  },
+  "justifiedRaiseChance": {
+    "base": 0.65,
+    "candidate": 0.55
+  },
+  "blocks": {
+    "base": [
+      {
+        "seed": 101,
+        "size": 2,
+        "games": 46,
+        "limited": 5,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 101,
+        "size": 3,
+        "games": 33,
+        "limited": 0,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 101,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 102,
+        "size": 2,
+        "games": 46,
+        "limited": 6,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 102,
+        "size": 3,
+        "games": 33,
+        "limited": 0,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 102,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 103,
+        "size": 2,
+        "games": 46,
+        "limited": 2,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 103,
+        "size": 3,
+        "games": 33,
+        "limited": 2,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 103,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 104,
+        "size": 2,
+        "games": 46,
+        "limited": 5,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 104,
+        "size": 3,
+        "games": 33,
+        "limited": 0,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 104,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 105,
+        "size": 2,
+        "games": 46,
+        "limited": 4,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 105,
+        "size": 3,
+        "games": 33,
+        "limited": 2,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 105,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 106,
+        "size": 2,
+        "games": 46,
+        "limited": 6,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 106,
+        "size": 3,
+        "games": 33,
+        "limited": 0,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 106,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 107,
+        "size": 2,
+        "games": 46,
+        "limited": 3,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 107,
+        "size": 3,
+        "games": 33,
+        "limited": 2,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 107,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 108,
+        "size": 2,
+        "games": 46,
+        "limited": 6,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 108,
+        "size": 3,
+        "games": 33,
+        "limited": 0,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 108,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 109,
+        "size": 2,
+        "games": 46,
+        "limited": 4,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 109,
+        "size": 3,
+        "games": 33,
+        "limited": 0,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 109,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 110,
+        "size": 2,
+        "games": 46,
+        "limited": 4,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 110,
+        "size": 3,
+        "games": 33,
+        "limited": 2,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 110,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 111,
+        "size": 2,
+        "games": 46,
+        "limited": 7,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 111,
+        "size": 3,
+        "games": 33,
+        "limited": 1,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 111,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 112,
+        "size": 2,
+        "games": 46,
+        "limited": 2,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 112,
+        "size": 3,
+        "games": 33,
+        "limited": 0,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 112,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 113,
+        "size": 2,
+        "games": 46,
+        "limited": 4,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 113,
+        "size": 3,
+        "games": 33,
+        "limited": 2,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 113,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 114,
+        "size": 2,
+        "games": 46,
+        "limited": 5,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 114,
+        "size": 3,
+        "games": 33,
+        "limited": 0,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 114,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 115,
+        "size": 2,
+        "games": 46,
+        "limited": 3,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 115,
+        "size": 3,
+        "games": 33,
+        "limited": 0,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 115,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 116,
+        "size": 2,
+        "games": 46,
+        "limited": 2,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 116,
+        "size": 3,
+        "games": 33,
+        "limited": 0,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 116,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      }
+    ],
+    "candidate": [
+      {
+        "seed": 101,
+        "size": 2,
+        "games": 46,
+        "limited": 6,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 101,
+        "size": 3,
+        "games": 33,
+        "limited": 0,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 101,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 102,
+        "size": 2,
+        "games": 46,
+        "limited": 3,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 102,
+        "size": 3,
+        "games": 33,
+        "limited": 0,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 102,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 103,
+        "size": 2,
+        "games": 46,
+        "limited": 3,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 103,
+        "size": 3,
+        "games": 33,
+        "limited": 3,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 103,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 104,
+        "size": 2,
+        "games": 46,
+        "limited": 8,
+        "pairs": 48,
+        "wins": 2
+      },
+      {
+        "seed": 104,
+        "size": 3,
+        "games": 33,
+        "limited": 0,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 104,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 105,
+        "size": 2,
+        "games": 46,
+        "limited": 5,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 105,
+        "size": 3,
+        "games": 33,
+        "limited": 1,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 105,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 106,
+        "size": 2,
+        "games": 46,
+        "limited": 4,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 106,
+        "size": 3,
+        "games": 33,
+        "limited": 0,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 106,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 107,
+        "size": 2,
+        "games": 46,
+        "limited": 6,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 107,
+        "size": 3,
+        "games": 33,
+        "limited": 3,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 107,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 108,
+        "size": 2,
+        "games": 46,
+        "limited": 7,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 108,
+        "size": 3,
+        "games": 33,
+        "limited": 0,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 108,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 109,
+        "size": 2,
+        "games": 46,
+        "limited": 6,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 109,
+        "size": 3,
+        "games": 33,
+        "limited": 0,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 109,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 110,
+        "size": 2,
+        "games": 46,
+        "limited": 4,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 110,
+        "size": 3,
+        "games": 33,
+        "limited": 3,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 110,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 111,
+        "size": 2,
+        "games": 46,
+        "limited": 6,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 111,
+        "size": 3,
+        "games": 33,
+        "limited": 2,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 111,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 112,
+        "size": 2,
+        "games": 46,
+        "limited": 5,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 112,
+        "size": 3,
+        "games": 33,
+        "limited": 0,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 112,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 113,
+        "size": 2,
+        "games": 46,
+        "limited": 5,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 113,
+        "size": 3,
+        "games": 33,
+        "limited": 3,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 113,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 114,
+        "size": 2,
+        "games": 46,
+        "limited": 8,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 114,
+        "size": 3,
+        "games": 33,
+        "limited": 0,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 114,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 115,
+        "size": 2,
+        "games": 46,
+        "limited": 6,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 115,
+        "size": 3,
+        "games": 33,
+        "limited": 0,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 115,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      },
+      {
+        "seed": 116,
+        "size": 2,
+        "games": 46,
+        "limited": 4,
+        "pairs": 48,
+        "wins": 0
+      },
+      {
+        "seed": 116,
+        "size": 3,
+        "games": 33,
+        "limited": 0,
+        "pairs": 36,
+        "wins": 0
+      },
+      {
+        "seed": 116,
+        "size": 4,
+        "games": 28,
+        "limited": 0,
+        "pairs": 32,
+        "wins": 0
+      }
+    ]
+  }
+}

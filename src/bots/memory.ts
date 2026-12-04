@@ -123,6 +123,17 @@ export function rememberCompletedTrick(memory: CardMemory, cards: readonly Playe
 // Подключение памяти к наблюдению.
 // ##############
 
+/** Copies the public cards and inferences of one observer. */
+export function copyCardMemory(memory: CardMemory): CardMemory {
+    return {
+        observerId: memory.observerId,
+        roundNumber: memory.roundNumber,
+        playedCards: memory.playedCards.map(play => ({ playerId: play.playerId, card: { ...play.card } })),
+        voidSuits: memory.voidSuits.map(entry => ({ ...entry })),
+        knownOwners: memory.knownOwners.map(owner => ({ recipientId: owner.recipientId, card: { ...owner.card } }))
+    };
+}
+
 /**
  * Добавляет независимый снимок памяти к наблюдению.
  * Attaches an independent memory snapshot to an observation.
@@ -134,5 +145,5 @@ export function withCardMemory(observation: PlayerObservation, memory: CardMemor
     if (observation.playerId !== memory.observerId || observation.roundNumber !== memory.roundNumber)
         throw new Error("Card memory does not match observation.");
 
-    return { ...observation, memory: structuredClone(memory) };
+    return { ...observation, memory: copyCardMemory(memory) };
 }

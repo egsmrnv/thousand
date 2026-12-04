@@ -11,7 +11,8 @@
     "typecheck": "tsc",
     "simulate": "node scripts/simulate.mjs",
     "cli": "node src/cli/index.ts",
-    "simulate:bots": "node scripts/simulate-bots.mjs"
+    "simulate:bots": "node scripts/simulate-bots.mjs",
+    "evaluate:bots": "node scripts/evaluate-strategies.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",

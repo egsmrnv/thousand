@@ -1,0 +1,131 @@
+{
+  "firstSeed": 1,
+  "count": 16,
+  "games": 16640,
+  "roundLimit": 200,
+  "rules": {
+    "allowRedeal": true,
+    "allowAceMarriage": true,
+    "mustTrump": true,
+    "allowForeignTrumpLead": false,
+    "mustBeat": true,
+    "requireTrickBeforeMarriage": true,
+    "enablePenalties": true,
+    "allowBidBluff": true,
+    "enableScoreReset": true,
+    "enableBolts": true,
+    "enableDrums": false,
+    "alwaysRevealTalon": false,
+    "enableDangerZone": false
+  },
+  "comparisons": {
+    "2/HARD/random": {
+      "pairs": 1536,
+      "nativeWins": 971,
+      "alternativeWins": 142,
+      "nativeLimited": 1,
+      "alternativeLimited": 265,
+      "delta": 0.5397135416666666,
+      "interval95": [
+        0.5110677083333334,
+        0.5657552083333334
+      ]
+    },
+    "2/HARD/withoutMemory": {
+      "pairs": 1536,
+      "nativeWins": 971,
+      "alternativeWins": 945,
+      "nativeLimited": 1,
+      "alternativeLimited": 0,
+      "delta": 0.016927083333333332,
+      "interval95": [
+        -0.007161458333333333,
+        0.042317708333333336
+      ]
+    },
+    "2/NORMAL/random": {
+      "pairs": 1920,
+      "nativeWins": 1307,
+      "alternativeWins": 301,
+      "nativeLimited": 0,
+      "alternativeLimited": 278,
+      "delta": 0.5239583333333333,
+      "interval95": [
+        0.5057291666666667,
+        0.5442708333333334
+      ]
+    },
+    "3/NORMAL/random": {
+      "pairs": 1440,
+      "nativeWins": 703,
+      "alternativeWins": 12,
+      "nativeLimited": 0,
+      "alternativeLimited": 97,
+      "delta": 0.4798611111111111,
+      "interval95": [
+        0.4638888888888889,
+        0.4965277777777778
+      ]
+    },
+    "3/HARD/random": {
+      "pairs": 1152,
+      "nativeWins": 526,
+      "alternativeWins": 3,
+      "nativeLimited": 0,
+      "alternativeLimited": 100,
+      "delta": 0.4539930555555556,
+      "interval95": [
+        0.4322916666666667,
+        0.4774305555555556
+      ]
+    },
+    "3/HARD/withoutMemory": {
+      "pairs": 1152,
+      "nativeWins": 526,
+      "alternativeWins": 499,
+      "nativeLimited": 0,
+      "alternativeLimited": 0,
+      "delta": 0.0234375,
+      "interval95": [
+        0.0008680555555555555,
+        0.04774305555555555
+      ]
+    },
+    "4/NORMAL/random": {
+      "pairs": 1280,
+      "nativeWins": 464,
+      "alternativeWins": 7,
+      "nativeLimited": 0,
+      "alternativeLimited": 14,
+      "delta": 0.35703125,
+      "interval95": [
+        0.3375,
+        0.37578125
+      ]
+    },
+    "4/HARD/random": {
+      "pairs": 1024,
+      "nativeWins": 367,
+      "alternativeWins": 0,
+      "nativeLimited": 0,
+      "alternativeLimited": 5,
+      "delta": 0.3583984375,
+      "interval95": [
+        0.3359375,
+        0.380859375
+      ]
+    },
+    "4/HARD/withoutMemory": {
+      "pairs": 1024,
+      "nativeWins": 367,
+      "alternativeWins": 309,
+      "nativeLimited": 0,
+      "alternativeLimited": 0,
+      "delta": 0.056640625,
+      "interval95": [
+        0.03125,
+        0.080078125
+      ]
+    }
+  }
+}

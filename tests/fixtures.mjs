@@ -18,6 +18,8 @@ export function dealWithTalon(game, tail = []) {
     if (!tail.length) deck.push(deck.shift());
     game.deck = [deck.at(-1), ...deck.slice(0, -1)];
     assert.equal(cutDeck(game, 1).outcome, 0);
+    // This fixture tests a specific deal. Supply its order after the hidden placement shuffle.
+    game.deck = deck;
     dealRound(game);
 }
 

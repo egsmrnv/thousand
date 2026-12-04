@@ -19,3 +19,14 @@ export function simulationRange(args) {
         throw new RangeError("Expected a uint32 starting seed and a positive game count within the seed range.");
     return { firstSeed, count };
 }
+
+// Comparison batches stop at a common horizon without changing the engine rules.
+export const TOURNAMENT_ROUND_LIMIT = 200;
+
+export function tournamentRange(args) {
+    const range = simulationRange(args);
+    const roundLimit = Number(args[2] ?? TOURNAMENT_ROUND_LIMIT);
+    if (!Number.isSafeInteger(roundLimit) || roundLimit < 1)
+        throw new RangeError("Expected a positive round limit.");
+    return { ...range, roundLimit };
+}

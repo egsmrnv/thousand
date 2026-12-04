@@ -3,7 +3,7 @@ import type { BotConfig, BotStrategy, BotDecision, BotDecisionStage, BotDecision
 import { BOT_PROFILES, getBotProfile } from "./profiles.ts";
 import type { BotId } from "./profiles.ts";
 import { createPlayerObservation } from "./observation.ts";
-import { createCardMemory, rememberExchange, rememberCompletedTrick, withCardMemory } from "./memory.ts";
+import { copyCardMemory, createCardMemory, rememberExchange, rememberCompletedTrick, withCardMemory } from "./memory.ts";
 import type { CardMemory } from "./memory.ts";
 import { chooseBotDecision } from "./strategy.ts";
 import { applyBotDecision, checkDecisionStage, checkDecisionKind } from "./decision.ts";
@@ -62,7 +62,7 @@ export function createBotSession(game: GameState, configs: readonly BotConfig[],
     }
 
     function getMemory(playerId: number): CardMemory {
-        return structuredClone(currentMemory(playerId));
+        return copyCardMemory(currentMemory(playerId));
     }
 
     function getBotId(playerId: number): BotId | undefined {

@@ -22,10 +22,7 @@ export async function acknowledgeBot(input: CLIInput): Promise<boolean> {
  */
 export async function handleBotTurn(input: CLIInput, game: GameState, session: BotSession, playerId: number): Promise<boolean> {
     const decision = session.decide(playerId, "turn");
-    if (decision.kind === "skip" || decision.kind === "challengeBid" || decision.kind === "requestRedeal" || decision.kind === "resignContract")
-        throw new Error("Unexpected decision for a bot turn.");
-
-    const result = session.apply(playerId, decision);
+    const result = session.apply(playerId, decision, "turn");
     const name = formatPlayer(playerId, game);
     clearScreen();
     renderHDR();
@@ -34,7 +31,7 @@ export async function handleBotTurn(input: CLIInput, game: GameState, session: B
     switch (decision.kind)
     {
         case "cut":
-            if (result.kind !== "cut") throw new Error("Missing cut result.");
+            if (result.kind !== "cut") throw new Error(messages.missingCutResult);
             renderTXT(messages.botCut(name, decision.count));
             renderCutResult(result.result);
             break;
@@ -66,20 +63,18 @@ export async function handleBotTurn(input: CLIInput, game: GameState, session: B
             const resignation = session.decide(playerId, "resignation");
             if (resignation.kind === "resignContract")
             {
-                session.apply(playerId, resignation);
+                session.apply(playerId, resignation, "resignation");
                 renderContract(game);
                 renderTXT(messages.contractResigned);
                 renderTXT(messages.noTricks);
             }
-            else if (resignation.kind === "skip")
-                renderContract(game);
             else
-                throw new Error("Unexpected resignation decision.");
+                renderContract(game);
             break;
         }
         case "playCard":
             if (result.kind !== "play" || result.result.outcome !== 0)
-                throw new Error("Unexpected bot play result.");
+                throw new Error(messages.invalidBotPlayResult);
             renderTXT(messages.played(name, formatCard(decision.card)));
             if (decision.declareMarriage)
                 renderMarriageDeclaration(playerId, decision.card, game);

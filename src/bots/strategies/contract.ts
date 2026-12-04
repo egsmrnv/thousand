@@ -1,5 +1,5 @@
 
-import { GAME_PHASES, BID_STEP, BARREL_SCORE, SCORE_RESET_VALUE, BOLT_PENALTY_LIMIT, getMaxBid } from "thousand-game";
+import { GAME_PHASES, BID_STEP, BARREL_SCORE, SCORE_RESET_VALUE, BOLT_PENALTY_LIMIT, roundPoints, getMaxBid } from "thousand-game";
 
 import type { BotProfile, BotDecision, PlayerObservation } from "../types.ts";
 
@@ -78,9 +78,7 @@ function projectScore(total: number, delta: number, enableScoreReset: boolean): 
  * (!) Exact halfway values are rounded down.
  */
 function getResignationPayout(amount: number): number {
-    const half = amount / 2;
-
-    return Math.ceil((half - BID_STEP / 2) / BID_STEP) * BID_STEP;
+    return roundPoints(amount / 2);
 }
 
 // ##############

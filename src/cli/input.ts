@@ -16,11 +16,18 @@ export class EndOfInput extends Error {}
 export function createInput(): CLIInput & { close(): void } {
     const reader = createInterface({ input: stdin, output: stdout, crlfDelay: Infinity });
     const lines = reader[Symbol.asyncIterator]();
+    let closed = false;
+    reader.once("close", () => { closed = true; });
 
     return {
         async question(prompt: string): Promise<string> {
-            reader.setPrompt(prompt);
-            reader.prompt();
+            // Ctrl+D can close readline while previously submitted lines are still buffered.
+            if (closed)
+                stdout.write(prompt);
+            else {
+                reader.setPrompt(prompt);
+                reader.prompt();
+            }
             const line = await lines.next();
             if (line.done)
                 throw new EndOfInput();

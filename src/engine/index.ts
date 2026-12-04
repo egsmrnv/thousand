@@ -6,7 +6,7 @@ export * from "./constants.ts";
 export { createGame, startRound, cutDeck, dealRound, canRequestRedeal, requestRedeal } from "./engine.ts";
 export { getActivePlayers } from "./state.ts";
 export {
-    getMaxBid, startBidding, canRaiseBid, raiseBid, canPassBid, passBid, challengeBid, finishBidding
+    getMaxBid, startBidding, canRaiseBid, raiseBid, canPassBid, passBid, canChallengeBid, challengeBid, finishBidding
 } from "./bidding.ts";
 export {
     canTakeTalon, takeTalon, getVisibleTalon, canRequestTalonRedeal, requestTalonRedeal,
@@ -16,7 +16,7 @@ export {
     getMinContract, getMaxContract, canDeclareContract, declareContract, canResignContract, resignContract
 } from "./contract.ts";
 export { beats, getTrickWinner, getPlayerLegalMoves, canPlayCard, canDeclareMarriageOnPlay, playCard } from "./tricks.ts";
-export { calculateRoundScores, scoreRound } from "./scoring.ts";
+export { roundPoints, calculateRoundScores, scoreRound } from "./scoring.ts";
 
 export {
     getCardId, getCardPoints, getCardsPoints, getMarriagePoints, findMarriages,

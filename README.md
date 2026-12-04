@@ -19,7 +19,7 @@ npm run cli
 
 The CLI starts in English. Press **3** in the main menu to switch to Russian, or press **3** there again for English. The choice lasts until you exit the client.
 
-Choose **1. New game** and select 2, 3 or 4 players. To change house rules first, open **2. Game settings**. Settings apply to new games in this session. In a game menu, `0` leaves the game. In the main menu, `0` exits the client. End of input (Ctrl+D on an empty line on macOS or Linux) also exits the client.
+Choose **4. Play against computer opponents** for one human and up to three bots. Select the opponents yourself or let the client pick them at random. For Hot Seat choose **1. New game** and select 2, 3 or 4 players. To change house rules first, open **2. Game settings**. Settings apply to new games in this session. In a game menu, `0` leaves the game. In the main menu, `0` exits the client. End of input (Ctrl+D on an empty line on macOS or Linux) also exits the client.
 
 Pass the terminal to the named player before pressing Enter to view their hand. To check the handoff, enable **Always reveal talon** in settings, start a two-player game and pass at the first bid. When both players have seen the selected talon, press Enter. The next screen should name the winning bidder. Their hand appears after they take the terminal and press Enter.
 
@@ -63,6 +63,8 @@ npm run simulate -- 1 10
 ```
 
 The last command plays ten games at each table size, starting with seed 1. To replay a failing seed, pass that seed and a game count of 1. The simulator drives the public game actions and checks the deck, trick points, round scoring and victory. For deterministic deals in your own tests, pass a function returning numbers in `[0, 1)` as the third argument to `createGame()`. The generator belongs to that game instance and is kept outside its serializable state. [Tests](./tests) · [Simulator](./scripts/simulate.mjs)
+
+Run `npm run simulate:bots -- 1 10` to play complete bot matches without a terminal. Each seed runs all cyclic seat rotations on two-, three- and four-player tables (90 games in this example). Deck shuffling and bot decisions use independent deterministic streams. For an exact replay, keep the same seed, seating, rules and strategy version. [Bot simulator](./scripts/simulate-bots.mjs)
 
 ### Computer opponents
 
@@ -156,7 +158,7 @@ npm run cli
 
 При запуске интерфейс на английском. Чтобы перейти на русский, в главном меню выберите **3. Переключить на русский**. Повторное нажатие **3** в главном меню вернёт английский. Выбранный язык действует до выхода из приложения.
 
-Выберите **1. Новая партия** и стол на 2, 3 или 4 игроков. Договорные правила можно заранее изменить в **2. Настройки игры**. Они действуют для новых партий до выхода из приложения. В игровом меню `0` завершает партию, в главном меню — закрывает клиент. Конец ввода (Ctrl+D на пустой строке в macOS или Linux) также закрывает клиент.
+Для игры одному выберите **4. Игра против компьютера**. Можно выбрать до трёх соперников вручную или доверить выбор программе. Для Hot Seat выберите **1. Новая партия** и стол на 2, 3 или 4 игроков. Договорные правила можно заранее изменить в **2. Настройки игры**. Они действуют для новых партий до выхода из приложения. В игровом меню `0` завершает партию, в главном меню — закрывает клиент. Конец ввода (Ctrl+D на пустой строке в macOS или Linux) также закрывает клиент.
 
 Передайте терминал указанному игроку. Он нажимает Enter и видит свою руку. Чтобы проверить передачу после открытого прикупа, включите **Всегда показывать прикуп**, начните партию вдвоём и спасуйте на первой ставке. Когда оба игрока увидят выбранный прикуп, нажмите Enter. На следующем экране должно появиться имя победителя торгов. Его рука откроется после того, как он получит терминал и сам нажмёт Enter.
 
@@ -200,6 +202,8 @@ npm run simulate -- 1 10
 ```
 
 Последняя команда играет по десять партий за столами на двоих, троих и четверых, начиная с seed 1. Для повтора сбоя передайте его seed и число партий 1. Симулятор вызывает игровые команды и проверяет состав колоды, очки взяток, запись результатов и победу. Для повторяемых раздач в собственном тесте передайте в `createGame()` третьим аргументом генератор чисел из диапазона `[0, 1)`. Генератор привязан к экземпляру партии и хранится вне сериализуемого состояния. [Тесты](./tests) · [Симулятор](./scripts/simulate.mjs)
+
+Команда `npm run simulate:bots -- 1 10` запускает полные партии ботов без терминала. Для каждого seed состав по очереди сдвигается на каждое место за столами на двоих, троих и четверых. В этом примере получится 90 партий. Колода и решения используют отдельные воспроизводимые генераторы. Для точного повтора сохраните seed, рассадку, правила и версию стратегии. [Симулятор ботов](./scripts/simulate-bots.mjs)
 
 ### Компьютерные соперники
 

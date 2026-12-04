@@ -1,5 +1,5 @@
 
-import { GAME_PHASES, BID_STEP, getActivePlayers, canRequestRedeal, canRaiseBid, canPassBid, canTakeTalon, getVisibleTalon, canRequestTalonRedeal, getMinContract, getMaxContract, canResignContract, getPlayerLegalMoves, canDeclareMarriageOnPlay } from "thousand-game";
+import { GAME_PHASES, BID_STEP, getActivePlayers, canRequestRedeal, canChallengeBid, canRaiseBid, canPassBid, canTakeTalon, getVisibleTalon, canRequestTalonRedeal, getMinContract, getMaxContract, canResignContract, getPlayerLegalMoves, canDeclareMarriageOnPlay } from "thousand-game";
 
 import type { GameState, Card } from "thousand-game";
 import type { PlayerObservation, PublicPlayerState, PlayerActions } from "./types.ts";
@@ -73,7 +73,7 @@ function getPlayerActions(game: GameState, playerId: number): PlayerActions {
 
     // (!) Passed players may still challenge.
     // > Never expose the actual bluff status.
-    const canChallenge = game.phase === GAME_PHASES.BIDDING && game.rules.enablePenalties && game.rules.allowBidBluff && bidding !== null && bidding.challengeOpen && bidding.highestBidderId !== playerId && isActive;
+    const canChallenge = canChallengeBid(game, playerId);
 
     // ##############
     // Talon selection.

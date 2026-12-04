@@ -1,3 +1,4 @@
+import { chance } from "../random-utils.ts";
 
 import { GAME_PHASES, SUITS, RANKS, BID_STEP, MAX_BLUFF_BID, MARRIAGE_ACE_POINTS, getCardId, getMaxBid, getMarriagePoints, findMarriages, findAceMarriage } from "thousand-game";
 
@@ -49,26 +50,6 @@ type PossibleMarriage = {
     readonly points: number;
     readonly cardsRequired: number;
 };
-
-// ##############
-// Random event helper.
-// Вспомогательная функция случайного события.
-// ##############
-
-function chance(probability: number, random: () => number): boolean {
-    if (probability <= 0)
-        return false;
-
-    if (probability >= 1)
-        return true;
-
-    const sample = random();
-
-    if (!Number.isFinite(sample) || sample < 0 || sample >= 1)
-        throw new Error("Invalid random value.");
-
-    return sample < probability;
-}
 
 // ##############
 // Bidding plan.

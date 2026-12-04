@@ -1,3 +1,4 @@
+import { randomIndex } from "./random-utils.ts";
 
 import type { BotProfile, BotLanguage } from "./types.ts";
 
@@ -197,12 +198,7 @@ export function pickBotIds(count: number, random: () => number = Math.random): B
 
     for (let i = 0; i < count; i++)
     {
-        const sample = random();
-
-        if (!Number.isFinite(sample) || sample < 0 || sample >= 1)
-            throw new Error("Invalid random value.");
-
-        const index = Math.floor(sample * available.length);
+        const index = randomIndex(available.length, random);
 
         selected.push(available[index]);
         available.splice(index, 1);

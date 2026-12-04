@@ -1,5 +1,6 @@
+import { randomIndex } from "../random-utils.ts";
 
-import { GAME_PHASES, BARREL_SCORE, WIN_SCORE, RANKS, getCardId, getCardPoints, getMarriagePoints } from "thousand-game";
+import { DRUMS_COUNT, GAME_PHASES, BARREL_SCORE, WIN_SCORE, RANKS, getCardId, getCardPoints, getMarriagePoints } from "thousand-game";
 import type { Card, CardTransfer } from "thousand-game";
 
 import type { BotProfile, BotDecision, PlayerObservation } from "../types.ts";
@@ -212,7 +213,7 @@ export function shouldRequestTalonRedeal(observation: PlayerObservation, profile
 
     // (!) Project the mandatory contract after exchange.
     const requiredContract = player.totalPoints === BARREL_SCORE ? Math.max(observation.bidding.currentBid, WIN_SCORE - BARREL_SCORE) : observation.bidding.currentBid;
-    const reserveCost = observation.rules.enableDrums ? Math.max(0, 3 - player.drumsRemaining) * DRUM_RESERVE_COST : 0;
+    const reserveCost = observation.rules.enableDrums ? Math.max(0, DRUMS_COUNT - player.drumsRemaining) * DRUM_RESERVE_COST : 0;
     const margin = REDEAL_MARGIN[profile.risk] + reserveCost;
 
     return plan.evaluation.estimatedPoints < requiredContract - margin;
@@ -244,14 +245,9 @@ export function chooseExchangeDecision(observation: PlayerObservation, profile: 
             };
         }
 
-        const sample = random();
-
-        if (!Number.isFinite(sample) || sample < 0 || sample >= 1)
-            throw new Error("Invalid random value.");
-
         return {
             kind: "takeTalon",
-            index: choices[Math.floor(sample * choices.length)]
+            index: choices[randomIndex(choices.length, random)]
         };
     }
 

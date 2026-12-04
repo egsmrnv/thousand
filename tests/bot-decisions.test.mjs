@@ -23,6 +23,7 @@ import {
 } from "thousand-game";
 
 import {
+    createBotSession,
     getBotProfile,
     createPlayerObservation,
     chooseRandomDecision,
@@ -631,3 +632,32 @@ for (const count of [2, 3, 4])
         assert.deepEqual(game.roundResult, result);
     });
 }
+test("mandatory turns reject skip and talon selection requires an explicit index", () => {
+    const game = createGame(2, undefined, () => 0);
+    startRound(game);
+    let before = structuredClone(game);
+    assert.throws(() => applyBotDecision(game, game.currentPlayerId, { kind: "skip" }));
+    assert.deepEqual(game, before);
+
+    dealWithTalon(game);
+    startBidding(game);
+    passBid(game, game.currentPlayerId);
+    before = structuredClone(game);
+    assert.throws(() => applyBotDecision(game, game.currentPlayerId, { kind: "takeTalon" }));
+    assert.deepEqual(game, before);
+});
+
+test("session checks injected decisions and consumes optional invitations once", () => {
+    const game = createGame(2, undefined, () => 0);
+    startRound(game);
+    const id = game.currentPlayerId;
+    const session = createBotSession(game, [{ playerId: id, botId: "leo" }], () => 0, () => ({ kind: "skip" }));
+    let before = structuredClone(game);
+    assert.throws(() => session.decide(id, "turn"));
+    assert.deepEqual(game, before);
+    dealWithTalon(game);
+    before = structuredClone(game);
+    assert.deepEqual(session.decide(id, "handReview"), { kind: "skip" });
+    assert.throws(() => session.decide(id, "handReview"));
+    assert.deepEqual(game, before);
+});

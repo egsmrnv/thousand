@@ -1,5 +1,5 @@
 
-import { SUITS, RANKS, DEFAULT_GAME_RULES, MARRIAGE_ACE_POINTS, getCardPoints, getCardsPoints, getMarriagePoints, getHandMarriagePoints, getMaxBid, findMarriages, findAceMarriage } from "thousand-game";
+import { SUITS, RANKS, DEFAULT_GAME_RULES, MARRIAGE_ACE_POINTS, getCardPoints, getCardsPoints, getMarriagePoints, getMaxBid, findMarriages, findAceMarriage } from "thousand-game";
 
 import type { Card, Suit, GameRules } from "thousand-game";
 
@@ -95,8 +95,14 @@ export function evaluateCardStrength(card: Card, hand: readonly Card[], activePl
  */
 export function evaluateSuit(suit: Suit, hand: readonly Card[], activePlayerCount: ActivePlayerCount): SuitEvaluation {
     const cards = hand.filter(card => card.suit === suit);
-    const controlCards = cards.filter(card => countMissingStrongerCards(card, hand) === 0).length;
-    const estimatedTricks = cards.reduce((sum, card) => sum + evaluateCardStrength(card, hand, activePlayerCount), 0);
+    let controlCards = 0;
+    let estimatedTricks = 0;
+    for (const card of cards)
+    {
+        const missing = countMissingStrongerCards(card, cards);
+        if (missing === 0) controlCards++;
+        estimatedTricks += CARD_STRENGTH_WEIGHTS[activePlayerCount][missing];
+    }
     
     const hasMarriage = cards.some(card => card.rank === RANKS.KING) && cards.some(card => card.rank === RANKS.QUEEN);
 
@@ -123,8 +129,7 @@ export function evaluateSuit(suit: Suit, hand: readonly Card[], activePlayerCoun
  *
  * (!) Owning a marriage does not guarantee its declaration.
  */
-function estimateMarriagePoints(hand: readonly Card[], rules: Readonly<GameRules>, activePlayerCount: ActivePlayerCount, estimatedTricks: number): number {
-    const marriages = findMarriages(hand);
+function estimateMarriagePoints(hand: readonly Card[], marriages: readonly Suit[], hasAceMarriage: boolean, rules: Readonly<GameRules>, activePlayerCount: ActivePlayerCount, estimatedTricks: number): number {
     const standardMarriagePoints = marriages.reduce<number>((sum, suit) => sum + getMarriagePoints(suit), 0);
 
     // (!) More trick potential provides more opportunities
@@ -137,7 +142,7 @@ function estimateMarriagePoints(hand: readonly Card[], rules: Readonly<GameRules
     // Тузовый марьяж.
     // ##############
 
-    if (rules.allowAceMarriage && findAceMarriage(hand))
+    if (hasAceMarriage)
     {
         if (!rules.requireTrickBeforeMarriage)
         {
@@ -199,8 +204,11 @@ export function evaluateHand(hand: readonly Card[], activePlayerCount: ActivePla
     const remainingPoints = deckPoints - cardPoints;
     const estimatedCardPoints = Math.min(deckPoints, retainedPoints + remainingPoints * trickShare);
 
-    const marriagePoints = getHandMarriagePoints(hand, rules);
-    const estimatedMarriagePoints = estimateMarriagePoints(hand, rules, activePlayerCount, estimatedTricks);
+    const marriages = findMarriages(hand);
+    const hasAceMarriage = rules.allowAceMarriage && findAceMarriage(hand);
+    const justifiedLimit = getMaxBid(hand, rules);
+    const marriagePoints = justifiedLimit - deckPoints;
+    const estimatedMarriagePoints = estimateMarriagePoints(hand, marriages, hasAceMarriage, rules, activePlayerCount, estimatedTricks);
 
     return {
         cardCount: hand.length,
@@ -211,9 +219,8 @@ export function evaluateHand(hand: readonly Card[], activePlayerCount: ActivePla
 
         controlCards: controlCards,
 
-        marriages: findMarriages(hand),
-        hasAceMarriage:
-            rules.allowAceMarriage && findAceMarriage(hand),
+        marriages: marriages,
+        hasAceMarriage: hasAceMarriage,
 
         marriagePoints: marriagePoints,
 
@@ -224,7 +231,7 @@ export function evaluateHand(hand: readonly Card[], activePlayerCount: ActivePla
         estimatedPoints:
             estimatedCardPoints + estimatedMarriagePoints,
 
-        justifiedLimit: getMaxBid(hand, rules),
+        justifiedLimit: justifiedLimit,
 
         suits: suits
     };

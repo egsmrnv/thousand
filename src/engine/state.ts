@@ -106,6 +106,8 @@ export function restartUnplayedRound(game: GameState, rotateDealer: boolean = fa
 
 /** @internal */
 export function resetRoundState(game: GameState, deck: readonly Card[]): void {
+    game.dealAttempt = (game.dealAttempt ?? 0) + 1;
+
     // Reset round state of all players
     for (const player of game.players) {
         player.hand = [];

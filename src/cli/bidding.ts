@@ -47,11 +47,9 @@ async function handleChallengeWindow(input: CLIInput, game: GameState): Promise<
             const decision = session.decide(challenger.id, "challenge");
             if (decision.kind === "skip")
                 continue;
-            if (decision.kind !== "challengeBid")
-                throw new Error("Unexpected challenge decision.");
-            const result = session.apply(challenger.id, decision);
+            const result = session.apply(challenger.id, decision, "challenge");
             if (result.kind !== "challenge")
-                throw new Error("Missing challenge result.");
+                throw new Error(messages.missingChallengeResult);
             confirmed = result.confirmed;
         }
         else
@@ -83,7 +81,6 @@ async function handleChallengeWindow(input: CLIInput, game: GameState): Promise<
 
             // (!) The engine checks the bidder's actual hand.
             confirmed = challengeBid(game, challenger.id);
-            if (confirmed) session?.resetMemory();
         }
 
         clearScreen();

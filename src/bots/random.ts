@@ -1,3 +1,4 @@
+import { chance, randomIndex } from "./random-utils.ts";
 
 import { GAME_PHASES, BID_STEP, getCardId, getMaxBid } from "thousand-game";
 
@@ -16,49 +17,6 @@ const BLUFF_CHANCE = [0, 0.15, 0.40] as const;
 
 const CHALLENGE_CHANCE = 0.15;
 const MARRIAGE_CHANCE = 0.50;
-
-// ##############
-// Random operations.
-// Операции со случайными числами.
-// ##############
-
-/**
- * Получает проверенное случайное число.
- * Returns a validated random sample.
- */
-function randomSample(random: () => number): number {
-    const sample = random();
-
-    if (!Number.isFinite(sample) || sample < 0 || sample >= 1)
-        throw new Error("Invalid random value.");
-
-    return sample;
-}
-
-/**
- * Возвращает случайный индекс массива.
- * Returns a random array index.
- */
-function randomIndex(count: number, random: () => number): number {
-    if (!Number.isSafeInteger(count) || count <= 0)
-        throw new Error("Invalid random selection size.");
-
-    return Math.floor(randomSample(random) * count);
-}
-
-/**
- * Проверяет случайное событие с заданной вероятностью.
- * Evaluates a random event with a given probability.
- */
-function chance(probability: number, random: () => number): boolean {
-    if (probability === 0)
-        return false;
-
-    if (probability === 1)
-        return true;
-
-    return randomSample(random) < probability;
-}
 
 /**
  * Выбирает случайный элемент массива.

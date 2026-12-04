@@ -2,6 +2,12 @@ import { RANKS } from "thousand-game";
 import type { en } from "./en.ts";
 
 export const ru = {
+    missingCutResult: "Отсутствует результат снятия.",
+    invalidBotPlayResult: "Неожиданный результат хода компьютера.",
+    botTerminal: "Нельзя передать терминал компьютеру.",
+    oneHumanRequired: "В этом режиме за столом должен быть ровно один человек.",
+    missingChallengeResult: "Отсутствует результат оспаривания.",
+
     // Menus and input
     botGameOption: "4. Игра против компьютера",
     botSelection: "ВЫБОР СОПЕРНИКОВ",

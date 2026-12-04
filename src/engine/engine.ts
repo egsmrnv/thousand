@@ -46,6 +46,7 @@ export function createGame(playerCount: 2 | 3 | 4, rules: Readonly<GameRules> = 
         contract: null,
         phase: GAME_PHASES.WAITING,
         roundNumber: 0,
+        dealAttempt: 0,
         roundResult: null,
         cutting: {
             jackCount: 0,
@@ -196,6 +197,8 @@ export function cutDeck(game: GameState, cutCount: number): CutResult {
 
         game.currentPlayerId =
             game.players[nextCutterIndex].id;
+
+        game.dealAttempt = (game.dealAttempt ?? 0) + 1;
 
         // Reset cutting counters
         game.cutting = {

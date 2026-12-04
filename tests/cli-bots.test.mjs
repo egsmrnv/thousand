@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-    GAME_PHASES, RANKS, createGame, createGameRules, startRound,
+    GAME_PHASES, RANKS, SUITS, createGame, createGameRules, startRound,
     startBidding, passBid, raiseBid, declareContract, getMinContract, getPlayerLegalMoves,
     playCard, getVisibleTalon, getCardId
 } from "thousand-game";
@@ -11,6 +11,7 @@ import { createBotSession, BOT_IDS } from "../src/bots/index.ts";
 import { setupBotGame } from "../src/cli/bot-setup.ts";
 import { attachBotSession, getBotSession } from "../src/cli/bot-session.ts";
 import { handleBotTurn } from "../src/cli/bot-turn.ts";
+import { runCLI } from "../src/cli/controller.ts";
 import { runGame } from "../src/cli/game.ts";
 import { handleBidding } from "../src/cli/bidding.ts";
 import { formatPlayer, formatCard } from "../src/cli/render.ts";
@@ -195,7 +196,14 @@ for (const visible of [false, true]) {
                 assert.ok(!screen.includes(formatCard(card)));
         }
         assert.doesNotMatch(screen, /YOUR HAND/);
-        assert.ok(!screen.includes(game.players[winnerId].hand.map(formatCard).join("  ")));
+        const permitted = new Set(getVisibleTalon(game, human).map(getCardId));
+        const allCards = [...game.players.flatMap(p => p.hand), ...game.talon, ...game.secondTalon];
+        for (const card of allCards)
+            assert.equal(screen.includes(formatCard(card)), permitted.has(getCardId(card)));
+
+        await handleBotTurn(input, game, session, winnerId);
+        for (const card of allCards)
+            assert.ok(!screens.at(-1).screen.includes(formatCard(card)));
     });
 }
 
@@ -290,3 +298,103 @@ for (const [count, lang] of [[2, "en"], [3, "en"], [4, "ru"]]) {
             assert.equal(session.getMemory(player.id).playedCards.length, publicCardCount);
     });
 }
+
+test("human DangerZone restart clears every observer and ignores a late trick from the previous attempt", () => {
+    const game = takeWinningTalon(3, { enableDangerZone: true, enablePenalties: true });
+    const owner = game.currentPlayerId;
+    const session = createBotSession(game, configsFor(game, -1), () => 0.9);
+    const others = game.players.filter(p => p.id !== owner);
+    session.apply(owner, { kind: "exchangeCards", transfers: others.map((p, i) => ({
+        recipientId: p.id, card: game.players[owner].hand[i]
+    })) });
+    declareContract(game, owner, 100);
+    const attempt = game.dealAttempt;
+    let lastTrick;
+    while (game.phase === GAME_PHASES.PLAYING) {
+        const player = game.players[game.currentPlayerId];
+        const legal = getPlayerLegalMoves(game, player.id);
+        const illegal = player.hand.find(card => !legal.includes(card));
+        if (lastTrick && illegal) {
+            assert.ok(session.getMemory(owner).playedCards.length);
+            const penalty = playCard(game, player.id, illegal);
+            assert.equal(penalty.outcome, 1);
+            assert.equal(player.totalPoints, -100);
+            assert.equal(game.roundNumber, 1);
+            assert.equal(game.dealerId, 1);
+            assert.equal(game.currentPlayerId, 2);
+            assert.equal(game.dealAttempt, attempt + 1);
+            // Even before explicit event delivery the session must see the new attempt.
+            session.recordPlay(lastTrick);
+            session.recordPlay(penalty);
+            break;
+        }
+        const result = playCard(game, player.id, legal[0]);
+        session.recordPlay(result);
+        if (result.completedTrick) lastTrick = result;
+    }
+    assert.equal(game.phase, GAME_PHASES.CUTTING);
+    for (const player of game.players) {
+        const memory = session.getMemory(player.id);
+        assert.deepEqual([memory.playedCards, memory.voidSuits, memory.knownOwners], [[], [], []]);
+    }
+});
+
+test("delayed trick uses its own trump across a later marriage and the ace marriage preserves trump", () => {
+    const { CLUBS, DIAMONDS, HEARTS, SPADES } = SUITS;
+    const game = takeWinningTalon(2, { requireTrickBeforeMarriage: false, allowAceMarriage: true, mustTrump: true });
+    const owner = finishExchange(game);
+    declareContract(game, owner.id, 100);
+    const defender = game.players.find(p => p !== owner);
+    const card = (suit, rank) => ({ suit, rank });
+    owner.hand = [card(CLUBS, RANKS.KING), card(CLUBS, RANKS.QUEEN), card(HEARTS, RANKS.KING),
+        card(HEARTS, RANKS.QUEEN), card(DIAMONDS, RANKS.NINE), ...Object.values(SUITS).map(suit => card(suit, RANKS.ACE))];
+    defender.hand = [card(SPADES, RANKS.JACK), card(SPADES, RANKS.NINE), card(HEARTS, RANKS.NINE), card(HEARTS, RANKS.JACK)];
+    const session = createBotSession(game, configsFor(game), () => 0.9);
+    const id = game.players.find(p => session.getBotId(p.id)).id;
+    playCard(game, owner.id, card(CLUBS, RANKS.KING), true);
+    session.recordPlay(playCard(game, defender.id, card(SPADES, RANKS.JACK)));
+    playCard(game, owner.id, card(DIAMONDS, RANKS.NINE));
+    const delayed = playCard(game, defender.id, card(SPADES, RANKS.NINE));
+    playCard(game, owner.id, card(HEARTS, RANKS.KING), true);
+    assert.equal(game.trump.suit, HEARTS);
+    session.recordPlay(delayed);
+    const voids = [CLUBS, DIAMONDS].map(suit => ({ playerId: defender.id, suit }));
+    assert.deepEqual(session.getMemory(id).voidSuits, voids);
+    session.recordPlay(playCard(game, defender.id, card(HEARTS, RANKS.NINE)));
+    playCard(game, owner.id, card(HEARTS, RANKS.ACE), true);
+    const last = playCard(game, defender.id, card(HEARTS, RANKS.JACK));
+    assert.deepEqual(game.trump, { suit: HEARTS, playerId: owner.id });
+    assert.equal(last.completedTrick.trumpSuit, HEARTS);
+    session.recordPlay(last);
+    assert.deepEqual(session.getMemory(id).voidSuits, voids);
+});
+
+test("main menu enters mixed setup and returns on cancel", async t => {
+    setLanguage("ru");
+    t.after(() => setLanguage("en"));
+    const answers = ["4", "2", "0", "0"];
+    const { input, screens } = recordScreens(t, () => {
+        assert.ok(answers.length);
+        return answers.shift();
+    });
+    await runCLI(input);
+    assert.ok(screens.some(({ screen }) => screen.includes(messages.botSelection)));
+    assert.ok(screens.at(-1).screen.includes(messages.mainMenu));
+});
+
+test("the bot's resignation is rendered and its localized name appears on the final scoreboard", async t => {
+    setLanguage("ru");
+    t.after(() => setLanguage("en"));
+    const game = takeWinningTalon(2);
+    const owner = finishExchange(game);
+    const session = attachBotSession(game, [{ playerId: owner.id, botId: "cancer" }], () => 0);
+    const { input, screens } = recordScreens(t, () => "");
+    assert.equal(await handleBotTurn(input, game, session, owner.id), true);
+    assert.ok(screens.at(-1).screen.includes(messages.contractResigned));
+    // Exercise the final screen from the public game loop with a completed game fixture.
+    game.phase = GAME_PHASES.FINISHED;
+    game.winnerId = owner.id;
+    owner.totalPoints = 1000;
+    await runGame(input, game);
+    assert.ok(screens.at(-1).screen.includes(messages.winner(formatPlayer(owner.id, game))));
+});

@@ -15,7 +15,7 @@ export async function passTerminal(input: CLIInput, game: GameState, playerId: n
     if (session !== undefined)
     {
         if (session.getBotId(playerId) !== undefined)
-            throw new Error("A bot must not receive the terminal.");
+            throw new Error(messages.botTerminal);
         return;
     }
     renderTXT(messages.handoff(playerId + 1));

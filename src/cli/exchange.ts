@@ -120,7 +120,6 @@ export async function handleExchange(input: CLIInput, game: GameState): Promise<
     if (choice === "2")
     {
         requestTalonRedeal(game, playerId);
-        getBotSession(game)?.resetMemory();
 
         renderHDR();
         renderTXT(messages.talonRedeal(formatPlayer(playerId, game)));

@@ -154,3 +154,11 @@ for (const [count, language] of [[2, 'en'], [3, 'en'], [4, 'en'], [2, 'ru']]) {
         }
     });
 }
+
+test('interactive Ctrl+D drains previously submitted lines before exiting', () => {
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e',
+        "process.stdout.isTTY = true; await import('./src/cli/index.ts');"
+    ], { input: '3\r4\r2\r0\r3\r\x04', encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.match(result.stdout, /ВЫБОР СОПЕРНИКОВ[\s\S]*MAIN MENU[\s\S]*Goodbye!/);
+});

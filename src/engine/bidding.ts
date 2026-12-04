@@ -69,6 +69,12 @@ export function raiseBid(game: GameState, playerId: number, amount: number): voi
     moveBidding(game);
 }
 
+export function canChallengeBid(game: GameState, playerId: number): boolean {
+    return game.phase === GAME_PHASES.BIDDING && game.rules.enablePenalties && game.rules.allowBidBluff &&
+        game.bidding?.challengeOpen === true && game.bidding.highestBidderId !== playerId &&
+        getActivePlayers(game).some(player => player.id === playerId);
+}
+
 /**
  * Оспаривает текущую ставку.
  * Challenges the current bid.

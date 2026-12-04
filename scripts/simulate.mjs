@@ -14,13 +14,7 @@ import {
     scoreRound
 } from 'thousand-game';
 
-function seededRandom(seed) {
-    let state = seed >>> 0;
-    return () => {
-        state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-        return state / 4294967296;
-    };
-}
+import { simulationRandom, simulationRange } from "./simulation-random.mjs";
 
 function prepareDeal(game, random) {
     startRound(game);
@@ -108,9 +102,9 @@ function playDeal(game, random) {
 }
 
 export function simulateGame(players, seed) {
-    const random = seededRandom(seed);
+    const random = simulationRandom(seed, "decisions");
     const rules = createGameRules({ requireTrickBeforeMarriage: seed % 2 === 1 });
-    const game = createGame(players, rules, random);
+    const game = createGame(players, rules, simulationRandom(seed, "deck"));
     let tricks = 0;
     try {
         while (game.phase !== GAME_PHASES.FINISHED) {
@@ -126,11 +120,7 @@ export function simulateGame(players, seed) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-    const firstSeed = Number(process.argv[2] ?? 1);
-    const games = Number(process.argv[3] ?? 10);
-    if (!Number.isSafeInteger(firstSeed) || firstSeed < 0 || firstSeed > 0xffffffff ||
-        !Number.isSafeInteger(games) || games < 1 || firstSeed + games - 1 > 0xffffffff)
-        throw new Error('Expected a uint32 starting seed and a positive game count within the seed range.');
+    const { firstSeed, count: games } = simulationRange(process.argv.slice(2));
 
     for (const players of [2, 3, 4]) {
         let rounds = 0;

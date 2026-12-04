@@ -50,6 +50,7 @@ export type GameState = {
 
     phase: GamePhase;
     roundNumber: number;
+    dealAttempt: number; // Increments on a new deal, redeal or cutting penalty.
     roundResult: RoundResult | null;
 
     deck: readonly Card[];
@@ -130,6 +131,8 @@ export type ContractState = {
  * Completed trick result.
 */
 export type TrickResult = {
+    readonly dealAttempt: number;
+    readonly trumpSuit: Suit | null;
     readonly cards: readonly PlayedCard[];
     readonly winnerId: number;
     readonly points: number;

@@ -81,10 +81,8 @@ async function handleDealing(input: CLIInput, game: GameState): Promise<boolean>
             const decision = session.decide(player.id, "handReview");
             if (decision.kind === "skip")
                 continue;
-            if (decision.kind !== "requestRedeal")
-                throw new Error("Unexpected hand review decision.");
 
-            session.apply(player.id, decision);
+            session.apply(player.id, decision, "handReview");
             clearScreen();
             renderHDR();
             renderTXT(messages.handRedeal(formatPlayer(player.id, game)));
@@ -128,7 +126,6 @@ async function handleDealing(input: CLIInput, game: GameState): Promise<boolean>
 
         if (choice === "2") {
             requestRedeal(game, player.id);
-            session?.resetMemory();
 
             renderHDR();
             renderTXT(messages.handRedeal(formatPlayer(player.id, game)));
@@ -153,10 +150,6 @@ async function handleDealing(input: CLIInput, game: GameState): Promise<boolean>
 export async function runGame(input: CLIInput, game: GameState): Promise<void> {
     while (true) {
         const session = getBotSession(game);
-
-        // (!) A restart can preserve roundNumber. Reset on every cutting entry.
-        if (game.phase === GAME_PHASES.CUTTING)
-            session?.resetMemory();
 
         const playerId = game.currentPlayerId;
         if (session !== undefined && playerId !== null && session.getBotId(playerId) !== undefined &&

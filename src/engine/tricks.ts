@@ -352,6 +352,8 @@ function finishTrick(game: GameState): TrickResult {
         game.currentPlayerId = winner.id;
 
     return {
+        dealAttempt: game.dealAttempt,
+        trumpSuit: game.trump.suit,
         cards: cards,
         winnerId: winner.id,
         points: points,

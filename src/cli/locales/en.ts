@@ -1,6 +1,12 @@
 import { RANKS } from "thousand-game";
 
 export const en = {
+    missingCutResult: "Missing cut result.",
+    invalidBotPlayResult: "Unexpected bot play result.",
+    botTerminal: "A bot must not receive the terminal.",
+    oneHumanRequired: "CLI bot mode requires exactly one human player.",
+    missingChallengeResult: "Missing challenge result.",
+
     // Menus and input
     botGameOption: "4. Play against computer opponents",
     botSelection: "OPPONENT SELECTION",

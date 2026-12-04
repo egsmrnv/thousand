@@ -1,13 +1,64 @@
 
-import { GAME_PHASES, cutDeck, requestRedeal, raiseBid, passBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards, declareContract, resignContract, canPlayCard, canDeclareMarriageOnPlay, playCard } from "thousand-game";
+import { GAME_PHASES, getActivePlayers, cutDeck, requestRedeal, raiseBid, passBid, canChallengeBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards, declareContract, resignContract, canPlayCard, canDeclareMarriageOnPlay, playCard } from "thousand-game";
 
 import type { GameState } from "thousand-game";
-import type { BotDecision, BotDecisionResult } from "./types.ts";
+import type { BotDecision, BotDecisionResult, BotDecisionStage } from "./types.ts";
 
 // ##############
 // Bot decision execution.
 // Исполнение решений компьютерных игроков.
 // ##############
+
+// Only the controller knows which optional invitation was issued.
+export function checkDecisionStage(game: GameState, playerId: number, stage: BotDecisionStage): void {
+    let valid: boolean;
+    switch (stage) {
+        case "turn":
+            valid = game.currentPlayerId === playerId;
+            break;
+        case "handReview":
+            valid = game.phase === GAME_PHASES.DEALING && getActivePlayers(game).some(player => player.id === playerId && player.hand.length > 0);
+            break;
+        case "challenge":
+            valid = canChallengeBid(game, playerId);
+            break;
+        case "resignation":
+            valid = game.phase === GAME_PHASES.PLAYING && game.contract?.playerId === playerId &&
+                game.currentPlayerId === playerId && game.currentTrick.length === 0 && getActivePlayers(game).every(player => player.tricksWon === 0);
+            break;
+        default:
+            valid = false;
+    }
+    if (!valid)
+        throw new Error("Bot decision outside the current stage.");
+}
+
+const turnPhases: Partial<Record<BotDecision["kind"], GameState["phase"]>> = {
+    cut: GAME_PHASES.CUTTING,
+    raiseBid: GAME_PHASES.BIDDING, passBid: GAME_PHASES.BIDDING,
+    takeTalon: GAME_PHASES.EXCHANGING, requestTalonRedeal: GAME_PHASES.EXCHANGING, exchangeCards: GAME_PHASES.EXCHANGING,
+    declareContract: GAME_PHASES.CONTRACT, playCard: GAME_PHASES.PLAYING
+};
+
+export function checkDecisionKind(game: GameState, stage: BotDecisionStage, decision: BotDecision): void {
+    let valid: boolean;
+    switch (stage) {
+        case "handReview":
+            valid = decision.kind === "skip" || decision.kind === "requestRedeal";
+            break;
+        case "challenge":
+            valid = decision.kind === "skip" || decision.kind === "challengeBid";
+            break;
+        case "resignation":
+            valid = decision.kind === "skip" || decision.kind === "resignContract";
+            break;
+        case "turn":
+            valid = turnPhases[decision.kind] === game.phase;
+            break;
+    }
+    if (!valid)
+        throw new Error("Unexpected bot decision for this stage.");
+}
 
 /**
  * Передаёт решение бота движку.
@@ -16,9 +67,15 @@ import type { BotDecision, BotDecisionResult } from "./types.ts";
  * (!) The strategy itself never receives GameState.
  * (!) All game state transitions belong to the engine.
  */
-export function applyBotDecision(game: GameState, playerId: number, decision: BotDecision): BotDecisionResult {
+export function applyBotDecision(game: GameState, playerId: number, decision: BotDecision, stage?: BotDecisionStage): BotDecisionResult {
     if (!game.players.some(player => player.id === playerId))
         throw new Error("Decision player not found.");
+
+    if (stage !== undefined)
+    {
+        checkDecisionStage(game, playerId, stage);
+        checkDecisionKind(game, stage, decision);
+    }
 
     switch (decision.kind)
     {
@@ -28,6 +85,9 @@ export function applyBotDecision(game: GameState, playerId: number, decision: Bo
         // ##############
 
         case "skip":
+            if (stage === undefined)
+                checkDecisionStage(game, playerId, game.phase === GAME_PHASES.DEALING ? "handReview" :
+                    game.phase === GAME_PHASES.BIDDING ? "challenge" : "resignation");
             return { kind: "skipped" };
 
         // ##############
@@ -82,6 +142,8 @@ export function applyBotDecision(game: GameState, playerId: number, decision: Bo
         // ##############
 
         case "takeTalon":
+            if (decision.index !== 0 && decision.index !== 1)
+                throw new Error("Invalid talon index.");
             takeTalon(game, playerId, decision.index);
             break;
 

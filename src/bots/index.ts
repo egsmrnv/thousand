@@ -51,6 +51,14 @@ export {
 } from "./observation.ts";
 
 // ##############
+// Card memory.
+// Память карт.
+// ##############
+
+export { createCardMemory, rememberExchange, rememberCompletedTrick, withCardMemory } from "./memory.ts";
+export type { CardMemory, VoidSuit } from "./memory.ts";
+
+// ##############
 // Hand evaluation.
 // Оценка руки.
 // ##############

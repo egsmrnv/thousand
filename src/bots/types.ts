@@ -1,5 +1,6 @@
 import type { Card, PlayedCard, GamePhase, GameRules, TrumpState, BiddingState, ContractState, CuttingState, CardTransfer, CutResult, PlayCardResult } from "thousand-game";
 import type { BotId } from "./profiles.ts";
+import type { CardMemory } from "./memory.ts";
 
 // ##############
 // Computer player characteristics.
@@ -153,6 +154,9 @@ export type PlayerObservation = {
 
     // (!) Only the visible talon cards.
     readonly visibleTalon: readonly Card[];
+
+    // (!) Optional observer-specific memory from trusted game events.
+    readonly memory?: CardMemory;
 
     readonly actions: PlayerActions;
 

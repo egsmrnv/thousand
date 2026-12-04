@@ -1,7 +1,10 @@
 import { GAME_PHASES, SUITS, RANKS, BARREL_SCORE, BOLT_PENALTY_LIMIT, MARRIAGE_ACE_POINTS, getCardId, getCardPoints, getCardsPoints, getMarriagePoints, getHandMarriagePoints, beats, getTrickWinner } from "thousand-game";
 import type { Card, Suit, PlayedCard } from "thousand-game";
 
+import { BOT_DIFFICULTIES } from "../types.ts";
 import type { BotProfile, BotDecision, PlayerObservation } from "../types.ts";
+
+import type { CardMemory } from "../memory.ts";
 import { evaluateCardStrength } from "../evaluation.ts";
 
 // ##############
@@ -50,15 +53,31 @@ export type TrickMoveEvaluation = {
 // ##############
 
 /**
- * Считает неизвестные карты, способные перебить выбранную карту.
- * Counts unknown cards capable of beating the selected card.
- *
- * (!) Previously played cards are not tracked until task 67.
- * > Visible talon cards may still belong to opponents after exchange.
+ * Возвращает память только для сложной стратегии.
+ * Returns memory only for the hard strategy.
  */
-function countThreats(observation: PlayerObservation, card: Card, trump: Suit | null): number {
-    const known = new Set([...observation.hand.map(getCardId), ...observation.currentTrick.map(play => getCardId(play.card))]);
+function getActiveMemory(observation: PlayerObservation, profile: BotProfile): CardMemory | undefined {
+    if (profile.difficulty !== BOT_DIFFICULTIES.HARD || observation.memory === undefined)
+        return undefined;
 
+    if (observation.memory.observerId !== observation.playerId || observation.memory.roundNumber !== observation.roundNumber)
+        throw new Error("Card memory does not match observation.");
+
+    return observation.memory;
+}
+
+/**
+ * Считает потенциально перебивающие карты.
+ * Counts potentially beating cards.
+ *
+ * (!) A card is counted once, even if several opponents might hold it.
+ * > Missing information is not proof that a card is unavailable.
+ */
+function countThreats(observation: PlayerObservation, card: Card, trump: Suit | null, memory: CardMemory | undefined): number {
+    const known = new Set([...observation.hand.map(getCardId), ...observation.currentTrick.map(play => getCardId(play.card)), ...(memory?.playedCards.map(play => getCardId(play.card)) ?? [])]);
+
+    const remaining = observation.players.filter(player => player.isActive && player.playerId !== observation.playerId && !observation.currentTrick.some(play => play.playerId === player.playerId));
+    const leadingSuit = observation.currentTrick[0]?.card.suit ?? card.suit;
     let count = 0;
 
     for (const suit of Object.values(SUITS))
@@ -66,13 +85,53 @@ function countThreats(observation: PlayerObservation, card: Card, trump: Suit | 
         for (const rank of Object.values(RANKS))
         {
             const candidate: Card = { suit, rank };
+            const id = getCardId(candidate);
 
-            if (!known.has(getCardId(candidate)) && beats(candidate, card, trump))
-                count++;
+            if (known.has(id) || !beats(candidate, card, trump))
+                continue;
+
+            if (memory !== undefined)
+            {
+                const owner = memory.knownOwners.find(entry => getCardId(entry.card) === id);
+
+                const possible = remaining.some(player => {
+                    if (owner !== undefined && owner.recipientId !== player.playerId)
+                        return false;
+
+                    if (memory.voidSuits.some(entry => entry.playerId === player.playerId && entry.suit === suit))
+                        return false;
+
+                    // (!) A known unplayed leading-suit card forces following suit.
+                    if (suit !== leadingSuit && memory.knownOwners.some(entry => entry.recipientId === player.playerId && entry.card.suit === leadingSuit && !known.has(getCardId(entry.card))))
+                        return false;
+
+                    return true;
+                });
+
+                if (!possible)
+                    continue;
+            }
+
+            count++;
         }
     }
 
     return count;
+}
+
+/**
+ * Учитывает уже вышедшие старшие карты при оценке резерва.
+ * Accounts for spent higher cards when evaluating reserve value.
+ */
+function getStrengthReference(observation: PlayerObservation, memory: CardMemory | undefined): readonly Card[] {
+    if (memory === undefined)
+        return observation.hand;
+
+    const cards = new Map<number, Card>();
+    for (const card of [...observation.hand, ...memory.playedCards.map(play => play.card), ...observation.currentTrick.map(play => play.card)])
+        cards.set(getCardId(card), card);
+
+    return [...cards.values()];
 }
 
 // ##############
@@ -121,7 +180,8 @@ export function evaluateTrickMove(observation: PlayerObservation, profile: BotPr
     const currentlyWinning = winner?.playerId === observation.playerId;
     const remainingPlayers = activeCount - trick.length;
 
-    const threatCount = currentlyWinning && remainingPlayers > 0 ? countThreats(observation, card, effectiveTrump) : 0;
+    const memory = getActiveMemory(observation, profile);
+    const threatCount = currentlyWinning && remainingPlayers > 0 ? countThreats(observation, card, effectiveTrump, memory) : 0;
 
     const security = currentlyWinning ? 1 / (1 + THREAT_WEIGHT[profile.risk] * threatCount * remainingPlayers) : 0;
 
@@ -145,7 +205,7 @@ export function evaluateTrickMove(observation: PlayerObservation, profile: BotPr
     // Ценность будущих карт и права хода.
     // ##############
 
-    const preservationCost = isLastTrick ? 0 : CONTROL_CARD_COST * evaluateCardStrength(card, observation.hand, activeCount) + (effectiveTrump !== null && card.suit === effectiveTrump ? TRUMP_RESERVE_COST : 0);
+    const preservationCost = isLastTrick ? 0 : CONTROL_CARD_COST * evaluateCardStrength(card, getStrengthReference(observation, memory), activeCount) + (effectiveTrump !== null && card.suit === effectiveTrump ? TRUMP_RESERVE_COST : 0);
     let leadValue = isLastTrick ? 0 : LEAD_VALUE;
 
     if (player.tricksWon === 0)
@@ -158,11 +218,8 @@ export function evaluateTrickMove(observation: PlayerObservation, profile: BotPr
             leadValue += MARRIAGE_ACCESS_VALUE;
     }
 
-    const contractPriority = observation.contract.playerId === observation.playerId &&
-        player.roundPoints < observation.contract.amount ? CONTRACT_PRIORITY : 1;
-
-    const utility = contractPriority * (marriageBonus + security * (trickPoints + talonValue) - cardPoints) +
-        security * leadValue - preservationCost - marriageLoss;
+    const contractPriority = observation.contract.playerId === observation.playerId && player.roundPoints < observation.contract.amount ? CONTRACT_PRIORITY : 1;
+    const utility = contractPriority * (marriageBonus + security * (trickPoints + talonValue) - cardPoints) + security * leadValue - preservationCost - marriageLoss;
 
     return {
         card: { suit: card.suit, rank: card.rank },

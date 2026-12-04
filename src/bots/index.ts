@@ -51,6 +51,24 @@ export {
 } from "./observation.ts";
 
 // ##############
+// Hand evaluation.
+// Оценка руки.
+// ##############
+
+export {
+    countMissingStrongerCards,
+    evaluateCardStrength,
+    evaluateSuit,
+    evaluateHand
+} from "./evaluation.ts";
+
+export type {
+    ActivePlayerCount,
+    SuitEvaluation,
+    HandEvaluation
+} from "./evaluation.ts";
+
+// ##############
 // Bot strategies.
 // Стратегии компьютерных игроков.
 // ##############
@@ -58,6 +76,22 @@ export {
 export {
     chooseRandomDecision
 } from "./random.ts";
+
+export {
+    getBiddingPlan,
+    assessBidChallenge,
+    chooseBiddingDecision,
+    chooseChallengeDecision
+} from "./strategies/bidding.ts";
+
+export type {
+    BiddingPlan,
+    ChallengeAssessment
+} from "./strategies/bidding.ts";
+
+export {
+    chooseBotDecision
+} from "./strategy.ts";
 
 // ##############
 // Decision execution.

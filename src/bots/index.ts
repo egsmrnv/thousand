@@ -18,7 +18,11 @@ export type {
     BotConfig,
     PublicPlayerState,
     PlayerActions,
-    PlayerObservation
+    PlayerObservation,
+    BotDecisionStage,
+    BotDecision,
+    BotDecisionResult,
+    BotStrategy
 } from "./types.ts";
 
 // ##############
@@ -45,3 +49,21 @@ export type { BotId } from "./profiles.ts";
 export {
     createPlayerObservation
 } from "./observation.ts";
+
+// ##############
+// Bot strategies.
+// Стратегии компьютерных игроков.
+// ##############
+
+export {
+    chooseRandomDecision
+} from "./random.ts";
+
+// ##############
+// Decision execution.
+// Исполнение решений.
+// ##############
+
+export {
+    applyBotDecision
+} from "./decision.ts";

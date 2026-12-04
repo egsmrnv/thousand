@@ -1,4 +1,4 @@
-import type { Card, PlayedCard, GamePhase, GameRules, TrumpState, BiddingState, ContractState, CuttingState } from "thousand-game";
+import type { Card, PlayedCard, GamePhase, GameRules, TrumpState, BiddingState, ContractState, CuttingState, CardTransfer, CutResult, PlayCardResult } from "thousand-game";
 import type { BotId } from "./profiles.ts";
 
 // ##############
@@ -158,3 +158,98 @@ export type PlayerObservation = {
 
     readonly winnerId: number | null;
 };
+
+
+// ##############
+// Bot decisions.
+// Решения компьютерных игроков.
+// ##############
+
+/**
+ * Контекст принятия решения.
+ * Decision-making context.
+ *
+ * (!) Optional decisions must be requested separately.
+ */
+export type BotDecisionStage =
+    | "turn"
+    | "handReview"
+    | "challenge"
+    | "resignation";
+
+/**
+ * Игровое решение компьютерного соперника.
+ * Computer player's game decision.
+ */
+export type BotDecision =
+    | { readonly kind: "skip" }
+
+    // Cutting / Снятие
+    | {
+        readonly kind: "cut";
+        readonly count: number;
+    }
+
+    // Dealing / Раздача
+    | { readonly kind: "requestRedeal" }
+
+    // Bidding / Торговля
+    | {
+        readonly kind: "raiseBid";
+        readonly amount: number;
+    }
+    | { readonly kind: "passBid" }
+    | { readonly kind: "challengeBid" }
+
+    // Talon / Прикуп
+    | {
+        readonly kind: "takeTalon";
+        readonly index: 0 | 1;
+    }
+    | { readonly kind: "requestTalonRedeal" }
+
+    // Exchange / Обмен
+    | {
+        readonly kind: "exchangeCards";
+        readonly transfers: readonly CardTransfer[];
+    }
+
+    // Contract / Заказ
+    | {
+        readonly kind: "declareContract";
+        readonly amount: number;
+    }
+    | { readonly kind: "resignContract" }
+
+    // Playing / Розыгрыш
+    | {
+        readonly kind: "playCard";
+        readonly card: Card;
+        readonly declareMarriage: boolean;
+    };
+
+/**
+ * Результат исполнения решения.
+ * Result of decision execution.
+ */
+export type BotDecisionResult =
+    | { readonly kind: "applied" }
+    | { readonly kind: "skipped" }
+    | {
+        readonly kind: "cut";
+        readonly result: CutResult;
+    }
+    | {
+        readonly kind: "challenge";
+        readonly confirmed: boolean;
+    }
+    | {
+        readonly kind: "play";
+        readonly result: PlayCardResult;
+    };
+
+/**
+ * Интерфейс стратегии компьютерного игрока.
+ * Computer player strategy interface.
+ */
+export type BotStrategy = (observation: PlayerObservation, profile: BotProfile, stage: BotDecisionStage, random: () => number) => BotDecision;

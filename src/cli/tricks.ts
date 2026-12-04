@@ -1,4 +1,4 @@
-
+import { messages } from "./i18n.ts";
 import { RANKS, MARRIAGE_ACE_POINTS, getActivePlayers, getPlayerLegalMoves, canDeclareMarriageOnPlay, getMarriagePoints, playCard } from "thousand-game";
 import { passTerminal } from "./hotseat.ts";
 import { ask, askChoice } from "./input.ts";
@@ -19,13 +19,13 @@ import type { CLIInput } from "./input.ts";
 function renderMarriageDeclaration(playerId: number, card: Card): void {
     if (card.rank === RANKS.ACE)
     {
-        renderTXT(`${formatPlayer(playerId)} declared an Ace marriage.`);
-        renderTXT(`Marriage bonus: +${MARRIAGE_ACE_POINTS}`);
+        renderTXT(messages.aceMarriage(formatPlayer(playerId)));
+        renderTXT(messages.marriageBonus(MARRIAGE_ACE_POINTS));
     }
     else
     {
-        renderTXT(`${formatPlayer(playerId)} declared a ${formatSuit(card.suit)} marriage.`);
-        renderTXT(`Marriage bonus: +${getMarriagePoints(card.suit)}`);
+        renderTXT(messages.suitMarriage(formatPlayer(playerId), formatSuit(card.suit)));
+        renderTXT(messages.marriageBonus(getMarriagePoints(card.suit)));
     }
 
     renderTXT("");
@@ -47,12 +47,12 @@ export async function handlePlaying(input: CLIInput, game: GameState): Promise<b
     const playerId = game.currentPlayerId;
 
     if (playerId === null || game.contract === null)
-        throw new Error("Playing phase is not initialized.");
+        throw new Error(messages.missingPlay);
 
     const player = getActivePlayers(game).find(player => player.id === playerId);
 
     if (player === undefined)
-        throw new Error("Current player not found.");
+        throw new Error(messages.missingPlayer);
 
     // (!) Hot Seat mode.
     await passTerminal(input, game, playerId, renderPlayingInfo);
@@ -63,7 +63,7 @@ export async function handlePlaying(input: CLIInput, game: GameState): Promise<b
     const legalMoves = getPlayerLegalMoves(game, playerId);
 
     if (legalMoves.length === 0)
-        throw new Error("No legal moves available.");
+        throw new Error(messages.missingMoves);
 
     // (!) In DangerZone all owned cards can be selected.
     // > Otherwise only legal moves are available.
@@ -84,29 +84,29 @@ export async function handlePlaying(input: CLIInput, game: GameState): Promise<b
         renderPlayingInfo(game);
         renderHand(player);
 
-        renderTXT(`Round points: ${player.roundPoints}`);
-        renderTXT(`Tricks won: ${player.tricksWon}`);
+        renderTXT(messages.roundPoints(player.roundPoints));
+        renderTXT(messages.tricksWon(player.tricksWon));
         renderTXT("");
 
         if (dangerZone)
         {
-            renderTXT("(!) DANGER ZONE");
-            renderTXT("Illegal card plays will be penalized.");
+            renderTXT(messages.dangerZone);
+            renderTXT(messages.dangerWarning);
             renderTXT("");
         }
 
-        renderTXT(dangerZone ? "SELECT CARD" : "AVAILABLE MOVES");
+        renderTXT(dangerZone ? messages.selectCard : messages.legalMoves);
         renderCardChoices(availableCards);
 
         const choices = availableCards.map(
             (_, index) => String(index + 1)
         );
 
-        renderTXT("0. Quit game");
+        renderTXT(messages.quitGame);
 
         const choice = await askChoice(
             input,
-            "Select card: ",
+            messages.cardPrompt,
             [...choices, "0"]
         );
 
@@ -120,29 +120,29 @@ export async function handlePlaying(input: CLIInput, game: GameState): Promise<b
 
         // (!) Selecting a card does not execute the move.
         renderTXT("");
-        renderTXT(`Selected card: ${formatCard(selectedCard)}`);
+        renderTXT(messages.selectedCard(formatCard(selectedCard)));
 
-        const options = ["1. Play card"];
+        const options = [messages.playCard];
         const actions = ["1"];
 
         // (!) Check marriage declaration before playing the card.
         if (canDeclareMarriageOnPlay(game, playerId, selectedCard))
         {
-            options.push("2. Play card and declare marriage");
+            options.push(messages.playMarriage);
             actions.push("2");
         }
 
-        options.push("3. Select another card");
+        options.push(messages.reselect);
         actions.push("3");
 
-        options.push("0. Quit game");
+        options.push(messages.quitGame);
         actions.push("0");
 
-        renderMNU("CARD ACTION", options);
+        renderMNU(messages.cardAction, options);
 
         const action = await askChoice(
             input,
-            "Select option: ",
+            messages.selectOption,
             actions
         );
 
@@ -185,20 +185,20 @@ export async function handlePlaying(input: CLIInput, game: GameState): Promise<b
     // > and cancelled the round.
     if (result.outcome === 1)
     {
-        renderTXT("DANGER ZONE — ILLEGAL MOVE");
+        renderTXT(messages.illegalMove);
         renderTXT("--------------------------------");
 
-        renderTXT(`${formatPlayer(playerId)} attempted to play ${formatCard(selectedCard)}.`);
-        renderTXT(`Previous score: ${previousPoints}`);
-        renderTXT(`Current score: ${player.totalPoints}`);
+        renderTXT(messages.attempted(formatPlayer(playerId), formatCard(selectedCard)));
+        renderTXT(messages.previousScore(previousPoints));
+        renderTXT(messages.currentScore(player.totalPoints));
         renderTXT("");
-        renderTXT("The round was cancelled.");
-        renderTXT("The dealer has changed.");
+        renderTXT(messages.cancelled);
+        renderTXT(messages.dealerChanged);
         renderTXT("");
 
         renderRoundInfo(game);
 
-        await ask(input, "Press Enter to continue...");
+        await ask(input, messages.continuePrompt);
 
         return true;
     }
@@ -208,7 +208,7 @@ export async function handlePlaying(input: CLIInput, game: GameState): Promise<b
     // Публичный результат хода.
     // ##############
 
-    renderTXT(`${formatPlayer(playerId)} played ${formatCard(selectedCard)}.`);
+    renderTXT(messages.played(formatPlayer(playerId), formatCard(selectedCard)));
     renderTXT("");
 
     if (declareMarriage)
@@ -222,13 +222,13 @@ export async function handlePlaying(input: CLIInput, game: GameState): Promise<b
         renderCurrentTrick(game);
 
     if (game.currentPlayerId !== null)
-        renderTXT(`Next player: ${formatPlayer(game.currentPlayerId)}`);
+        renderTXT(messages.nextPlayer(formatPlayer(game.currentPlayerId)));
     else
-        renderTXT("The round is completed.");
+        renderTXT(messages.roundDone);
 
     renderTXT("");
 
-    await ask(input, "Press Enter to continue...");
+    await ask(input, messages.continuePrompt);
 
     return true;
 }

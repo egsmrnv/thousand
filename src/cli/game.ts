@@ -1,4 +1,4 @@
-
+import { messages } from "./i18n.ts";
 import { GAME_PHASES, startRound, cutDeck, dealRound, getActivePlayers, canRequestRedeal, requestRedeal, startBidding } from "thousand-game";
 import { passTerminal } from "./hotseat.ts";
 import { ask, askChoice } from "./input.ts";
@@ -31,20 +31,20 @@ async function handleCutting(input: CLIInput, game: GameState): Promise<boolean>
     const cutterId = game.currentPlayerId;
 
     if (cutterId === null)
-        throw new Error("Cutter not found.");
+        throw new Error(messages.missingCutter);
 
-    renderTXT("DECK CUTTING");
-    renderTXT(`Cutter: ${formatPlayer(cutterId)}`);
-    renderTXT(`Jacks: ${game.cutting.jackCount}`);
-    renderTXT(`Nines: ${game.cutting.nineCount}`);
+    renderTXT(messages.cutting);
+    renderTXT(messages.cutter(formatPlayer(cutterId)));
+    renderTXT(messages.jacks(game.cutting.jackCount));
+    renderTXT(messages.nines(game.cutting.nineCount));
     renderTXT("");
 
     // (!) The deck must remain hidden.
     const choices = Array.from({ length: game.deck.length - 1 }, (_, index) => String(index + 1));
 
-    renderTXT("0. Quit game");
+    renderTXT(messages.quitGame);
 
-    const choice = await askChoice(input, `Cut cards (1-${game.deck.length - 1}): `, [...choices, "0"]);
+    const choice = await askChoice(input, messages.cutPrompt(game.deck.length - 1), [...choices, "0"]);
 
     if (choice === "0")
         return false;
@@ -54,7 +54,7 @@ async function handleCutting(input: CLIInput, game: GameState): Promise<boolean>
     renderTXT("");
     renderCutResult(result);
 
-    await ask(input, "Press Enter to continue...");
+    await ask(input, messages.continuePrompt);
 
     return true;
 }
@@ -80,25 +80,25 @@ async function handleDealing(input: CLIInput, game: GameState): Promise<boolean>
         renderHand(player);
 
         if (game.rules.enableDrums)
-            renderTXT(`Drums remaining: ${player.drumsRemaining}`);
+            renderTXT(messages.drums(player.drumsRemaining));
 
-        const options = ["1. Continue"];
+        const options = [messages.continueOption];
         const choices = ["1"];
 
         // (!) Check redeal eligibility through the engine.
         if (canRequestRedeal(game, player.id)) {
-            options.push("2. Request redeal");
+            options.push(messages.redeal);
             choices.push("2");
         }
 
-        options.push("0. Quit game");
+        options.push(messages.quitGame);
         choices.push("0");
 
-        renderMNU("HAND REVIEW", options);
+        renderMNU(messages.handReview, options);
 
         const choice = await askChoice(
             input,
-            "Select option: ",
+            messages.selectOption,
             choices
         );
 
@@ -112,9 +112,9 @@ async function handleDealing(input: CLIInput, game: GameState): Promise<boolean>
             requestRedeal(game, player.id);
 
             renderHDR();
-            renderTXT(`${formatPlayer(player.id)} requested a redeal.`);
+            renderTXT(messages.handRedeal(formatPlayer(player.id)));
 
-            await ask(input, "Press Enter to continue...");
+            await ask(input, messages.continuePrompt);
 
             return true;
         }
@@ -178,7 +178,7 @@ export async function runGame(input: CLIInput, game: GameState): Promise<void> {
                 return;
 
             default:
-                throw new Error("Unknown game phase.");
+                throw new Error(messages.unknownPhase);
         }
     }
 }

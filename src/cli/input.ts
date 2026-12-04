@@ -1,4 +1,4 @@
-
+import { messages } from "./i18n.ts";
 import { createInterface } from "node:readline";
 import { stdin, stdout } from "node:process";
 
@@ -48,6 +48,6 @@ export async function askChoice<T extends string>(input: CLIInput, txt: string, 
         if (choice !== undefined)
             return choice;
 
-        console.log("Invalid option. Try again.");
+        console.log(messages.invalidOption);
     }
 }

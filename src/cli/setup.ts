@@ -1,4 +1,4 @@
-
+import { messages } from "./i18n.ts";
 import { createGame, createGameRules } from "thousand-game";
 import { askChoice } from "./input.ts";
 import { clearScreen, renderHDR, renderMNU } from "./render.ts";
@@ -12,26 +12,25 @@ import type { CLIInput } from "./input.ts";
 
 type RuleOption = {
     readonly key: keyof GameRules;
-    readonly label: string;
     readonly requires?: keyof GameRules;
 };
 
 // CLI representation of existing game rules.
 // > Default values are defined in the engine.
 const RULE_OPTIONS: readonly RuleOption[] = [
-    { key: "allowRedeal", label: "Allow redeals" },
-    { key: "allowAceMarriage", label: "Ace marriage" },
-    { key: "mustTrump", label: "Mandatory trump" },
-    { key: "allowForeignTrumpLead", label: "Foreign trump lead" },
-    { key: "mustBeat", label: "Mandatory overtake" },
-    { key: "requireTrickBeforeMarriage", label: "Trick before marriage" },
-    { key: "enablePenalties", label: "Penalties" },
-    { key: "allowBidBluff", label: "Bidding bluff", requires: "enablePenalties" },
-    { key: "enableScoreReset", label: "Score reset (+/-555)" },
-    { key: "enableBolts", label: "Bolts" },
-    { key: "enableDrums", label: "Drums", requires: "allowRedeal" },
-    { key: "alwaysRevealTalon", label: "Always reveal talon" },
-    { key: "enableDangerZone", label: "DangerZone", requires: "enablePenalties" }
+    { key: "allowRedeal" },
+    { key: "allowAceMarriage" },
+    { key: "mustTrump" },
+    { key: "allowForeignTrumpLead" },
+    { key: "mustBeat" },
+    { key: "requireTrickBeforeMarriage" },
+    { key: "enablePenalties" },
+    { key: "allowBidBluff", requires: "enablePenalties" },
+    { key: "enableScoreReset" },
+    { key: "enableBolts" },
+    { key: "enableDrums", requires: "allowRedeal" },
+    { key: "alwaysRevealTalon" },
+    { key: "enableDangerZone", requires: "enablePenalties" }
 ];
 
 /**
@@ -42,12 +41,12 @@ function formatRule(option: RuleOption, rules: Readonly<GameRules>): string {
     const enabled = rules[option.key] === true;
 
     if (!enabled)
-        return "OFF";
+        return messages.off;
 
     if (option.requires !== undefined && !rules[option.requires])
-        return "ON (inactive)";
+        return messages.inactive;
 
-    return "ON";
+    return messages.on;
 }
 
 /**
@@ -62,16 +61,16 @@ export async function configureRules(input: CLIInput, initialRules: Readonly<Gam
         clearScreen();
         renderHDR();
 
-        const options = RULE_OPTIONS.map((option, index) => `${index + 1}. ${option.label}: ${formatRule(option, rules)}`);
+        const options = RULE_OPTIONS.map((option, index) => `${index + 1}. ${messages.rules[option.key]}: ${formatRule(option, rules)}`);
 
-        renderMNU("GAME SETTINGS", [
+        renderMNU(messages.settings, [
             ...options,
             "",
-            "r. Reset to defaults",
-            "0. Save and return"
+            messages.resetRules,
+            messages.saveRules
         ]);
 
-        const choice = await askChoice(input, "Select option: ", [...choices, "r", "0"]);
+        const choice = await askChoice(input, messages.selectOption, [...choices, "r", "0"]);
 
         // (!) Save current settings.
         if (choice === "0")
@@ -98,15 +97,15 @@ export async function setupGame(input: CLIInput, rules: Readonly<GameRules>): Pr
     clearScreen();
     renderHDR();
 
-    renderMNU("NEW GAME", [
-        "2. Two players",
-        "3. Three players",
-        "4. Four players",
+    renderMNU(messages.newGame, [
+        messages.twoPlayers,
+        messages.threePlayers,
+        messages.fourPlayers,
         "",
-        "0. Back"
+        messages.back
     ]);
 
-    const choice = await askChoice(input, "Number of players: ", ["2", "3", "4", "0"]);
+    const choice = await askChoice(input, messages.playerCount, ["2", "3", "4", "0"]);
 
     if (choice === "0")
         return null;

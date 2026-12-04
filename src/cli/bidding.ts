@@ -1,3 +1,4 @@
+import { messages } from "./i18n.ts";
 import { GAME_PHASES, BID_STEP, getActivePlayers, getMaxBid, canRaiseBid, canPassBid, raiseBid, passBid, challengeBid } from "thousand-game";
 import { passTerminal } from "./hotseat.ts";
 import { ask, askChoice } from "./input.ts";
@@ -21,7 +22,7 @@ async function handleChallengeWindow(input: CLIInput, game: GameState): Promise<
     const bidding = game.bidding;
 
     if (bidding === null)
-        throw new Error("Bidding is not initialized.");
+        throw new Error(messages.missingBidding);
 
     // (!) Challenge is available only in an open window.
     if (!bidding.challengeOpen)
@@ -39,16 +40,16 @@ async function handleChallengeWindow(input: CLIInput, game: GameState): Promise<
         renderRoundInfo(game);
         renderBiddingInfo(game);
 
-        renderTXT(`Challenge opportunity: ${formatPlayer(challenger.id)}`);
+        renderTXT(messages.challengeOpportunity(formatPlayer(challenger.id)));
         renderTXT("");
 
-        renderMNU("CHALLENGE", [
-            `1. Challenge bid ${bidding.currentBid}`,
-            "2. No challenge",
-            "0. Quit game"
+        renderMNU(messages.challenge, [
+            messages.challengeOption(bidding.currentBid),
+            messages.skipChallenge,
+            messages.quitGame
         ]);
 
-        const choice = await askChoice(input, "Select option: ", ["1", "2", "0"]);
+        const choice = await askChoice(input, messages.selectOption, ["1", "2", "0"]);
 
         if (choice === "0")
             return false;
@@ -63,24 +64,24 @@ async function handleChallengeWindow(input: CLIInput, game: GameState): Promise<
         clearScreen();
         renderHDR();
 
-        renderTXT(`${formatPlayer(challenger.id)} challenged ${formatPlayer(bidderId)}.`);
+        renderTXT(messages.challenged(formatPlayer(challenger.id), bidderId + 1));
         renderTXT("");
 
         if (confirmed) {
-            renderTXT("Bluff confirmed.");
-            renderTXT(`${formatPlayer(bidderId)} received a penalty.`);
-            renderTXT("The round was cancelled.");
-            renderTXT("The dealer has changed.");
+            renderTXT(messages.confirmedBluff);
+            renderTXT(messages.penalized(formatPlayer(bidderId)));
+            renderTXT(messages.cancelled);
+            renderTXT(messages.dealerChanged);
         }
         else {
-            renderTXT("The bid was justified.");
-            renderTXT("Bidding continues.");
+            renderTXT(messages.justified);
+            renderTXT(messages.biddingContinues);
         }
 
         renderTXT("");
         renderRoundInfo(game);
 
-        await ask(input, "Press Enter to continue...");
+        await ask(input, messages.continuePrompt);
 
         // (!) The first challenge closes the window.
         return true;
@@ -110,12 +111,12 @@ export async function handleBidding(input: CLIInput, game: GameState): Promise<b
     const playerId = game.currentPlayerId;
 
     if (bidding === null || playerId === null)
-        throw new Error("Bidding is not initialized.");
+        throw new Error(messages.missingBidding);
 
     const player = getActivePlayers(game).find(player => player.id === playerId);
 
     if (player === undefined)
-        throw new Error("Current bidder not found.");
+        throw new Error(messages.missingBidder);
 
     // (!) Hot Seat mode.
     await passTerminal(input, game, playerId, renderBiddingInfo);
@@ -130,7 +131,7 @@ export async function handleBidding(input: CLIInput, game: GameState): Promise<b
     const nextBid = bidding.currentBid + BID_STEP;
     const maxBid = getMaxBid(player.hand, game.rules);
 
-    renderTXT(`Maximum justified bid: ${maxBid}`);
+    renderTXT(messages.maxBid(maxBid));
     renderTXT("");
 
     const options: string[] = [];
@@ -138,23 +139,23 @@ export async function handleBidding(input: CLIInput, game: GameState): Promise<b
 
     // (!) All bidding actions must be validated by the engine.
     if (canRaiseBid(game, playerId, nextBid)) {
-        const bluff = nextBid > maxBid ? " (Bluff)" : "";
+        const bluff = nextBid > maxBid ? messages.bluff : "";
 
-        options.push(`1. Raise to ${nextBid}${bluff}`);
+        options.push(messages.raise(nextBid, bluff));
         choices.push("1");
     }
 
     if (canPassBid(game, playerId)) {
-        options.push("2. Pass");
+        options.push(messages.pass);
         choices.push("2");
     }
 
-    options.push("0. Quit game");
+    options.push(messages.quitGame);
     choices.push("0");
 
-    renderMNU("YOUR BID", options);
+    renderMNU(messages.yourBid, options);
 
-    const choice = await askChoice(input, "Select option: ", choices);
+    const choice = await askChoice(input, messages.selectOption, choices);
 
     // (!) Hide the current player's hand and justified bid limit.
     clearScreen();
@@ -171,13 +172,13 @@ export async function handleBidding(input: CLIInput, game: GameState): Promise<b
     renderHDR();
 
     if (choice === "1")
-        renderTXT(`${formatPlayer(playerId)} raised to ${nextBid}.`);
+        renderTXT(messages.raised(formatPlayer(playerId), nextBid));
     else
-        renderTXT(`${formatPlayer(playerId)} passed.`);
+        renderTXT(messages.passed(formatPlayer(playerId)));
 
     renderTXT("");
 
-    await ask(input, "Press Enter to continue...");
+    await ask(input, messages.continuePrompt);
 
     return true;
 }

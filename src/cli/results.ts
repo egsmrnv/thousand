@@ -1,3 +1,4 @@
+import { messages } from "./i18n.ts";
 import { BARREL_SCORE, BARREL_ATTEMPTS } from "thousand-game";
 import type { GameState, RoundResult, FinalPlayerRoundScore } from "thousand-game";
 import { renderTXT, formatPlayer, renderContract } from "./render.ts";
@@ -24,24 +25,24 @@ function renderPlayerResult(game: GameState, score: FinalPlayerRoundScore, winne
     renderTXT("--------------------------------");
 
     if (!score.isActive)
-        renderTXT("Inactive dealer");
+        renderTXT(messages.inactiveDealer);
 
-    renderTXT(`Previous score: ${score.previousPoints}`);
-    renderTXT(`Base adjustment: ${formatDelta(score.baseDelta)}`);
+    renderTXT(messages.previousScore(score.previousPoints));
+    renderTXT(messages.baseDelta(formatDelta(score.baseDelta)));
 
     // (!) Detect score resets from the calculated result.
     const resetAfterBase = score.pointsAfterBase - (score.previousPoints + score.baseDelta);
 
     if (resetAfterBase !== 0)
-        renderTXT(`Score reset: ${formatDelta(resetAfterBase)}`);
+        renderTXT(messages.scoreReset(formatDelta(resetAfterBase)));
 
     // (!) Bolt penalty and accumulated bolts.
     if (game.rules.enableBolts)
     {
-        renderTXT(`Bolts: ${score.bolts}`);
+        renderTXT(messages.bolts(score.bolts));
 
         if (score.boltDelta !== 0)
-            renderTXT(`Bolt penalty: ${formatDelta(score.boltDelta)}`);
+            renderTXT(messages.boltPenalty(formatDelta(score.boltDelta)));
     }
 
     // > Restore the intermediate score before barrel resolution.
@@ -49,7 +50,7 @@ function renderPlayerResult(game: GameState, score: FinalPlayerRoundScore, winne
     const resetAfterBolt = pointsBeforeBarrel - (score.pointsAfterBase + score.boltDelta);
 
     if (resetAfterBolt !== 0)
-        renderTXT(`Score reset: ${formatDelta(resetAfterBolt)}`);
+        renderTXT(messages.scoreReset(formatDelta(resetAfterBolt)));
 
     // ##############
     // Barrel events.
@@ -57,40 +58,40 @@ function renderPlayerResult(game: GameState, score: FinalPlayerRoundScore, winne
     // ##############
 
     if (score.playerId === winnerId)
-        renderTXT("Game won.");
+        renderTXT(messages.gameWon);
 
     else if (winnerId === null)
     {
         if (score.wasOnBarrel)
         {
             if (score.totalPoints === BARREL_SCORE)
-                renderTXT("Remains on the barrel.");
+                renderTXT(messages.staysOnBarrel);
             else
-                renderTXT("Fell off the barrel.");
+                renderTXT(messages.fellOffBarrel);
         }
         else if (score.totalPoints === BARREL_SCORE)
-            renderTXT("Entered the barrel.");
+            renderTXT(messages.enteredBarrel);
 
         else if (pointsBeforeBarrel >= BARREL_SCORE)
-            renderTXT("Simultaneous barrel entry.");
+            renderTXT(messages.simultaneousEntry);
 
         if (score.totalPoints === BARREL_SCORE)
         {
             const remainingAttempts =
                 BARREL_ATTEMPTS - score.barrelAttemptsUsed;
 
-            renderTXT(`Barrel attempts remaining: ${remainingAttempts}`);
+            renderTXT(messages.barrelAttempts(remainingAttempts));
         }
     }
 
     if (score.barrelDelta !== 0)
-        renderTXT(`Barrel adjustment: ${formatDelta(score.barrelDelta)}`);
+        renderTXT(messages.barrelDelta(formatDelta(score.barrelDelta)));
 
     const totalDelta = score.totalPoints - score.previousPoints;
 
     renderTXT("");
-    renderTXT(`Total change: ${formatDelta(totalDelta)}`);
-    renderTXT(`Final score: ${score.totalPoints}`);
+    renderTXT(messages.totalDelta(formatDelta(totalDelta)));
+    renderTXT(messages.finalScore(score.totalPoints));
     renderTXT("");
 }
 
@@ -99,17 +100,17 @@ function renderPlayerResult(game: GameState, score: FinalPlayerRoundScore, winne
  * Displays the final round results.
  */
 export function renderRoundResult(game: GameState, result: RoundResult): void {
-    renderTXT(`ROUND ${result.roundNumber} RESULTS`);
+    renderTXT(messages.roundResults(result.roundNumber));
     renderTXT("================================");
 
     renderContract(game);
 
     if (result.resigned)
-        renderTXT("Contract resigned.");
+        renderTXT(messages.resignedResult);
     else if (result.contractDone)
-        renderTXT("Contract fulfilled.");
+        renderTXT(messages.fulfilled);
     else
-        renderTXT("Contract failed.");
+        renderTXT(messages.failed);
 
     renderTXT("");
 
@@ -125,23 +126,23 @@ export function renderGameWinner(game: GameState): void {
     const winnerId = game.winnerId;
 
     if (winnerId === null)
-        throw new Error("Game winner not found.");
+        throw new Error(messages.missingWinner);
 
     renderTXT("================================");
-    renderTXT("           GAME OVER");
+    renderTXT(messages.gameOver);
     renderTXT("================================");
     renderTXT("");
 
-    renderTXT(`Winner: ${formatPlayer(winnerId)}`);
-    renderTXT(`Rounds played: ${game.roundNumber}`);
+    renderTXT(messages.winner(formatPlayer(winnerId)));
+    renderTXT(messages.roundsPlayed(game.roundNumber));
     renderTXT("");
 
-    renderTXT("FINAL SCORES");
+    renderTXT(messages.finalScores);
     renderTXT("--------------------------------");
 
     for (const player of game.players)
     {
-        const winner = player.id === winnerId ? " [Winner]" : "";
+        const winner = player.id === winnerId ? messages.winnerTag : "";
 
         renderTXT(
             `${formatPlayer(player.id)}: ${player.totalPoints}${winner}`

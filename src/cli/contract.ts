@@ -1,4 +1,4 @@
-
+import { messages } from "./i18n.ts";
 import { BID_STEP, getActivePlayers, getMinContract, getMaxContract, canDeclareContract, declareContract, canResignContract, resignContract } from "thousand-game";
 import { passTerminal } from "./hotseat.ts";
 import { ask, askChoice } from "./input.ts";
@@ -24,18 +24,18 @@ export async function handleContract(input: CLIInput, game: GameState): Promise<
     const bidding = game.bidding;
 
     if (playerId === null || bidding === null)
-        throw new Error("Contract phase is not initialized.");
+        throw new Error(messages.missingContractPhase);
 
     const player = getActivePlayers(game).find(player => player.id === playerId);
 
     if (player === undefined)
-        throw new Error("Contract player not found.");
+        throw new Error(messages.missingDeclarer);
 
     const minContract = getMinContract(game, playerId);
     const maxContract = getMaxContract(game, playerId);
 
     if (minContract === null || maxContract === null)
-        throw new Error("Invalid contract range.");
+        throw new Error(messages.invalidContractRange);
 
     // (!) Hot Seat mode.
     await passTerminal(input, game, playerId);
@@ -45,11 +45,11 @@ export async function handleContract(input: CLIInput, game: GameState): Promise<
     renderRoundInfo(game);
     renderHand(player);
 
-    renderTXT("FINAL CONTRACT");
+    renderTXT(messages.finalContract);
     renderTXT("--------------------------------");
-    renderTXT(`Winning bid: ${bidding.currentBid}`);
-    renderTXT(`Minimum contract: ${minContract}`);
-    renderTXT(`Maximum contract: ${maxContract}`);
+    renderTXT(messages.winningBid(bidding.currentBid));
+    renderTXT(messages.minContract(minContract));
+    renderTXT(messages.maxContract(maxContract));
     renderTXT("");
 
     const choices: string[] = [];
@@ -59,11 +59,11 @@ export async function handleContract(input: CLIInput, game: GameState): Promise<
         if (canDeclareContract(game, playerId, amount))
             choices.push(String(amount));
 
-    renderTXT(`Available contracts: ${choices.join(", ")}`);
+    renderTXT(messages.availableContracts(choices.join(", ")));
     renderTXT("");
-    renderTXT("0. Quit game");
+    renderTXT(messages.quitGame);
 
-    const choice = await askChoice(input, "Contract amount: ", [...choices, "0"]);
+    const choice = await askChoice(input, messages.contractPrompt, [...choices, "0"]);
     clearScreen();
 
     if (choice === "0")
@@ -82,23 +82,23 @@ export async function handleContract(input: CLIInput, game: GameState): Promise<
 
     // (!) Resignation is available only after declaring
     // > the contract and before playing the first card.
-    const options = ["1. Start playing"];
+    const options = [messages.startPlaying];
     const actions = ["1"];
 
     if (canResignContract(game, playerId))
     {
-        options.push("2. Resign contract");
+        options.push(messages.resign);
         actions.push("2");
     }
 
-    options.push("0. Quit game");
+    options.push(messages.quitGame);
     actions.push("0");
 
-    renderMNU("CONTRACT ACTION", options);
+    renderMNU(messages.contractAction, options);
 
     const action = await askChoice(
         input,
-        "Select option: ",
+        messages.selectOption,
         actions
     );
 
@@ -113,10 +113,10 @@ export async function handleContract(input: CLIInput, game: GameState): Promise<
         renderHDR();
         renderContract(game);
 
-        renderTXT("The contract was resigned.");
-        renderTXT("The round ended without playing tricks.");
+        renderTXT(messages.contractResigned);
+        renderTXT(messages.noTricks);
 
-        await ask(input, "Press Enter to continue...");
+        await ask(input, messages.continuePrompt);
     }
 
     return true;

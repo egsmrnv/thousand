@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { createGame, GAME_PHASES } from 'thousand-game';
+import { setLanguage, messages } from '../src/cli/i18n.ts';
 import { runGame } from '../src/cli/game.ts';
 import { handleExchange } from '../src/cli/exchange.ts';
 import { formatCard, formatPlayer } from '../src/cli/render.ts';
@@ -34,6 +35,20 @@ test('EOF during a game stops at the active prompt', () => {
     const output = launch('1\n2\n');
     assert.match(output, /DECK CUTTING[\s\S]*Cut cards[\s\S]*Goodbye!/);
     assert.doesNotMatch(output, /Revealed card/);
+});
+
+test('switching languages redraws menus and preserves the selected rules', () => {
+    const output = launch('3\nbad\n2\n12\n0\n3\n2\n0\n0\n');
+    assert.match(output, /MAIN MENU[\s\S]*3\. Переключить на русский/);
+    assert.match(output, /ГЛАВНОЕ МЕНЮ[\s\S]*3\. Switch to English/);
+    assert.match(output, /Выберите действие: Такого варианта нет/);
+    assert.match(output, /Всегда показывать прикуп: ВЫКЛ[\s\S]*Всегда показывать прикуп: ВКЛ/);
+    assert.match(output, /Всегда показывать прикуп: ВКЛ[\s\S]*MAIN MENU[\s\S]*Always reveal talon: ON[\s\S]*Goodbye!/);
+});
+
+test('EOF uses the selected language during a game', () => {
+    const output = launch('3\n1\n2\n');
+    assert.match(output, /НОВАЯ ПАРТИЯ[\s\S]*СНЯТИЕ КОЛОДЫ[\s\S]*Сколько карт снять.*До встречи!/);
 });
 
 // Record what is visible when input is requested, including screen clears.
@@ -87,8 +102,10 @@ for (const [visibility, alwaysRevealTalon, raised] of [
     });
 }
 
-for (const count of [2, 3, 4]) {
-    test(`play a round through the CLI at a table of ${count}`, async t => {
+for (const [count, language] of [[2, 'en'], [3, 'en'], [4, 'en'], [2, 'ru']]) {
+    test(`play a round through the CLI at a table of ${count} in ${language}`, async t => {
+        setLanguage(language);
+        t.after(() => setLanguage('en'));
         const game = createGame(count, undefined, () => 0);
         const active = Math.min(count, 3);
         const tricks = count === 2 ? 11 : 8;
@@ -113,13 +130,22 @@ for (const count of [2, 3, 4]) {
         assert.equal(answers.length, 0);
         assert.equal(game.phase, GAME_PHASES.SCORING);
         assert.equal(game.roundResult.roundNumber, 1);
-        assert.match(screens.at(-1).screen, /ROUND 1 RESULTS/);
-        const completed = screens.filter(s => s.screen.includes('TRICK COMPLETED'));
+        assert.ok(screens.at(-1).screen.includes(messages.roundResults(1)));
+        if (language === 'ru') {
+            const transcript = screens.map(({ prompt, screen }) => screen + '\n' + prompt).join('\n');
+            assert.match(transcript, /Передайте терминал игроку [12]/);
+            assert.match(transcript, /ВАШИ КАРТЫ/);
+            assert.match(transcript, /[ТКДВ][♥♦♣♠]/);
+            assert.match(transcript, /ОСТАВШИЙСЯ ПРИКУП/);
+            assert.match(transcript, /ИТОГИ РАЗДАЧИ 1/);
+            assert.doesNotMatch(transcript.replaceAll('Enter', ''), /[a-z]/i);
+        }
+        const completed = screens.filter(s => s.screen.includes(messages.trickDone));
         assert.equal(completed.length, tricks);
-        const remaining = screens.filter(s => s.screen.includes('REMAINING TALON'));
+        const remaining = screens.filter(s => s.screen.includes(messages.remainingTalon));
         assert.deepEqual(remaining, count === 2 ? [completed.at(-1)] : []);
 
-        const reviews = screens.filter(s => s.screen.includes('HAND REVIEW'));
+        const reviews = screens.filter(s => s.screen.includes(messages.handReview));
         assert.equal(reviews.length, active);
         if (count === 4) {
             const dealer = formatPlayer(game.dealerId);

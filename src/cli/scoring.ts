@@ -1,4 +1,4 @@
-
+import { messages } from "./i18n.ts";
 import { scoreRound, startRound } from "thousand-game";
 import { ask, askChoice } from "./input.ts";
 import { clearScreen, renderHDR, renderMNU } from "./render.ts";
@@ -30,12 +30,12 @@ export async function handleScoring(input: CLIInput, game: GameState): Promise<b
     // > The engine has already changed the phase to FINISHED.
     if (result.winnerId !== null)
     {
-        await ask(input, "Press Enter to continue...");
+        await ask(input, messages.continuePrompt);
         return true;
     }
 
-    renderMNU("ROUND COMPLETED", ["1. Next round", "0. Return to main menu"]);
-    const choice = await askChoice(input, "Select option: ", ["1", "0"]);
+    renderMNU(messages.roundCompleted, [messages.nextRound, messages.mainMenuOption]);
+    const choice = await askChoice(input, messages.selectOption, ["1", "0"]);
 
     if (choice === "0")
         return false;
@@ -54,5 +54,5 @@ export async function handleFinished(input: CLIInput, game: GameState): Promise<
     renderHDR();
     renderGameWinner(game);
 
-    await ask(input, "Press Enter to return to main menu...");
+    await ask(input, messages.returnPrompt);
 }

@@ -1,7 +1,8 @@
+import { messages } from "./i18n.ts";
 import type { GameState } from "thousand-game";
 import type { CLIInput } from "./input.ts";
 import { askChoice } from "./input.ts";
-import { clearScreen, renderHDR, renderTXT, renderRoundInfo, formatPlayer } from "./render.ts";
+import { clearScreen, renderHDR, renderTXT, renderRoundInfo } from "./render.ts";
 
 export async function passTerminal(
     input: CLIInput,
@@ -13,6 +14,6 @@ export async function passTerminal(
     renderHDR();
     renderRoundInfo(game);
     renderPublicInfo?.(game);
-    renderTXT(`Pass the terminal to ${formatPlayer(playerId)}.`);
-    await askChoice(input, "Press Enter when ready...", [""]);
+    renderTXT(messages.handoff(playerId + 1));
+    await askChoice(input, messages.readyPrompt, [""]);
 }

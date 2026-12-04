@@ -1,4 +1,4 @@
-
+import { messages } from "./i18n.ts";
 import { createInput, EndOfInput } from "./input.ts";
 import { runCLI } from "./controller.ts";
 import { clearScreen, renderERR, renderTXT } from "./render.ts";
@@ -17,7 +17,7 @@ async function main(): Promise<void> {
     catch (error: unknown) {
         if (error instanceof EndOfInput) {
             clearScreen();
-            renderTXT("Goodbye!");
+            renderTXT(messages.goodbye);
             return;
         }
 

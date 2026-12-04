@@ -1,4 +1,5 @@
-import { SUITS, RANKS, getCardsPoints } from "thousand-game";
+import { messages } from "./i18n.ts";
+import { SUITS, getCardsPoints } from "thousand-game";
 import type { Card, Suit, GameState, PlayerState, CutResult, TrickResult } from "thousand-game";
 
 // ##############
@@ -16,8 +17,8 @@ export function clearScreen(): void {
  */
 export function renderHDR(): void {
     console.log("================================");
-    console.log("            THOUSAND");
-    console.log("         Console Edition");
+    console.log(messages.title);
+    console.log(messages.edition);
     console.log("================================");
     console.log("");
 }
@@ -27,7 +28,7 @@ export function renderTXT(txt: string): void {
 }
 
 export function renderERR(txt: string): void {
-    console.error(`Error: ${txt}`);
+    console.error(messages.error(txt));
 }
 
 export function renderMNU(title: string, options: readonly string[]): void {
@@ -51,21 +52,12 @@ const SUIT_LABELS = {
     [SUITS.SPADES]: "♠"
 };
 
-const RANK_LABELS = {
-    [RANKS.ACE]: "A",
-    [RANKS.TEN]: "10",
-    [RANKS.KING]: "K",
-    [RANKS.QUEEN]: "Q",
-    [RANKS.JACK]: "J",
-    [RANKS.NINE]: "9"
-};
-
 /**
  * Формирует текстовое обозначение карты.
  * Formats a card for display.
  */
 export function formatCard(card: Card): string {
-    return `${RANK_LABELS[card.rank]}${SUIT_LABELS[card.suit]}`;
+    return `${messages.ranks[card.rank]}${SUIT_LABELS[card.suit]}`;
 }
 
 /**
@@ -73,7 +65,7 @@ export function formatCard(card: Card): string {
  * Formats a player name from the player ID.
  */
 export function formatPlayer(playerId: number): string {
-    return `Player ${playerId + 1}`;
+    return messages.player(playerId + 1);
 }
 
 /**
@@ -81,11 +73,11 @@ export function formatPlayer(playerId: number): string {
  * Displays public round information.
  */
 export function renderRoundInfo(game: GameState): void {
-    renderTXT(`ROUND ${game.roundNumber}`);
+    renderTXT(messages.round(game.roundNumber));
     renderTXT("--------------------------------");
 
     for (const player of game.players) {
-        const dealer = player.id === game.dealerId ? " [Dealer]" : "";
+        const dealer = player.id === game.dealerId ? messages.dealerTag : "";
 
         renderTXT(`${formatPlayer(player.id)}: ${player.totalPoints}${dealer}`);
     }
@@ -94,13 +86,13 @@ export function renderRoundInfo(game: GameState): void {
 }
 
 export function renderHand(player: PlayerState): void {
-    renderTXT(`${formatPlayer(player.id)} — YOUR HAND`);
+    renderTXT(messages.yourHand(formatPlayer(player.id)));
     renderTXT("--------------------------------");
 
     const cards = player.hand.map(card => formatCard(card));
 
     renderTXT(cards.join("  "));
-    renderTXT(`Card points: ${getCardsPoints(player.hand)}`);
+    renderTXT(messages.cardPoints(getCardsPoints(player.hand)));
     renderTXT("");
 }
 
@@ -109,19 +101,19 @@ export function renderHand(player: PlayerState): void {
  * Displays the deck cut result.
  */
 export function renderCutResult(result: CutResult): void {
-    renderTXT(`Revealed card: ${formatCard(result.revealedCard)}`);
+    renderTXT(messages.revealed(formatCard(result.revealedCard)));
 
     switch (result.outcome) {
         case 0:
-            renderTXT("Successful cut.");
+            renderTXT(messages.cutDone);
             break;
 
         case 1:
-            renderTXT("The deck was shuffled. Cut again.");
+            renderTXT(messages.cutAgain);
             break;
 
         case 2:
-            renderTXT("The dealer has changed.");
+            renderTXT(messages.dealerChanged);
             break;
     }
 
@@ -141,20 +133,20 @@ export function renderBiddingInfo(game: GameState): void {
     const bidding = game.bidding;
 
     if (bidding === null)
-        throw new Error("Bidding is not initialized.");
+        throw new Error(messages.missingBidding);
 
-    renderTXT("BIDDING");
+    renderTXT(messages.bidding);
     renderTXT("--------------------------------");
 
-    renderTXT(`Current bid: ${bidding.currentBid}`);
-    renderTXT(`Highest bidder: ${formatPlayer(bidding.highestBidderId)}`);
+    renderTXT(messages.currentBid(bidding.currentBid));
+    renderTXT(messages.highestBidder(formatPlayer(bidding.highestBidderId)));
 
     if (game.currentPlayerId !== null)
-        renderTXT(`Current player: ${formatPlayer(game.currentPlayerId)}`);
+        renderTXT(messages.currentPlayer(formatPlayer(game.currentPlayerId)));
 
     const passedPlayers = bidding.passedPlayerIds.map(formatPlayer);
 
-    renderTXT(`Passed: ${passedPlayers.join(", ") || "None"}`);
+    renderTXT(messages.passedPlayers(passedPlayers.join(", ") || messages.none));
     renderTXT("");
 }
 
@@ -165,12 +157,12 @@ export function renderBiddingWinner(game: GameState): void {
     const bidding = game.bidding;
 
     if (bidding === null)
-        throw new Error("Bidding is not initialized.");
+        throw new Error(messages.missingBidding);
 
-    renderTXT("BIDDING COMPLETED");
+    renderTXT(messages.biddingDone);
     renderTXT("--------------------------------");
-    renderTXT(`Winner: ${formatPlayer(bidding.highestBidderId)}`);
-    renderTXT(`Winning bid: ${bidding.currentBid}`);
+    renderTXT(messages.winner(formatPlayer(bidding.highestBidderId)));
+    renderTXT(messages.winningBid(bidding.currentBid));
     renderTXT("");
 }
 
@@ -185,14 +177,14 @@ export function renderBiddingWinner(game: GameState): void {
  * Displays visible talon cards.
  */
 export function renderTalon(cards: readonly Card[]): void {
-    renderTXT("TALON");
+    renderTXT(messages.talon);
     renderTXT("--------------------------------");
 
     if (cards.length === 0)
-        renderTXT("Hidden.");
+        renderTXT(messages.hidden);
     else {
         renderTXT(cards.map(formatCard).join("  "));
-        renderTXT(`Card points: ${getCardsPoints(cards)}`);
+        renderTXT(messages.cardPoints(getCardsPoints(cards)));
     }
 
     renderTXT("");
@@ -212,13 +204,13 @@ export function renderContract(game: GameState): void {
     const contract = game.contract;
 
     if (contract === null)
-        throw new Error("Contract is not initialized.");
+        throw new Error(messages.missingContract);
 
-    renderTXT("CONTRACT");
+    renderTXT(messages.contract);
     renderTXT("--------------------------------");
-    renderTXT(`Contract player: ${formatPlayer(contract.playerId)}`);
-    renderTXT(`Contract amount: ${contract.amount}`);
-    renderTXT(`Resigned: ${contract.resigned ? "Yes" : "No"}`);
+    renderTXT(messages.contractPlayer(formatPlayer(contract.playerId)));
+    renderTXT(messages.contractAmount(contract.amount));
+    renderTXT(messages.resignedStatus(contract.resigned ? messages.yes : messages.no));
     renderTXT("");
 }
 
@@ -233,7 +225,7 @@ export function renderContract(game: GameState): void {
  * Formats a suit for display.
  */
 export function formatSuit(suit: Suit | null): string {
-    return suit === null ? "None" : SUIT_LABELS[suit];
+    return suit === null ? messages.none : SUIT_LABELS[suit];
 }
 
 /**
@@ -241,10 +233,10 @@ export function formatSuit(suit: Suit | null): string {
  * Displays the current trump suit and its owner.
  */
 export function renderTrump(game: GameState): void {
-    renderTXT(`Trump: ${formatSuit(game.trump.suit)}`);
+    renderTXT(messages.trump(formatSuit(game.trump.suit)));
 
     if (game.trump.playerId !== null)
-        renderTXT(`Trump owner: ${formatPlayer(game.trump.playerId)}`);
+        renderTXT(messages.trumpOwner(formatPlayer(game.trump.playerId)));
 
     renderTXT("");
 }
@@ -256,11 +248,11 @@ export function renderTrump(game: GameState): void {
 export function renderCurrentTrick(game: GameState): void {
     const completedTricks = game.players.reduce((sum, player) => sum + player.tricksWon, 0);
 
-    renderTXT(`TRICK ${completedTricks + 1}`);
+    renderTXT(messages.trick(completedTricks + 1));
     renderTXT("--------------------------------");
 
     if (game.currentTrick.length === 0)
-        renderTXT("No cards played yet.");
+        renderTXT(messages.emptyTrick);
     else
     {
         for (const play of game.currentTrick)
@@ -275,26 +267,26 @@ export function renderCurrentTrick(game: GameState): void {
  * Displays the completed trick result.
  */
 export function renderTrickResult(result: TrickResult): void {
-    renderTXT("TRICK COMPLETED");
+    renderTXT(messages.trickDone);
     renderTXT("--------------------------------");
 
     for (const play of result.cards)
         renderTXT(`${formatPlayer(play.playerId)}: ${formatCard(play.card)}`);
 
     renderTXT("");
-    renderTXT(`Winner: ${formatPlayer(result.winnerId)}`);
-    renderTXT(`Trick points: ${getCardsPoints(result.cards.map(play => play.card))}`);
+    renderTXT(messages.winner(formatPlayer(result.winnerId)));
+    renderTXT(messages.trickPoints(getCardsPoints(result.cards.map(play => play.card))));
 
     // (!) Two-player game:
     // > Reveal the remaining talon only after the final trick.
     if (result.remainingTalon.length > 0)
     {
         renderTXT("");
-        renderTXT("REMAINING TALON");
+        renderTXT(messages.remainingTalon);
 
         renderTalon(result.remainingTalon);
     }
 
-    renderTXT(`Total awarded points: ${result.points}`);
+    renderTXT(messages.awarded(result.points));
     renderTXT("");
 }

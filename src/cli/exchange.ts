@@ -1,4 +1,4 @@
-
+import { messages } from "./i18n.ts";
 import { getActivePlayers, canTakeTalon, takeTalon, getVisibleTalon, canRequestTalonRedeal, requestTalonRedeal, canExchangeCards, exchangeCards } from "thousand-game";
 import { passTerminal } from "./hotseat.ts";
 import { ask, askChoice } from "./input.ts";
@@ -24,12 +24,12 @@ export async function handleExchange(input: CLIInput, game: GameState): Promise<
     const playerId = game.currentPlayerId;
 
     if (bidding === null || playerId === null)
-        throw new Error("Exchange is not initialized.");
+        throw new Error(messages.missingExchange);
 
     const player = getActivePlayers(game).find(player => player.id === playerId);
 
     if (player === undefined)
-        throw new Error("Winning bidder not found.");
+        throw new Error(messages.missingAuctionWinner);
 
     await passTerminal(input, game, playerId, renderBiddingWinner);
 
@@ -43,22 +43,22 @@ export async function handleExchange(input: CLIInput, game: GameState): Promise<
 
         if (canTakeTalon(game, playerId, 0))
         {
-            options.push("1. Take talon 1");
+            options.push(messages.takeFirst);
             choices.push("1");
         }
 
         if (canTakeTalon(game, playerId, 1))
         {
-            options.push("2. Take talon 2");
+            options.push(messages.takeSecond);
             choices.push("2");
         }
 
-        options.push("0. Quit game");
+        options.push(messages.quitGame);
         choices.push("0");
 
-        renderMNU("SELECT TALON", options);
+        renderMNU(messages.selectTalon, options);
 
-        const choice = await askChoice(input, "Select talon: ", choices);
+        const choice = await askChoice(input, messages.talonPrompt, choices);
 
         if (choice === "0")
             return false;
@@ -76,10 +76,10 @@ export async function handleExchange(input: CLIInput, game: GameState): Promise<
     if (isPublic) {
         clearScreen();
         renderHDR();
-        renderTXT("PUBLIC TALON");
+        renderTXT(messages.publicTalon);
         renderTalon(visibleTalon);
 
-        await ask(input, "Press Enter to continue...");
+        await ask(input, messages.continuePrompt);
         await passTerminal(input, game, playerId);
     }
 
@@ -92,24 +92,24 @@ export async function handleExchange(input: CLIInput, game: GameState): Promise<
     renderHand(player);
 
     if (game.rules.enableDrums)
-        renderTXT(`Drums remaining: ${player.drumsRemaining}`);
+        renderTXT(messages.drums(player.drumsRemaining));
 
-    const options = ["1. Continue to exchange"];
+    const options = [messages.startExchange];
     const choices = ["1"];
 
     // (!) A weak-talon redeal is checked before exchanging cards.
     if (canRequestTalonRedeal(game, playerId))
     {
-        options.push("2. Request redeal");
+        options.push(messages.redeal);
         choices.push("2");
     }
 
-    options.push("0. Quit game");
+    options.push(messages.quitGame);
     choices.push("0");
 
-    renderMNU("TALON REVIEW", options);
+    renderMNU(messages.talonReview, options);
 
-    const choice = await askChoice(input, "Select option: ", choices);
+    const choice = await askChoice(input, messages.selectOption, choices);
 
     clearScreen();
 
@@ -121,9 +121,9 @@ export async function handleExchange(input: CLIInput, game: GameState): Promise<
         requestTalonRedeal(game, playerId);
 
         renderHDR();
-        renderTXT(`${formatPlayer(playerId)} requested a talon redeal.`);
+        renderTXT(messages.talonRedeal(formatPlayer(playerId)));
 
-        await ask(input, "Press Enter to continue...");
+        await ask(input, messages.continuePrompt);
         return true;
     }
 
@@ -140,17 +140,17 @@ export async function handleExchange(input: CLIInput, game: GameState): Promise<
         clearScreen();
         renderHDR();
 
-        renderTXT("CARD EXCHANGE");
-        renderTXT(`Select a card for ${formatPlayer(opponent.id)}.`);
+        renderTXT(messages.exchange);
+        renderTXT(messages.transferCard(opponent.id + 1));
         renderTXT("");
 
         renderCardChoices(availableCards);
 
         const cardChoices = availableCards.map((_, index) => String(index + 1));
 
-        renderTXT("0. Quit game");
+        renderTXT(messages.quitGame);
 
-        const selected = await askChoice(input, "Select card: ", [...cardChoices, "0"]);
+        const selected = await askChoice(input, messages.cardPrompt, [...cardChoices, "0"]);
 
         if (selected === "0")
         {
@@ -173,7 +173,7 @@ export async function handleExchange(input: CLIInput, game: GameState): Promise<
 
     // (!) Validate and apply all transfers as one action.
     if (!canExchangeCards(game, playerId, transfers))
-        throw new Error("Invalid card exchange.");
+        throw new Error(messages.invalidExchange);
 
     exchangeCards(game, playerId, transfers);
 
@@ -181,10 +181,10 @@ export async function handleExchange(input: CLIInput, game: GameState): Promise<
     clearScreen();
     renderHDR();
 
-    renderTXT("Card exchange completed.");
+    renderTXT(messages.exchangeDone);
     renderTXT("");
 
-    await ask(input, "Press Enter to continue...");
+    await ask(input, messages.continuePrompt);
 
     return true;
 }

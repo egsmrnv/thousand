@@ -4,7 +4,7 @@
 
 ## English
 
-Thousand («Тысяча») is an independent hobby project to design and build a browser card game. Its TypeScript engine supports two, three or four players and configurable house rules. You can play a full game in English with other players sharing one terminal.
+Thousand («Тысяча») is an independent hobby project to design and build a browser card game. Its TypeScript engine supports two, three or four players and configurable house rules. You can play a full game in English or Russian with other players sharing one terminal.
 
 ### Play in the terminal
 
@@ -14,6 +14,8 @@ From the project root, run the following commands with Node.js 24 or later.
 npm ci
 npm run cli
 ```
+
+The CLI starts in English. Press **3** in the main menu to switch to Russian, or press **3** there again for English. The choice lasts until you exit the client.
 
 Choose **1. New game** and select 2, 3 or 4 players. To change house rules first, open **2. Game settings**. Settings apply to new games in this session. In a game menu, `0` leaves the game. In the main menu, `0` exits the client. End of input (Ctrl+D on an empty line on macOS or Linux) also exits the client.
 
@@ -66,7 +68,7 @@ The browser client will use React and animated SVG cards. Computer opponents and
 
 ### Where to work
 
-Game rules live in [src/engine](./src/engine). The [CLI controller](./src/cli/game.ts) dispatches game phases to their handlers. The [Hot Seat screen](./src/cli/hotseat.ts) handles terminal handoffs. [render.ts](./src/cli/render.ts) draws the table and cards, and [results.ts](./src/cli/results.ts) displays round scores and the game winner. Clients and the simulator access the engine through one public entry point. From a module in this project:
+Game rules live in [src/engine](./src/engine). The [CLI controller](./src/cli/game.ts) dispatches game phases to their handlers. The [Hot Seat screen](./src/cli/hotseat.ts) handles terminal handoffs. [render.ts](./src/cli/render.ts) draws the table and cards, and [results.ts](./src/cli/results.ts) displays round scores and the game winner. The [language catalogs](./src/cli/locales) contain the CLI messages and card labels. Clients and the simulator access the engine through one public entry point. From a module in this project:
 
 ```ts
 import { createGame, startRound } from "thousand-game";
@@ -105,7 +107,7 @@ All rights reserved. See [LICENSE](./LICENSE) for details.
 
 ## Русская версия
 
-«Тысяча» — самостоятельный хобби-проект по разработке и дизайну браузерной карточной игры. Движок на TypeScript поддерживает столы на двух, трёх и четырёх игроков и договорные правила. В консольной версии можно сыграть полную партию за одним терминалом. Интерфейс игры на английском языке.
+«Тысяча» — самостоятельный хобби-проект по разработке и дизайну браузерной карточной игры. Движок на TypeScript поддерживает столы на двух, трёх и четырёх игроков и договорные правила. В консольной версии можно сыграть полную партию за одним терминалом. Интерфейс доступен на русском и английском языках.
 
 ### Как сыграть в терминале
 
@@ -116,9 +118,11 @@ npm ci
 npm run cli
 ```
 
-Выберите **1. New game** и стол на 2, 3 или 4 игроков. Договорные правила можно заранее изменить в **2. Game settings**. Они действуют для новых партий до выхода из приложения. В игровом меню `0` завершает партию, в главном меню — закрывает клиент. Конец ввода (Ctrl+D на пустой строке в macOS или Linux) также закрывает клиент.
+При запуске интерфейс на английском. Чтобы перейти на русский, в главном меню выберите **3. Переключить на русский**. Повторное нажатие **3** в главном меню вернёт английский. Выбранный язык действует до выхода из приложения.
 
-Передайте терминал указанному игроку. Он нажимает Enter и видит свою руку. Чтобы проверить передачу после открытого прикупа, включите **Always reveal talon**, начните партию вдвоём и спасуйте на первой ставке. Когда оба игрока увидят выбранный прикуп, нажмите Enter. На следующем экране должно появиться имя победителя торгов. Его рука откроется после того, как он получит терминал и сам нажмёт Enter.
+Выберите **1. Новая партия** и стол на 2, 3 или 4 игроков. Договорные правила можно заранее изменить в **2. Настройки игры**. Они действуют для новых партий до выхода из приложения. В игровом меню `0` завершает партию, в главном меню — закрывает клиент. Конец ввода (Ctrl+D на пустой строке в macOS или Linux) также закрывает клиент.
+
+Передайте терминал указанному игроку. Он нажимает Enter и видит свою руку. Чтобы проверить передачу после открытого прикупа, включите **Всегда показывать прикуп**, начните партию вдвоём и спасуйте на первой ставке. Когда оба игрока увидят выбранный прикуп, нажмите Enter. На следующем экране должно появиться имя победителя торгов. Его рука откроется после того, как он получит терминал и сам нажмёт Enter.
 
 ### Как проходит партия
 
@@ -167,7 +171,7 @@ npm run simulate -- 1 10
 
 ### Файлы проекта
 
-Игровые правила находятся в [src/engine](./src/engine). [Контроллер CLI](./src/cli/game.ts) вызывает обработчик текущей фазы. [Экран Hot Seat](./src/cli/hotseat.ts) отвечает за передачу терминала. [render.ts](./src/cli/render.ts) выводит стол и карты, [results.ts](./src/cli/results.ts) — итог раздачи и победителя партии. Клиенты и симулятор обращаются к движку через единую точку входа. Пример для модуля внутри проекта:
+Игровые правила находятся в [src/engine](./src/engine). [Контроллер CLI](./src/cli/game.ts) вызывает обработчик текущей фазы. [Экран Hot Seat](./src/cli/hotseat.ts) отвечает за передачу терминала. [render.ts](./src/cli/render.ts) выводит стол и карты, [results.ts](./src/cli/results.ts) — итог раздачи и победителя партии. [Языковые каталоги](./src/cli/locales) содержат тексты интерфейса и обозначения карт. Клиенты и симулятор обращаются к движку через единую точку входа. Пример для модуля внутри проекта:
 
 ```ts
 import { createGame, startRound } from "thousand-game";

@@ -1,4 +1,4 @@
-
+import { language, messages, setLanguage } from "./i18n.ts";
 import { createGameRules } from "thousand-game";
 import { askChoice } from "./input.ts";
 import { clearScreen, renderHDR, renderTXT, renderMNU } from "./render.ts";
@@ -19,13 +19,14 @@ export async function runCLI(input: CLIInput): Promise<void> {
         clearScreen();
         renderHDR();
 
-        renderMNU("MAIN MENU", [
-            "1. New game",
-            "2. Game settings",
-            "0. Exit"
+        renderMNU(messages.mainMenu, [
+            messages.newGameOption,
+            messages.settingsOption,
+            messages.languageOption,
+            messages.exitOption
         ]);
 
-        const choice = await askChoice(input, "Select option: ", ["1", "2", "0"]);
+        const choice = await askChoice(input, messages.selectOption, ["1", "2", "3", "0"]);
 
         switch (choice) {
             case "1": {
@@ -42,8 +43,12 @@ export async function runCLI(input: CLIInput): Promise<void> {
                 rules = await configureRules(input, rules);
                 break;
 
+            case "3":
+                setLanguage(language === "en" ? "ru" : "en");
+                break;
+
             case "0":
-                renderTXT("Goodbye!");
+                renderTXT(messages.goodbye);
                 return;
         }
     }

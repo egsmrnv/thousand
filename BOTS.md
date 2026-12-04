@@ -1806,7 +1806,7 @@ $$
 более сильных карт этой масти, находящихся в таком множестве.
 
 $$
-m_H(c)=rank(c)-|\{x \in K_H:\ suit(x)=suit(c),\ rank(x)<rank(c)\}|
+m_H(c)=rank(c)-\left|\{x \in K_H : suit(x)=suit(c),\ rank(x)<rank(c)\}\right|
 $$
 
 Вес `w_H(c)` определяется прежней таблицей §8.3 по m_H(c).

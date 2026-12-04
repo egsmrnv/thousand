@@ -173,6 +173,7 @@ export function createPlayerObservation(game: GameState, playerId: number): Play
         players: getPublicPlayers(game),
 
         cutting: {
+            revealedCard: game.cutting.revealedCard ? { ...game.cutting.revealedCard } : null,
             jackCount: game.cutting.jackCount,
             nineCount: game.cutting.nineCount
         },

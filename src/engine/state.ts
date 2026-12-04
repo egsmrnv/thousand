@@ -16,8 +16,13 @@ export function setGameRandomSource(game: GameState, random: () => number): void
 }
 
 /** @internal */
+export function getGameRandomSource(game: GameState): () => number {
+    return randomSources.get(game) ?? Math.random;
+}
+
+/** @internal */
 export function shuffleRoundDeck(game: GameState, deck: readonly Card[] = createDeck()): Card[] {
-    return shuffleDeck(deck, randomSources.get(game));
+    return shuffleDeck(deck, getGameRandomSource(game));
 }
 
 /**
@@ -135,6 +140,7 @@ export function resetRoundState(game: GameState, deck: readonly Card[]): void {
 
     // Reset counters
     game.cutting = {
+        revealedCard: null,
         jackCount: 0,
         nineCount: 0
     };

@@ -68,39 +68,33 @@ export function shuffleDeck(deck: readonly Card[], random: () => number = Math.r
 
 /**
  * Deals cards into 2, 3 or 4 hands.
- * Two hands: 10 cards each and two talons of 2 cards.
+ * Two hands: 10 cards each, then shuffle the remaining four into two talons of 2 cards.
  * Three or four hands: one talon, with size equal to handCount.
  * Does not mutate the original deck.
 */
-export function dealCards(deck: readonly Card[], handCount: 2 | 3 | 4): {
+export function dealCards(deck: readonly Card[], handCount: 2 | 3 | 4, random: () => number = Math.random): {
     hands: Card[][];
     talon: Card[];
     secondTalon: Card[];
 } {
     const hands: Card[][] = [];
-    const talon: Card[] = [];
-    const secondTalon: Card[] = [];
-    const talonSize = handCount === 2 ? 2 : handCount;
-    const secondTalonSize = handCount === 2 ? 2 : 0;
-    const handCardsEnd = deck.length - talonSize - secondTalonSize;
+    const talonCardCount = handCount === 2 ? 4 : handCount;
+    const handCardsEnd = deck.length - talonCardCount;
 
     // prepare new arrays for each hand
     for(let i = 0; i < handCount; i++)
         hands[i] = [];
 
-    for(let i = 0; i < deck.length; i++) {
-        if(i < handCardsEnd)
-            hands[i % handCount].push(deck[i]);
-        else if(i < handCardsEnd + talonSize)
-            talon.push(deck[i]);
-        else
-            secondTalon.push(deck[i]);
+    for(let i = 0; i < handCardsEnd; i++)
+        hands[i % handCount].push(deck[i]);
+
+    const remaining = deck.slice(handCardsEnd);
+    if (handCount === 2) {
+        const shuffled = shuffleDeck(remaining, random);
+        return { hands, talon: shuffled.slice(0, 2), secondTalon: shuffled.slice(2) };
     }
-    return {
-        hands: hands,
-        talon: talon,
-        secondTalon: secondTalon
-    }
+
+    return { hands, talon: remaining, secondTalon: [] };
 }
 
 /**

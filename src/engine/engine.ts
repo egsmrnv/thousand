@@ -4,7 +4,7 @@ import type { GameRules } from "./settings.ts";
 import { getRandomIndex, validateDeck, dealCards, validateDeal } from "./deck.ts";
 import type { GameState, PlayerState, CutResult } from "./types.ts";
 import { getCardsPoints } from "./cards.ts";
-import { getActivePlayers, applyPenalty, restartUnplayedRound, resetRoundState, setGameRandomSource, shuffleRoundDeck } from "./state.ts";
+import { getActivePlayers, applyPenalty, restartUnplayedRound, resetRoundState, setGameRandomSource, getGameRandomSource, shuffleRoundDeck } from "./state.ts";
 
 // ##############
 // Logic for game phases, rounds, and states.
@@ -49,6 +49,7 @@ export function createGame(playerCount: 2 | 3 | 4, rules: Readonly<GameRules> = 
         dealAttempt: 0,
         roundResult: null,
         cutting: {
+            revealedCard: null,
             jackCount: 0,
             nineCount: 0
         },
@@ -155,13 +156,13 @@ export function cutDeck(game: GameState, cutCount: number): CutResult {
     const cutCards = [...bottom, ...top];
 
     // Reveal the bottom card
-    const revealedCard = cutCards[cutCards.length - 1];
+    const revealedCard = { ...cutCards[cutCards.length - 1] };
 
     // (!) Check the revealed card
     if (revealedCard.rank !== RANKS.JACK && revealedCard.rank !== RANKS.NINE) {
         // > Successful cut
-        // Keep the public cut card independent of every hand and hidden talon slot.
-        game.deck = shuffleRoundDeck(game, cutCards);
+        game.deck = cutCards;
+        game.cutting.revealedCard = { ...revealedCard };
         game.phase = GAME_PHASES.DEALING;
         game.currentPlayerId = null;
 
@@ -173,6 +174,7 @@ export function cutDeck(game: GameState, cutCount: number): CutResult {
 
     // > Shuffle the deck and repeat the cut
     game.deck = shuffleRoundDeck(game, cutCards);
+    game.cutting.revealedCard = { ...revealedCard };
     if (revealedCard.rank === RANKS.JACK)
         game.cutting.jackCount++;
     else
@@ -202,10 +204,8 @@ export function cutDeck(game: GameState, cutCount: number): CutResult {
         game.dealAttempt = (game.dealAttempt ?? 0) + 1;
 
         // Reset cutting counters
-        game.cutting = {
-            jackCount: 0,
-            nineCount: 0
-        };
+        game.cutting.jackCount = 0;
+        game.cutting.nineCount = 0;
 
         return {
             revealedCard,
@@ -241,7 +241,7 @@ export function dealRound(game: GameState): void {
         throw new Error("Dealer not found.");
 
     const handCount = playerCount === 2 ? 2 : 3;
-    const { hands, talon, secondTalon } = dealCards(game.deck, handCount);
+    const { hands, talon, secondTalon } = dealCards(game.deck, handCount, getGameRandomSource(game));
 
     if (!validateDeal(hands, talon, handCount, secondTalon))
         throw new Error("Invalid card distribution.");

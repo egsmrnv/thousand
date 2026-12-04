@@ -1,50 +1,98 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-    createGame, startRound, cutDeck, dealRound, getCardId, getVisibleTalon, RANKS
+    createGame, startRound, cutDeck, dealRound, getActivePlayers, getCardId, getVisibleTalon, RANKS
 } from "thousand-game";
+import { createPlayerObservation } from "../src/bots/index.ts";
 import { simulationRandom } from "../scripts/simulation-random.mjs";
 
-for (const size of [2, 3, 4]) {
-    test(`a successful public cut does not identify a talon at a ${size}-seat table`, () => {
-        // Keep the initial dealer, ordered deck and shown card identical on every replay.
-        const destinations = new Set();
-        const sample = seed => {
-            let random = () => 0.5;
-            const game = createGame(size, undefined, () => random());
-            startRound(game);
-            const count = game.deck.findIndex(c => c.rank !== RANKS.NINE && c.rank !== RANKS.JACK) + 1;
-            random = simulationRandom(seed, "placement");
-            const cut = cutDeck(game, count);
-            assert.equal(cut.outcome, 0);
-            dealRound(game);
-            const id = getCardId(cut.revealedCard);
-            const piles = [...game.players.map(p => p.hand), game.talon, game.secondTalon];
-            const matches = piles.flatMap((pile, index) => pile.some(c => getCardId(c) === id) ? [index] : []);
-            assert.equal(matches.length, 1);
-            for (const p of game.players) assert.deepEqual(getVisibleTalon(game, p.id), []);
-            destinations.add(matches[0]);
-            return piles;
-        };
-        for (let seed = 0; seed < 100; seed++) assert.deepEqual(sample(seed), sample(seed));
-        assert.equal(destinations.size, Math.min(3, size) + (size === 2 ? 2 : 1));
-        assert.ok(destinations.has(size));
-        if (size === 2) assert.ok(destinations.has(size + 1));
+function successfulCut(size, sample) {
+    let random = () => 0.5;
+    const game = createGame(size, undefined, () => random());
+    startRound(game);
+    assert.equal(game.cutting.revealedCard, null);
+    const deck = [...game.deck];
+    const count = deck.findIndex((c, i) => i > 0 && c.rank !== RANKS.NINE && c.rank !== RANKS.JACK) + 1;
+    const order = [...deck.slice(count), ...deck.slice(0, count)];
+    random = () => assert.fail("A successful cut must not consume randomness");
+    const result = cutDeck(game, count);
+    assert.equal(result.outcome, 0);
+    assert.deepEqual(result.revealedCard, order.at(-1));
+    assert.deepEqual(game.deck, order);
+    random = sample;
+    return { game, order };
+}
+
+function checkPlayers(game, order, cardsPerHand) {
+    const active = getActivePlayers(game);
+    const shown = order.at(-1);
+    for (const [seat, player] of active.entries()) {
+        const expected = Array.from({ length: cardsPerHand }, (_, i) => order[i * active.length + seat]);
+        assert.deepEqual(player.hand, expected);
+    }
+    for (const player of game.players) {
+        const observation = createPlayerObservation(game, player.id);
+        assert.deepEqual(observation.cutting.revealedCard, shown);
+        assert.notEqual(observation.cutting.revealedCard, game.cutting.revealedCard);
+        assert.deepEqual(observation.visibleTalon, []);
+        assert.deepEqual(getVisibleTalon(game, player.id), []);
+    }
+}
+
+for (const size of [3, 4]) {
+    test(`sequential hands and public bottom card in the only talon at ${size} seats`, () => {
+        const { game, order } = successfulCut(size, () => assert.fail("Unexpected shuffle while dealing"));
+        dealRound(game);
+        checkPlayers(game, order, 7);
+        assert.deepEqual(game.talon, order.slice(21));
+        assert.deepEqual(game.secondTalon, []);
+        if (size === 4) assert.deepEqual(game.players.find(p => p.id === game.dealerId).hand, []);
     });
 }
 
-test("failed hidden shuffle leaves the cut available for a retry", () => {
-    let draws = 0;
-    let valid = true;
-    const game = createGame(2, undefined, () => !valid && ++draws === 4 ? NaN : 0.5);
-    startRound(game);
-    const count = game.deck.findIndex(c => c.rank !== RANKS.NINE && c.rank !== RANKS.JACK) + 1;
+test("all 24 hidden orders of the last four cards preserve hands and public information", () => {
+    const orders = new Set();
+    const counts = [0, 0];
+    let baseline;
+    for (let a = 0; a < 4; a++) for (let b = 0; b < 3; b++) for (let c = 0; c < 2; c++) {
+        const draws = [a / 4, b / 3, c / 2];
+        const { game, order } = successfulCut(2, () => draws.shift());
+        dealRound(game);
+        checkPlayers(game, order, 10);
+        assert.deepEqual(draws, []);
+        const talons = [...game.talon, ...game.secondTalon].map(getCardId);
+        assert.equal(game.talon.length, 2);
+        assert.equal(game.secondTalon.length, 2);
+        assert.deepEqual(talons.toSorted(), order.slice(20).map(getCardId).toSorted());
+        orders.add(talons.join(","));
+        counts[game.talon.some(card => getCardId(card) === getCardId(order.at(-1))) ? 0 : 1]++;
+        const observations = game.players.map(p => createPlayerObservation(game, p.id));
+        baseline ??= observations;
+        assert.deepEqual(observations, baseline);
+    }
+    assert.equal(orders.size, 24);
+    assert.deepEqual(counts, [12, 12]);
+});
+
+test("failed two-player talon shuffle preserves the entire deal and can be retried", () => {
+    let draws = [0.5, NaN];
+    const { game } = successfulCut(2, () => draws.shift());
     const before = structuredClone(game);
-    valid = false;
-    assert.throws(() => cutDeck(game, count), RangeError);
+    assert.throws(() => dealRound(game), RangeError);
     assert.deepEqual(game, before);
-    valid = true;
-    assert.equal(cutDeck(game, count).outcome, 0);
+    draws = [0.5, 0.25, 0];
     dealRound(game);
     assert.equal(game.secondTalon.length, 2);
+});
+
+test("seeded two-player dealing replays the cut, hands and both shuffled talons", () => {
+    function replay(seed) {
+        const game = createGame(2, undefined, simulationRandom(seed, "deck"));
+        startRound(game);
+        for (let cuts = 0; cutDeck(game, 1).outcome !== 0; cuts++)
+            assert.ok(cuts < 100, "No successful cut in the seeded replay");
+        dealRound(game);
+        return game;
+    }
+    for (const seed of [0, 1, 42]) assert.deepEqual(replay(seed), replay(seed));
 });

@@ -82,14 +82,17 @@ test('third jack penalizes the dealer, third nine the cutter; either rotates the
             for (const [rank, outcome] of [[JACK, 1], [NINE, 1], [JACK, 1], [NINE, 1], [finalRank, 2]]) {
                 game.deck = createDeck();
                 const count = game.deck.findIndex(card => card.rank === rank) + 1;
-                assert.equal(cutDeck(game, count).outcome, outcome);
+                const result = cutDeck(game, count);
+                assert.equal(result.outcome, outcome);
+                assert.deepEqual(game.cutting.revealedCard, result.revealedCard);
             }
             const penalizedId = finalRank === JACK ? 0 : 1;
             for (const player of game.players)
                 assert.equal(player.totalPoints, enablePenalties && player.id === penalizedId ? -100 : 0);
             assert.equal(game.dealerId, 1);
             assert.equal(game.currentPlayerId, 2);
-            assert.deepEqual(game.cutting, { jackCount: 0, nineCount: 0 });
+            assert.equal(game.cutting.jackCount, 0);
+            assert.equal(game.cutting.nineCount, 0);
         }
     }
 });
@@ -109,6 +112,7 @@ test('confirmed bluff penalizes only the bidder on the barrel and resets the dea
     assert.equal(bidder.barrelAttemptsUsed, 0);
     assert.equal(game.dealerId, 1);
     assert.equal(game.bidding, null);
+    assert.equal(game.cutting.revealedCard, null);
     assert.equal(game.phase, GAME_PHASES.CUTTING);
     assert.ok(game.players.every(p => p.drumsRemaining === 3 && p.bolts === 0));
 });

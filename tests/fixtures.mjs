@@ -18,15 +18,17 @@ export function dealWithTalon(game, tail = []) {
     if (!tail.length) deck.push(deck.shift());
     game.deck = [deck.at(-1), ...deck.slice(0, -1)];
     assert.equal(cutDeck(game, 1).outcome, 0);
-    // This fixture tests a specific deal. Supply its order after the hidden placement shuffle.
-    game.deck = deck;
     dealRound(game);
 }
 
 export function takeWinningTalon(count, overrides = {}, tail = [], index = 0, raised = false) {
-    const game = createGame(count, createGameRules(overrides), () => 0);
+    let sample = 0;
+    const game = createGame(count, createGameRules(overrides), () => sample);
     startRound(game);
+    // Keep the specified talon pairs together in this fixture's Fisher–Yates shuffle.
+    sample = 0.99;
     dealWithTalon(game, tail);
+    sample = 0;
     startBidding(game);
     if (raised) raiseBid(game, game.currentPlayerId, 105);
     while (game.phase === GAME_PHASES.BIDDING) passBid(game, game.currentPlayerId);

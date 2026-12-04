@@ -31,14 +31,14 @@ At a two-player table, each player receives ten cards and there are two face-dow
 
 The final contract cannot be lower than the winning bid, even if a marriage is lost during the exchange. The player remains responsible for fulfilling the contract; losing a marriage is not a penalty.
 
-At 880 a player enters the *barrel*. They can still bid below 120, but their final contract must be at least 120 and at least their winning bid. They have three attempts to win the auction and fulfil the contract in the same deal. [Rules v1.4 and a worked deal (in Russian)](./RULES.md#пример-одной-раздачи)
+At 880 a player enters the *barrel*. They can still bid below 120, but their final contract must be at least 120 and at least their winning bid. They have three attempts to win the auction and fulfil the contract in the same deal. [Rules v1.5 and a worked deal (in Russian)](./RULES.md#пример-одной-раздачи)
 
 ### What works today
 
 The engine plays a full game from the first deal through victory on the barrel. The automated suite covers individual rules, rejected actions, scoring boundaries and complete games at all three table sizes.
 
 - `createGame()` initializes two, three or four players at round zero in `WAITING`. Scores start at zero, hands are empty, and the first dealer is chosen at random.
-- `startRound()` shuffles the deck and assigns the cutter. After scoring, the next player deals. `cutDeck()` handles retries and penalties, then privately reshuffles the 24 cards after a successful reveal and moves the game to `DEALING` on a successful cut.
+- `startRound()` shuffles the deck and assigns the cutter. After scoring, the next player deals. `cutDeck()` handles retries and penalties, and preserves the cut order after revealing the bottom card. In a two-player game, `dealRound()` shuffles only the four remaining cards after dealing the hands.
 - At tables of two, three or four, `dealRound()` assigns hands and the talon (two talons for two players). A player may request a redeal on hand-based grounds (including fewer than 14 points in a seven-card hand or fewer than 28 in a ten-card hand). `startBidding()` opens at 100, `raiseBid()` advances the auction, `passBid()` passes and finishes the auction when one bidder remains, and `challengeBid()` checks the latest raise when bluffing and penalties are enabled. An unsupported bid is capped at 320. A confirmed bluff penalizes the bidder and restarts the deal with the next dealer.
 - The winner uses `takeTalon()` to take the talon or choose one of two in a two-player game. `getVisibleTalon()` applies the auction’s visibility rule or the `alwaysRevealTalon` setting. At a four-player table, the engine saves the original talon value for the dealer’s later scoring.
 - With redeals enabled, the winner can use `requestTalonRedeal()` after taking a talon worth fewer than five card points. If play continues, the winner uses `exchangeCards()` to give one card to each active opponent and advance to `CONTRACT`.
@@ -170,14 +170,14 @@ npm run cli
 
 Окончательный заказ не может быть меньше выигранной ставки, даже если при обмене игрок потерял марьяж. Игрок сам отвечает за выполнение заказа; штраф за потерю марьяжа не начисляется.
 
-При достижении 880 игрок попадает на бочку. Он может торговаться ниже 120, но окончательный заказ должен быть не ниже 120 и не ниже выигранной ставки. Есть три попытки, чтобы выиграть торги и выполнить заказ в той же раздаче. [Правила v1.4 и пример раздачи](./RULES.md#пример-одной-раздачи)
+При достижении 880 игрок попадает на бочку. Он может торговаться ниже 120, но окончательный заказ должен быть не ниже 120 и не ниже выигранной ставки. Есть три попытки, чтобы выиграть торги и выполнить заказ в той же раздаче. [Правила v1.5 и пример раздачи](./RULES.md#пример-одной-раздачи)
 
 ### Что уже работает
 
 Движок проводит партию от первой сдачи до победы на бочке. Автоматические тесты проверяют отдельные правила, отклонение недопустимых действий, границы начисления очков и полные партии для всех трёх размеров стола.
 
 - `createGame()` создаёт двух, трёх или четырёх игроков в фазе `WAITING`. Номер раздачи и очки равны нулю, руки пусты. Первый сдающий выбирается случайно.
-- `startRound()` перемешивает колоду и назначает снимающего. После подсчёта очков сдаёт следующий игрок. `cutDeck()` обрабатывает повторные снятия и штрафы, а после успешного показа скрыто перемешивает 24 карты и переводит партию в `DEALING`.
+- `startRound()` перемешивает колоду и назначает снимающего. После подсчёта очков сдаёт следующий игрок. `cutDeck()` обрабатывает повторные снятия и штрафы, а после успешного показа нижней карты сохраняет порядок колоды. Только при игре вдвоём перемешиваются четыре карты для прикупов.
 - Вдвоём, втроём и вчетвером `dealRound()` раздаёт руки и прикуп (вдвоём — два прикупа). Игрок может запросить пересдачу по своей руке (в том числе при менее 14 очках в семикарточной руке или менее 28 в десятикарточной). `startBidding()` открывает торги со 100, `raiseBid()` повышает ставку, `passBid()` обрабатывает пас и завершает торги, когда остаётся один участник. При включённых блефе и штрафах соперник может оспорить последнее повышение через `challengeBid()`. Необоснованная ставка ограничена 320 очками. Подтверждённый блеф ведёт к штрафу и новой сдаче со следующим сдающим.
 - Победитель торгов получает прикуп через `takeTalon()`, а вдвоём выбирает один из двух. `getVisibleTalon()` учитывает ход торгов и настройку `alwaysRevealTalon`. Вчетвером движок сохраняет исходную стоимость прикупа для последующего начисления сдающему.
 - При включённых пересдачах победитель может вызвать `requestTalonRedeal()` после получения прикупа стоимостью меньше пяти карточных очков. Если раздача продолжается, победитель передаёт по одной карте каждому активному сопернику через `exchangeCards()`. Движок переходит в `CONTRACT`.

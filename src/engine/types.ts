@@ -71,6 +71,7 @@ export type GameState = {
  * Deck cutting state (to detect the number of illegal cards for penalty).
 */
 export type CuttingState = {
+    revealedCard: Card | null; // Last card shown during cutting; cleared when a fresh deck is prepared.
     jackCount: number;
     nineCount: number;
 };

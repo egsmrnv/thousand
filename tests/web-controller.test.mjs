@@ -208,3 +208,27 @@ test("Browser controller supports four players", () => {
     assert.equal(dealer.isActive, false);
     assert.equal(dealer.handSize, 0);
 });
+test("New browser game has independent state", () => {
+    const first = createController();
+
+    first.start();
+    first.cut(1);
+    first.deal();
+
+    const second = createController();
+
+    const observation = second.getObservation();
+
+    assert.equal(observation.phase, GAME_PHASES.WAITING);
+    assert.equal(observation.roundNumber, 0);
+    assert.equal(observation.hand.length, 0);
+
+    assert.ok(
+        observation.players.every(
+            player => player.totalPoints === 0 &&
+                player.handSize === 0
+        )
+    );
+
+    assert.equal(first.getObservation().hand.length, 7);
+});

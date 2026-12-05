@@ -1,0 +1,155 @@
+/* ############## */
+/* Main menu. */
+/* Главное меню. */
+/* ############## */
+
+.main-menu {
+    display: grid;
+    place-items: center;
+
+    padding: 80px 24px;
+}
+
+.menu-content {
+    position: relative;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    width: min(100%, 420px);
+    gap: 24px;
+
+    text-align: center;
+}
+
+/* ############## */
+/* Menu emblem. */
+/* Графический элемент меню. */
+/* ############## */
+
+.menu-emblem {
+    position: relative;
+
+    width: 140px;
+    height: 124px;
+
+    pointer-events: none;
+}
+
+.menu-emblem .playing-card {
+    position: absolute;
+
+    width: 80px;
+    top: 4px;
+
+    box-shadow: 0 8px 24px #0003;
+}
+
+.menu-emblem .playing-card:first-child {
+    left: 10px;
+    transform: rotate(-15deg);
+}
+
+.menu-emblem .playing-card:last-child {
+    right: 10px;
+    transform: rotate(9deg);
+}
+
+/* ############## */
+/* Menu title. */
+/* Заголовок меню. */
+/* ############## */
+
+.menu-title {
+    color: #f3f3ed;
+}
+
+.menu-title h1 {
+    margin: 0;
+
+    font-size: clamp(36px, 9vw, 64px);
+    font-weight: 500;
+    letter-spacing: .035em;
+}
+
+.menu-title p {
+    margin: 4px 0 0;
+
+    font-size: 12px;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+
+    opacity: .65;
+}
+
+/* ############## */
+/* Menu actions. */
+/* Действия главного меню. */
+/* ############## */
+
+.menu-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    width: min(100%, 280px);
+}
+
+.menu-button {
+    min-height: 52px;
+    padding: 12px 20px;
+
+    color: var(--ink);
+    background: var(--panel);
+
+    border: 1px solid var(--seam);
+    border-radius: 12px;
+
+    transition: background 160ms ease-out;
+}
+
+.menu-button:hover {
+    background: var(--active);
+}
+
+.menu-actions p {
+    margin: 0;
+
+    font-size: 12px;
+    color: #f3f3ed;
+    opacity: .65;
+}
+
+/* ############## */
+/* Menu footer. */
+/* Нижняя часть меню. */
+/* ############## */
+
+.menu-footer {
+    position: absolute;
+
+    bottom: calc(var(--gutter) + 16px);
+    left: 0;
+    right: 0;
+
+    color: #f3f3ed;
+
+    text-align: center;
+    font-size: 12px;
+    opacity: .5;
+}
+
+/* Neutral felt in light mode. */
+/* Нейтральное сукно в светлой теме. */
+
+.main-menu[data-table-theme="light"][data-felt="neutral"]
+:is(.menu-title, .menu-actions p, .menu-footer) {
+    color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .menu-button {
+        transition: none;
+    }
+}

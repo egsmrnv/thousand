@@ -7,6 +7,7 @@ import { readDesign, storeDesign } from "./DesignSettings.tsx";
 import type { Design } from "./DesignSettings.tsx";
 
 import type { GameConfiguration } from "./game/types.ts";
+import { MainMenu } from "./screens/MainMenu.tsx";
 
 // ##############
 // Application navigation.
@@ -40,13 +41,7 @@ export function App(): ReactElement {
     switch (screen.kind) {
         case "menu":
             return (
-                <main>
-                    <h1>Thousand</h1>
-
-                    <button type="button" onClick={openGame}>
-                        Новая партия
-                    </button>
-                </main>
+                <MainMenu design={design} onDesignChange={updateDesign} onNewGame={openGame} />
             );
 
         case "game":

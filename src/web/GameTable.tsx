@@ -1,11 +1,11 @@
-import { useState } from "react";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 
 import { GAME_PHASES, getCardId } from "thousand-game";
 import type { PlayerObservation } from "../bots/index.ts";
 
 import { PlayingCard } from "./PlayingCard.tsx";
-import { DesignSettings, readDesign, storeDesign } from "./DesignSettings.tsx";
+import { DesignSettings } from "./DesignSettings.tsx";
+import type { Design } from "./DesignSettings.tsx";
 
 import { toCardFace } from "./game/card-adapter.ts";
 
@@ -31,6 +31,8 @@ function HiddenHand({ seat, count }: { seat: "left" | "right"; count: number; })
 
 type GameTableProps = {
     readonly observation: PlayerObservation;
+    readonly design: Design;
+    readonly onDesignChange: (design: Design) => void;
     readonly children?: ReactNode;
 };
 
@@ -38,9 +40,7 @@ type GameTableProps = {
 // Game table.
 // Игровой стол.
 // ##############
-
-export function GameTable({observation, children}: GameTableProps): ReactElement {
-    const [design, setDesign] = useState(readDesign);
+export function GameTable({ observation, design, onDesignChange, children }: GameTableProps): ReactElement {
     const opponents = observation.players.filter(player => player.playerId !== observation.playerId);
     const cards = observation.hand;
 
@@ -52,7 +52,6 @@ export function GameTable({observation, children}: GameTableProps): ReactElement
             <div className="layout" data-theme={ design.deck === "auto" ? design.theme : design.deck }>
                 <HiddenHand seat="left" count={opponents[0]?.handSize ?? 0} />
                 <HiddenHand seat="right" count={opponents[1]?.handSize ?? 0}/>
-
                 <section className="center-stack" aria-label="Карты в центре стола">
                     {observation.phase !== GAME_PHASES.WAITING && (
                         <>
@@ -62,7 +61,6 @@ export function GameTable({observation, children}: GameTableProps): ReactElement
                         </>
                     )}
                 </section>
-
                 <section className="player-hand" aria-label="Ваша рука">
                     {cards.map(card => (
                         <div className="hand-slot" key={getCardId(card)}>
@@ -70,12 +68,9 @@ export function GameTable({observation, children}: GameTableProps): ReactElement
                         </div>
                     ))}
                 </section>
-
             </div>
-
             {children}
-
-            <DesignSettings design={design} onChange={next => { setDesign(next); storeDesign(next); }}/>
+            <DesignSettings design={design} onChange={onDesignChange} />
         </main>
     );
 }

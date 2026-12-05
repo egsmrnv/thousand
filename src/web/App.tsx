@@ -1,21 +1,26 @@
 import { useState } from "react";
 import type { ReactElement } from "react";
 
-import { GAME_PHASES } from "thousand-game";
+import { GameScreen } from "./screens/GameScreen.tsx";
 
-import { GameTable } from "./GameTable.tsx";
-import { useGame } from "./game/useGame.ts";
+import { readDesign, storeDesign } from "./DesignSettings.tsx";
+import type { Design } from "./DesignSettings.tsx";
+
 import type { GameConfiguration } from "./game/types.ts";
+
+// ##############
+// Application navigation.
+// Навигация приложения.
+// ##############
+
+type AppScreen = | { readonly kind: "menu" } | { readonly kind: "game"; readonly configuration: GameConfiguration; };
 
 // ##############
 // Temporary game configuration.
 // Временная конфигурация партии.
 // ##############
 
-const configuration: GameConfiguration = {
-    playerCount: 3,
-    opponents: ["aries", "taurus"]
-};
+const configuration: GameConfiguration = { playerCount: 3, opponents: ["aries", "taurus"] };
 
 // ##############
 // Browser application.
@@ -23,43 +28,30 @@ const configuration: GameConfiguration = {
 // ##############
 
 export function App(): ReactElement {
-    const game = useGame(configuration);
-    const { observation, error } = game;
+    const [screen, setScreen] = useState<AppScreen>({ kind: "menu" });
+    const [design, setDesign] = useState(readDesign);
 
-    const [cutCount, setCutCount] = useState(12);
-    const phaseName = Object.entries(GAME_PHASES).find(([, value]) => value === observation.phase)?.[0];
+    function updateDesign(next: Design): void { setDesign(next); storeDesign(next); }
 
-    const canDeal = observation.phase === GAME_PHASES.DEALING && observation.players.every(player => player.handSize === 0);
-    const maxCutCount = observation.actions.maxCutCount;
-    const isBotCutting = observation.phase === GAME_PHASES.CUTTING && observation.currentPlayerId !== null && observation.currentPlayerId !== observation.playerId;
+    function openMenu(): void { setScreen({ kind: "menu" }); }
 
-    return (
-        <GameTable observation={observation}>
+    function openGame(): void { setScreen({ kind: "game", configuration }); }
 
-            {/* Temporary controls. / Временное управление. */}
+    switch (screen.kind) {
+        case "menu":
+            return (
+                <main>
+                    <h1>Thousand</h1>
 
-            <section className="game-controls">
+                    <button type="button" onClick={openGame}>
+                        Новая партия
+                    </button>
+                </main>
+            );
 
-                <div>
-                    Round: {observation.roundNumber}
-                    {" · "}
-                    {phaseName}
-                </div>
-
-                {observation.phase === GAME_PHASES.WAITING && (<button type="button" onClick={game.start}>Начать партию</button>)}
-                {maxCutCount !== null && (
-                    <>
-                        <select aria-label="Количество снимаемых карт" value={Math.min(cutCount, maxCutCount)} onChange={event => setCutCount(Number(event.target.value))}>{Array.from({ length: maxCutCount },(_, index) => index + 1).map(count => (<option key={count} value={count}>{count}</option>))}</select>
-                        <button type="button" onClick={() => game.cut(Math.min(cutCount, maxCutCount))}>Снять колоду</button>
-                    </>
-                )}
-                {isBotCutting && (<button type="button" onClick={game.cutBot}>Снятие компьютером</button>)}
-                {canDeal && (<button type="button" onClick={game.deal}>Раздать карты</button>)}
-                {observation.phase === GAME_PHASES.DEALING && !canDeal && (<span>Карты розданы</span>)}
-                {error !== null && (<span role="alert">{error}</span>)}
-
-            </section>
-
-        </GameTable>
-    );
+        case "game":
+            return (
+                <GameScreen configuration={screen.configuration} design={design} onDesignChange={updateDesign} onExit={openMenu} />
+            );
+    }
 }

@@ -42,3 +42,6 @@ jobs:
 
       - name: Simulate games
         run: npm run simulate -- 1 100
+
+      - name: Build browser client
+        run: npm run build:web

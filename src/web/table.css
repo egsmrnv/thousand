@@ -204,3 +204,46 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
     .player-hand { width: calc(100% - 2 * var(--gutter) - 14px); }
     .settings-trigger { top: calc(var(--gutter) + 8px); right: calc(var(--gutter) + 8px); }
 }
+/* Temporary development controls. */
+/* Временное управление для разработки. */
+
+.game-controls {
+    position: absolute;
+    z-index: 2;
+    top: calc(var(--gutter) + 12px);
+    left: calc(var(--gutter) + 12px);
+
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+
+    max-width: calc(100% - 2 * var(--gutter) - 80px);
+    padding: 10px 14px;
+
+    background: var(--panel);
+    color: var(--ink);
+
+    border-radius: 12px;
+    font-size: 13px;
+}
+
+.game-controls button,
+.game-controls select {
+    font: inherit;
+    padding: 6px 12px;
+
+    color: var(--ink);
+    background: var(--track);
+
+    border: 0;
+    border-radius: 7px;
+}
+
+.game-controls button:hover {
+    background: var(--active);
+}
+
+.game-controls [role="alert"] {
+    color: #d95757;
+}

@@ -126,3 +126,85 @@ test("Browser controller rejects invalid opponent count", () => {
         opponents: ["aries"]
     }));
 });
+test("Browser observation remains a separate snapshot", () => {
+    const controller = createController();
+
+    controller.start();
+    controller.cut(1);
+
+    const before = controller.getObservation();
+
+    controller.deal();
+
+    const after = controller.getObservation();
+
+    assert.notEqual(before, after);
+    assert.equal(before.hand.length, 0);
+    assert.equal(after.hand.length, 7);
+});
+
+test("Browser controller supports two players", () => {
+    const controller = createGameController(
+        {
+            playerCount: 2,
+            opponents: ["aries"]
+        },
+        {
+            game: () => 0.99,
+            bots: () => 0.5
+        }
+    );
+
+    controller.start();
+    controller.cut(1);
+    controller.deal();
+
+    const observation = controller.getObservation();
+
+    assert.equal(observation.players.length, 2);
+    assert.equal(observation.hand.length, 10);
+
+    assert.ok(
+        observation.players.every(
+            player => player.handSize === 10
+        )
+    );
+});
+
+test("Browser controller supports four players", () => {
+    const controller = createGameController(
+        {
+            playerCount: 4,
+            opponents: ["aries", "taurus", "gemini"]
+        },
+        {
+            game: () => 0.99,
+            bots: () => 0.5
+        }
+    );
+
+    controller.start();
+    controller.cut(1);
+    controller.deal();
+
+    const observation = controller.getObservation();
+
+    assert.equal(observation.players.length, 4);
+
+    const activePlayers = observation.players.filter(
+        player => player.isActive
+    );
+
+    assert.equal(activePlayers.length, 3);
+
+    assert.ok(
+        activePlayers.every(player => player.handSize === 7)
+    );
+
+    const dealer = observation.players.find(
+        player => player.playerId === observation.dealerId
+    );
+
+    assert.equal(dealer.isActive, false);
+    assert.equal(dealer.handSize, 0);
+});

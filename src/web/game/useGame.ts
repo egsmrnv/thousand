@@ -1,0 +1,64 @@
+import { useState } from "react";
+
+import { createGameController } from "./controller.ts";
+import type { GameConfiguration } from "./types.ts";
+
+// ##############
+// React game session.
+// Игровая сессия React.
+// ##############
+
+/**
+ * Connects the local game controller to React.
+ * Связывает локальный игровой контроллер с React.
+ *
+ * (!) The complete GameState remains inside the controller.
+ * (!) Полное состояние партии остаётся внутри контроллера.
+ */
+export function useGame(configuration: GameConfiguration) {
+    const [controller] = useState(() => createGameController(configuration));
+    const [observation, setObservation] = useState(() => controller.getObservation());
+    const [error, setError] = useState<string | null>(null);
+
+    // ##############
+    // Observation synchronization.
+    // Синхронизация наблюдения.
+    // ##############
+
+    function refresh(): void {
+        setObservation(controller.getObservation());
+    }
+
+    /**
+     * Executes a command and updates the observation.
+     * Выполняет команду и обновляет наблюдение.
+     */
+    function execute(command: () => void): void {
+        try
+        {
+            command();
+            setError(null);
+        }
+        catch (cause) 
+        {
+            setError(cause instanceof Error ? cause.message : String(cause));
+        }
+        finally
+        {
+            refresh();
+        }
+    }
+
+    // ##############
+    // Public React game API.
+    // Публичный игровой API React.
+    // ##############
+    return {
+        observation,
+        error,
+        start: () => execute(() => controller.start()),
+        cut: (count: number) => execute(() => controller.cut(count)),
+        cutBot: () => execute(() => controller.cutBot()),
+        deal: () => execute(() => controller.deal())
+    };
+}

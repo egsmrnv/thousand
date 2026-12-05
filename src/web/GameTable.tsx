@@ -1,67 +1,81 @@
-import { useRef, useState } from "react";
-import type { CSSProperties, ReactElement } from "react";
-import { PlayingCard, suits } from "./PlayingCard.tsx";
-import type { CardFace } from "./PlayingCard.tsx";
+import { useState } from "react";
+import type { CSSProperties, ReactElement, ReactNode } from "react";
+
+import { GAME_PHASES, getCardId } from "thousand-game";
+import type { PlayerObservation } from "../bots/index.ts";
+
+import { PlayingCard } from "./PlayingCard.tsx";
 import { DesignSettings, readDesign, storeDesign } from "./DesignSettings.tsx";
+
+import { toCardFace } from "./game/card-adapter.ts";
+
 import "./table.css";
 
-// Static layout sample while the browser client is under construction.
-// Образец раскладки для вёрстки браузерного клиента.
-const hand: CardFace[] = [
-    { rank: "9", suit: suits.spade }, { rank: "J", suit: suits.spade },
-    { rank: "Q", suit: suits.heart }, { rank: "K", suit: suits.heart },
-    { rank: "10", suit: suits.clubs }, { rank: "K", suit: suits.diamonds },
-    { rank: "A", suit: suits.diamonds }
-];
+// ##############
+// Hidden opponent hand.
+// Закрытая рука соперника.
+// ##############
 
-function HiddenHand({ seat }: { seat: "left" | "right" }): ReactElement {
-    return <div className={`hidden-hand ${seat}`} role="img" aria-label="Закрытая рука соперника, семь карт">
-        {hand.map((_, i) => <span key={i} aria-hidden="true" className="card-back"
-            style={{ "--offset": i - 3 } as CSSProperties} />)}
-    </div>;
+function HiddenHand({ seat, count }: { seat: "left" | "right"; count: number; }): ReactElement {
+    return (
+        <div className={`hidden-hand ${seat}`} role="img" aria-label={`Закрытая рука соперника: ${count} карт`}>
+            {Array.from({ length: count }, (_, index) => (<span key={index} aria-hidden="true" className="card-back" style={{ "--offset": index - (count - 1) / 2 } as CSSProperties} />))}
+        </div>
+    );
 }
 
-export function GameTable(): ReactElement {
+// ##############
+// Game table properties.
+// Свойства игрового стола.
+// ##############
+
+type GameTableProps = {
+    readonly observation: PlayerObservation;
+    readonly children?: ReactNode;
+};
+
+// ##############
+// Game table.
+// Игровой стол.
+// ##############
+
+export function GameTable({observation, children}: GameTableProps): ReactElement {
     const [design, setDesign] = useState(readDesign);
-    const [cards, setCards] = useState(hand);
-    const [center, setCenter] = useState<CardFace>({ rank: "A", suit: suits.heart });
-    const [pending, setPending] = useState<CardFace | null>(null);
-    const pointerType = useRef("");
+    const opponents = observation.players.filter(player => player.playerId !== observation.playerId);
+    const cards = observation.hand;
 
-    function chooseCard(card: CardFace, touch: boolean): void {
-        if (touch && pending !== card) {
-            setPending(card);
-            return;
-        }
-        setCenter(card);
-        setCards(current => current.filter(item => item !== card));
-        setPending(null);
-    }
+    const isCuttingOrBeforeDeal = observation.phase === GAME_PHASES.CUTTING || (observation.phase === GAME_PHASES.DEALING && observation.players.every(player => player.handSize === 0));
+    const centerCard = isCuttingOrBeforeDeal ? observation.cutting.revealedCard : observation.currentTrick.at(-1)?.card ?? null;
 
-    return <main className="game-table" data-table-theme={design.theme} data-felt={design.felt}
-        aria-label="Игровой стол" onPointerDown={event => {
-            if (event.target instanceof Element && !event.target.closest(".hand-slot")) setPending(null);
-        }}>
-        <div className="layout" data-theme={design.deck === "auto" ? design.theme : design.deck}>
-            <HiddenHand seat="left" />
-            <HiddenHand seat="right" />
-            <section className="center-stack" aria-label="Колода в центре">
-                <span className="card-back" aria-hidden="true" />
-                <span className="card-back" aria-hidden="true" />
-                <PlayingCard {...center} style={design.style} />
-            </section>
-            <section className="player-hand" aria-label="Ваша рука">
-                {cards.map(card => <button type="button" className="hand-slot" key={`${card.rank}-${card.suit.name}`}
-                    aria-label={`${card.rank} · ${card.suit.name}`} aria-pressed={pending === card}
-                    onPointerDown={event => { pointerType.current = event.pointerType; }}
-                    onClick={event => chooseCard(card, event.detail > 0 && pointerType.current === "touch")}>
-                    <PlayingCard {...card} style={design.style} compact />
-                </button>)}
-            </section>
-        </div>
-        <DesignSettings design={design} onChange={next => {
-            setDesign(next);
-            storeDesign(next);
-        }} />
-    </main>;
+    return (
+        <main className="game-table" data-table-theme={design.theme} data-felt={design.felt} aria-label="Игровой стол">
+            <div className="layout" data-theme={ design.deck === "auto" ? design.theme : design.deck }>
+                <HiddenHand seat="left" count={opponents[0]?.handSize ?? 0} />
+                <HiddenHand seat="right" count={opponents[1]?.handSize ?? 0}/>
+
+                <section className="center-stack" aria-label="Карты в центре стола">
+                    {observation.phase !== GAME_PHASES.WAITING && (
+                        <>
+                            <span className="card-back" aria-hidden="true"/>
+                            <span className="card-back" aria-hidden="true"/>
+                            {centerCard !== null ? (<PlayingCard {...toCardFace(centerCard)} style={design.style} />) : (<span className="card-back" aria-hidden="true" />)}
+                        </>
+                    )}
+                </section>
+
+                <section className="player-hand" aria-label="Ваша рука">
+                    {cards.map(card => (
+                        <div className="hand-slot" key={getCardId(card)}>
+                            <PlayingCard {...toCardFace(card)} style={design.style} compact />
+                        </div>
+                    ))}
+                </section>
+
+            </div>
+
+            {children}
+
+            <DesignSettings design={design} onChange={next => { setDesign(next); storeDesign(next); }}/>
+        </main>
+    );
 }

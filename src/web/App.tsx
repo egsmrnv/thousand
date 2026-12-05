@@ -1,5 +1,21 @@
+import { useState } from "react";
 import type { ReactElement } from "react";
+
+import { GAME_PHASES } from "thousand-game";
+
 import { GameTable } from "./GameTable.tsx";
+import { useGame } from "./game/useGame.ts";
+import type { GameConfiguration } from "./game/types.ts";
+
+// ##############
+// Temporary game configuration.
+// Временная конфигурация партии.
+// ##############
+
+const configuration: GameConfiguration = {
+    playerCount: 3,
+    opponents: ["aries", "taurus"]
+};
 
 // ##############
 // Browser application.
@@ -7,5 +23,43 @@ import { GameTable } from "./GameTable.tsx";
 // ##############
 
 export function App(): ReactElement {
-    return <GameTable />;
+    const game = useGame(configuration);
+    const { observation, error } = game;
+
+    const [cutCount, setCutCount] = useState(12);
+    const phaseName = Object.entries(GAME_PHASES).find(([, value]) => value === observation.phase)?.[0];
+
+    const canDeal = observation.phase === GAME_PHASES.DEALING && observation.players.every(player => player.handSize === 0);
+    const maxCutCount = observation.actions.maxCutCount;
+    const isBotCutting = observation.phase === GAME_PHASES.CUTTING && observation.currentPlayerId !== null && observation.currentPlayerId !== observation.playerId;
+
+    return (
+        <GameTable observation={observation}>
+
+            {/* Temporary controls. / Временное управление. */}
+
+            <section className="game-controls">
+
+                <div>
+                    Round: {observation.roundNumber}
+                    {" · "}
+                    {phaseName}
+                </div>
+
+                {observation.phase === GAME_PHASES.WAITING && (<button type="button" onClick={game.start}>Начать партию</button>)}
+                {maxCutCount !== null && (
+                    <>
+                        <select aria-label="Количество снимаемых карт" value={Math.min(cutCount, maxCutCount)} onChange={event => setCutCount(Number(event.target.value))}>{Array.from({ length: maxCutCount },(_, index) => index + 1).map(count => (<option key={count} value={count}>{count}</option>))}</select>
+                        <button type="button" onClick={() => game.cut(Math.min(cutCount, maxCutCount))}>Снять колоду</button>
+                    </>
+                )}
+                {isBotCutting && (<button type="button" onClick={game.cutBot}>Снятие компьютером</button>)}
+                {canDeal && (<button type="button" onClick={game.deal}>Раздать карты</button>)}
+                {observation.phase === GAME_PHASES.DEALING && !canDeal && (<span>Карты розданы</span>)}
+                {error !== null && (<span role="alert">{error}</span>)}
+
+            </section>
+
+        </GameTable>
+    );
 }

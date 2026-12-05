@@ -1,0 +1,164 @@
+/* ############## */
+/* Game setup screens. */
+/* Экраны настройки партии. */
+/* ############## */
+
+.setup-screen {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+
+    min-height: 100svh;
+    padding: 80px 24px 40px;
+}
+
+.setup-panel {
+    position: relative;
+
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+
+    width: min(100%, 580px);
+    padding: clamp(18px, 4vw, 32px);
+
+    color: var(--ink);
+    background: var(--panel);
+
+    border: 1px solid var(--seam);
+    border-radius: 20px;
+
+    box-shadow: 0 12px 36px #081e1935;
+}
+
+.setup-header h1 {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 600;
+}
+
+.setup-header p {
+    margin: 6px 0 0;
+    font-size: 14px;
+    opacity: .65;
+}
+
+.setup-group {
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    border: none;
+}
+
+.setup-group legend {
+    margin-bottom: 10px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+/* ############## */
+/* Rule options. */
+/* Настройки правил. */
+/* ############## */
+
+.rule-option {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+
+    padding: 12px 0;
+
+    border-bottom: 1px solid
+        color-mix(in srgb, var(--ink) 9%, transparent);
+
+    cursor: pointer;
+}
+
+.rule-description {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.rule-description strong {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.rule-description small {
+    font-size: 12px;
+    opacity: .7;
+}
+
+.rule-option input {
+    flex-shrink: 0;
+
+    width: 20px;
+    height: 20px;
+
+    accent-color: var(--accent);
+}
+
+.rule-option:has(input:disabled) {
+    opacity: .45;
+    cursor: default;
+}
+
+/* ############## */
+/* Setup navigation. */
+/* Навигация настройки партии. */
+/* ############## */
+
+.setup-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.setup-actions > button {
+    flex: 1;
+}
+
+.setup-button {
+    min-height: 44px;
+    padding: 10px 16px;
+
+    color: var(--ink);
+    background: var(--track);
+
+    border: 1px solid transparent;
+    border-radius: 10px;
+}
+
+.setup-button:hover:not(:disabled) {
+    background: var(--active);
+}
+
+.setup-button.primary {
+    background: var(--accent);
+    color: white;
+}
+
+.game-table[data-table-theme="dark"]
+.setup-button.primary {
+    color: #141616;
+}
+
+.setup-button.primary:hover:not(:disabled) {
+    filter: brightness(1.1);
+}
+
+.setup-button:disabled {
+    opacity: .4;
+    cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+    .setup-screen {
+        padding-inline: 14px;
+    }
+
+    .setup-panel {
+        border-radius: 16px;
+    }
+}

@@ -40,3 +40,13 @@ export type GameController = {
 
     readonly deal: () => void;
 };
+
+// ##############
+// Game setup draft.
+// Настройки будущей партии.
+// ##############
+
+export type GameSetup = {
+    readonly playerCount: 2 | 3 | 4;
+    readonly rules: Readonly<GameRules>;
+};

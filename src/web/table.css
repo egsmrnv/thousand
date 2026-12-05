@@ -3,15 +3,28 @@ body { margin: 0; font: 500 16px/1.4 Quicksand, system-ui, sans-serif; }
 button, input { font: inherit; }
 button { cursor: pointer; }
 .icon { display: block; width: 22px; height: 22px; }
+[data-felt="green"] { --pigment: #479878; }
+[data-felt="teal"] { --pigment: #40a8ab; }
+[data-felt="blue"] { --pigment: #548bc0; }
+[data-felt="violet"] { --pigment: #9c74c7; }
+[data-felt="red"] { --pigment: #c46670; }
+[data-felt="orange"] { --pigment: #cd8450; }
+[data-felt="gold"] { --pigment: #bd9b40; }
+[data-felt="neutral"] { --pigment: #92918e; }
+
 .game-table {
-    --felt-light: #347763;
-    --felt-mid: #185c4d;
-    --felt-edge: #104437;
-    --seam: #c4dfbf40;
-    --panel: #faf8f0;
-    --ink: #193e32;
-    --track: #e7e9de;
-    --active: #fffef9;
+    -webkit-user-select: none;
+    user-select: none;
+    --felt-light: color-mix(in srgb, var(--pigment) 30%, black);
+    --felt-mid: color-mix(in srgb, var(--pigment) 23%, black);
+    --felt-edge: color-mix(in srgb, var(--pigment) 17%, black);
+    --accent: color-mix(in srgb, var(--pigment) 80%, black);
+    --highlight: color-mix(in srgb, var(--pigment) 60%, white);
+    --seam: color-mix(in srgb, var(--highlight) 32%, transparent);
+    --panel: color-mix(in srgb, var(--pigment) 5%, #faf9f5);
+    --ink: color-mix(in srgb, var(--pigment) 32%, #141616);
+    --track: color-mix(in srgb, var(--pigment) 12%, #efeeeb);
+    --active: color-mix(in srgb, var(--pigment) 9%, white);
     --gutter: clamp(12px, 2.2vmin, 26px);
     position: relative;
     min-height: 100svh;
@@ -21,19 +34,28 @@ button { cursor: pointer; }
 }
 .game-table[data-table-theme="dark"] {
     color-scheme: dark;
-    --felt-light: #273d39;
-    --felt-mid: #182d29;
-    --felt-edge: #10201d;
-    --seam: #c1d2bd2e;
-    --panel: #28322d;
-    --ink: #f3f3e9;
-    --track: #1e2823;
-    --active: #415248;
+    --felt-light: color-mix(in srgb, var(--pigment) 13%, #050606);
+    --felt-mid: color-mix(in srgb, var(--pigment) 9%, #030404);
+    --felt-edge: color-mix(in srgb, var(--pigment) 6%, #020303);
+    --accent: var(--highlight);
+    --panel: color-mix(in srgb, var(--pigment) 13%, #212121);
+    --ink: #f3f3ed;
+    --track: color-mix(in srgb, var(--pigment) 8%, #181818);
+    --active: color-mix(in srgb, var(--pigment) 28%, #313131);
 }
+.game-table[data-felt="neutral"][data-table-theme="light"] {
+    --felt-light: #eeede9;
+    --felt-mid: #dfdfdb;
+    --felt-edge: #cccdca;
+    --seam: #51514f40;
+    --highlight: #767572;
+}
+.game-table[data-table-theme="light"] .swatches [data-felt="neutral"] { --pigment: #e5e4df; }
+.game-table[data-table-theme="dark"] .swatches [data-felt="neutral"] { --pigment: #323234; }
 .game-table::before, .game-table::after { content: ""; position: absolute; pointer-events: none; }
 .game-table::before {
     inset: 0;
-    opacity: .14;
+    opacity: .045;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.77' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' d='M0 0h160v160H0z'/%3E%3C/svg%3E");
 }
 .game-table::after { inset: var(--gutter); border: 1px solid var(--seam); border-radius: clamp(18px, 3vw, 44px); }
@@ -80,10 +102,54 @@ button { cursor: pointer; }
     left: 50%;
     top: 81%;
     transform: translate(-50%, -50%);
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+    display: flex;
+    justify-content: center;
+    --gap: clamp(3px, .75vw, 12px);
     width: min(87vw, 91svh, 790px);
-    gap: clamp(3px, .75vw, 12px);
+    gap: var(--gap);
+}
+.player-hand::before {
+    content: "";
+    position: absolute;
+    inset: 65% 14% -35%;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(ellipse, color-mix(in srgb, var(--highlight) 24%, transparent), transparent 72%);
+}
+
+/* The slot stays under the pointer while its card lifts. */
+/* Область наведения остаётся на месте, пока карта поднимается. */
+.hand-slot {
+    position: relative;
+    width: calc((100% - 6 * var(--gap)) / 7);
+    padding: 0;
+    border: 0;
+    border-radius: 8% / 5.72%;
+    background: transparent;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+.hand-slot .playing-card {
+    transform: var(--lift, none);
+    filter: brightness(var(--brightness, 1));
+    transition: transform 160ms ease-out, box-shadow 160ms ease-out, filter 160ms ease-out;
+}
+.player-hand {
+    --raised: translateY(-8%) scale(1.055);
+    --halo: inset 0 1px 1px var(--bevel), 0 0 0 1px var(--highlight),
+        0 0 16px color-mix(in srgb, var(--highlight) 52%, transparent), 0 9px 14px #0005;
+}
+.hand-slot:is([aria-pressed="true"], :focus-visible) { --lift: var(--raised); z-index: 1; }
+.hand-slot:is([aria-pressed="true"], :focus-visible) .playing-card { box-shadow: var(--halo); }
+.player-hand:has(.hand-slot:is([aria-pressed="true"], :focus-visible)) .hand-slot:not([aria-pressed="true"], :focus-visible) { --brightness: .78; }
+@media (hover: hover) and (pointer: fine) {
+    .hand-slot:hover { --lift: var(--raised); z-index: 1; }
+    .hand-slot:hover .playing-card { box-shadow: var(--halo); }
+    .player-hand:has(.hand-slot:hover) .hand-slot:not(:hover, [aria-pressed="true"], :focus-visible) { --brightness: .78; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .player-hand { --raised: none; }
+    .hand-slot .playing-card { transition: none; }
 }
 .settings-trigger, .design-settings header button {
     display: grid;
@@ -98,10 +164,10 @@ button { cursor: pointer; }
     top: calc(var(--gutter) + 12px);
     right: calc(var(--gutter) + 12px);
     color: #fffcf1;
-    background: #092f2580;
+    background: color-mix(in srgb, var(--pigment) 34%, #101010);
     border: 1px solid #e5efdd57;
 }
-.settings-trigger:hover { background: #123a2f; }
+.settings-trigger:hover { background: color-mix(in srgb, var(--pigment) 52%, #101010); }
 .design-settings {
     position: fixed;
     inset: calc(var(--gutter) + 62px) calc(var(--gutter) + 12px) auto auto;
@@ -125,8 +191,13 @@ button { cursor: pointer; }
 .segments label { flex: 1 1 0; position: relative; text-align: center; font-size: 14px; cursor: pointer; }
 .segments input { position: absolute; opacity: 0; }
 .segments span { display: block; padding: 8px 2px; border-radius: 7px; }
-.segments input:checked + span { background: var(--active); box-shadow: 0 1px 4px #001a0f29; }
-button:focus-visible, .segments input:focus-visible + span { outline: 3px solid #60b6a3; outline-offset: 2px; }
+.segments input:checked + span { background: var(--active); box-shadow: inset 0 -2px var(--accent); }
+.swatches { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.swatches label { position: relative; display: grid; place-items: center; height: 37px; cursor: pointer; }
+.swatches input { position: absolute; opacity: 0; }
+.swatches span { width: 23px; height: 23px; background: var(--pigment); border: 1px solid #80808066; border-radius: 50%; }
+.swatches input:checked + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+button:focus-visible, .design-choice input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 600px) and (orientation: portrait) {
     .hidden-hand { top: 23%; --width: 11vw; }
     .center-stack { width: min(28vw, 18svh); }

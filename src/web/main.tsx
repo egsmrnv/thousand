@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { CSSProperties, ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { PlayingCard, suits } from "./PlayingCard.tsx";
@@ -24,17 +24,40 @@ function HiddenHand({ seat }: { seat: "left" | "right" }): ReactElement {
 
 function GameTable(): ReactElement {
     const [design, setDesign] = useState(readDesign);
-    return <main className="game-table" data-table-theme={design.theme} aria-label="Игровой стол">
+    const [cards, setCards] = useState(hand);
+    const [center, setCenter] = useState<CardFace>({ rank: "A", suit: suits.heart });
+    const [pending, setPending] = useState<CardFace | null>(null);
+    const pointerType = useRef("");
+
+    function chooseCard(card: CardFace, touch: boolean): void {
+        if (touch && pending !== card) {
+            setPending(card);
+            return;
+        }
+        setCenter(card);
+        setCards(current => current.filter(item => item !== card));
+        setPending(null);
+    }
+
+    return <main className="game-table" data-table-theme={design.theme} data-felt={design.felt}
+        aria-label="Игровой стол" onPointerDown={event => {
+            if (event.target instanceof Element && !event.target.closest(".hand-slot")) setPending(null);
+        }}>
         <div className="layout" data-theme={design.deck === "auto" ? design.theme : design.deck}>
             <HiddenHand seat="left" />
             <HiddenHand seat="right" />
             <section className="center-stack" aria-label="Колода в центре">
                 <span className="card-back" aria-hidden="true" />
                 <span className="card-back" aria-hidden="true" />
-                <PlayingCard rank="A" suit={suits.heart} style={design.style} />
+                <PlayingCard {...center} style={design.style} />
             </section>
             <section className="player-hand" aria-label="Ваша рука">
-                {hand.map(card => <PlayingCard key={`${card.rank}-${card.suit.name}`} {...card} style={design.style} compact />)}
+                {cards.map(card => <button type="button" className="hand-slot" key={`${card.rank}-${card.suit.name}`}
+                    aria-label={`${card.rank} · ${card.suit.name}`} aria-pressed={pending === card}
+                    onPointerDown={event => { pointerType.current = event.pointerType; }}
+                    onClick={event => chooseCard(card, event.detail > 0 && pointerType.current === "touch")}>
+                    <PlayingCard {...card} style={design.style} compact />
+                </button>)}
             </section>
         </div>
         <DesignSettings design={design} onChange={next => {

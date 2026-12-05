@@ -3,19 +3,27 @@ import { Icon } from "./PlayingCard.tsx";
 import type { CardStyle } from "./PlayingCard.tsx";
 
 export type Theme = "light" | "dark";
+const felts = [
+    ["green", "Зелёный"], ["teal", "Бирюзовый"], ["blue", "Синий"],
+    ["violet", "Фиолетовый"], ["red", "Красный"], ["orange", "Оранжевый"],
+    ["gold", "Жёлтый"], ["neutral", "Белый / графитовый"]
+] as const;
+
 export interface Design {
+    felt: typeof felts[number][0];
     theme: Theme;
     deck: Theme | "auto";
     style: CardStyle;
 }
 
 const storageKey = "thousand.table.design";
-const defaultDesign: Design = { theme: "light", deck: "auto", style: "outline" };
+const defaultDesign: Design = { felt: "green", theme: "light", deck: "auto", style: "outline" };
 
 export function readDesign(): Design {
     try {
         const value = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
         return {
+            felt: felts.find(([id]) => id === value?.felt)?.[0] ?? defaultDesign.felt,
             theme: value?.theme === "dark" ? "dark" : "light",
             deck: value?.deck === "light" || value?.deck === "dark" ? value.deck : "auto",
             style: value?.style === "filled" ? "filled" : "outline"
@@ -62,6 +70,14 @@ export function DesignSettings({ design, onChange }: { design: Design; onChange:
             </header>
             <Choice<Theme> label="Тема стола" value={design.theme} options={[["light", "День"], ["dark", "Ночь"]]}
                 onChange={theme => onChange({ ...design, theme })} />
+            <fieldset className="design-choice">
+                <legend>Цвет сукна</legend>
+                <div className="swatches">{felts.map(([id, name]) => <label key={id} data-felt={id} title={name}>
+                    <input type="radio" name="felt" aria-label={name} checked={design.felt === id}
+                        onChange={() => onChange({ ...design, felt: id })} />
+                    <span aria-hidden="true" />
+                </label>)}</div>
+            </fieldset>
             <Choice<Design["deck"]> label="Тема колоды" value={design.deck} options={[["auto", "Как у стола"], ["light", "День"], ["dark", "Ночь"]]}
                 onChange={deck => onChange({ ...design, deck })} />
             <Choice<CardStyle> label="Стиль мастей" value={design.style} options={[["outline", "Контур"], ["filled", "Заливка"]]}

@@ -25,7 +25,7 @@ Pass the terminal to the named player before pressing Enter to view their hand. 
 
 ### Browser table
 
-Run `npm ci` and `npm run web`, then open the local URL printed in the terminal. The [table prototype](./src/web) shows compact faces in your hand, plain backs for opponents and a large face on the center stack. Design settings let you choose day or night for the table, match the deck to the table or set it independently, and switch between outline and filled suits. The browser remembers these choices. The layout uses sample cards.
+Run `npm ci` and `npm run web`, then open the local URL printed in the terminal. The [table prototype](./src/web) shows compact faces in your hand, plain backs for opponents and a large face on the center stack. Design settings let you choose day or night for the table, match the deck to the table or set it independently, and switch between outline and filled suits. The browser remembers these choices. Each felt color sets the interface accent. The neutral felt is off-white by day and charcoal by night. In the sample hand, click a card to move it to the center. On a touchscreen, tap to highlight and tap the same card again to confirm.
 
 The [development card studio](./tools/card-studio) runs separately with `npm run web:studio`. It previews 24-, 36- and 52-card decks and custom ranks and suits using the shared [PlayingCard component](./src/web/PlayingCard.tsx) and [local icons and font](./src/web/public/assets). Only the table ships with `npm run build:web`.
 
@@ -172,7 +172,7 @@ npm run cli
 
 ### Игровой стол в браузере
 
-Выполните `npm ci` и `npm run web`, затем откройте локальный адрес из терминала. На [прототипе стола](./src/web) в руке видны компактные карты, у соперников — однотонные рубашки, в центре — стопка с крупной открытой картой. В настройках оформления можно выбрать день или ночь для стола, привязать тему колоды к столу или задать её отдельно, переключить контур и заливку мастей. Браузер запоминает выбор. Для вёрстки используется демонстрационная раскладка.
+Выполните `npm ci` и `npm run web`, затем откройте локальный адрес из терминала. На [прототипе стола](./src/web) в руке видны компактные карты, у соперников — однотонные рубашки, в центре — стопка с крупной открытой картой. В настройках оформления можно выбрать день или ночь для стола, привязать тему колоды к столу или задать её отдельно, переключить контур и заливку мастей. Браузер запоминает выбор. Цвет сукна задаёт акцент интерфейса. У нейтрального сукна дневной вариант молочно-белый, ночной — графитовый. В демонстрационной руке щелчок мыши переносит карту в центр. На сенсорном экране первое касание подсвечивает карту, повторное касание той же карты подтверждает выбор.
 
 [Технический конструктор карт](./tools/card-studio) запускается отдельно командой `npm run web:studio`. В нём можно посмотреть колоды на 24, 36 и 52 карты и ввести свой ранг и масть. Конструктор использует общий [компонент PlayingCard](./src/web/PlayingCard.tsx) и [локальные иконки и шрифт](./src/web/public/assets). Команда `npm run build:web` собирает только игровой стол.
 

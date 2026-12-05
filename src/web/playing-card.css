@@ -7,18 +7,20 @@
 }
 
 :root, [data-theme="light"] {
-    --face: linear-gradient(145deg, #fffcf4 0%, #f7f2e8 68%, #f0eadf);
-    --back: linear-gradient(145deg, #e4decf, #d6cfbd);
-    --edge: #c4beb0;
-    --bevel: #fffef9;
+    --face: linear-gradient(145deg, #fdfdfc, #f8f8f7 72%, #f5f5f4);
+    --face-red: linear-gradient(145deg, #fffcfb, #fbf6f5 72%, #f8f2f1);
+    --back: linear-gradient(145deg, #e5e5e3, #dededc);
+    --edge: #c7c7c4;
+    --bevel: #fff;
     --card-ink: #202e2a;
     --red: #bd2d3a;
 }
 [data-theme="dark"] {
-    --face: linear-gradient(145deg, #39413f, #292f2e 72%, #242928);
-    --back: linear-gradient(145deg, #2a302e, #1f2423);
-    --edge: #191f1d;
-    --bevel: #69736c;
+    --face: linear-gradient(145deg, #383839, #343435 72%, #313132);
+    --face-red: linear-gradient(145deg, #3c3737, #373232 72%, #343030);
+    --back: linear-gradient(145deg, #2c2c2d, #272728);
+    --edge: #222223;
+    --bevel: #585859;
     --card-ink: #f6f2e5;
     --red: #ff8790;
 }
@@ -34,4 +36,5 @@
     font-family: Quicksand, system-ui, sans-serif;
     font-weight: 500;
 }
+.playing-card[data-ink="red"] { background: var(--face-red); }
 [data-ink="red"] { color: var(--red); }

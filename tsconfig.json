@@ -3,9 +3,10 @@
     "target": "ES2022",
     "module": "NodeNext",
     "strict": true,
+    "jsx": "react-jsx",
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "types": ["node"]
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "tools/card-studio"]
 }

@@ -23,6 +23,12 @@ Choose **4. Play against computer opponents** for one human and up to three bots
 
 Pass the terminal to the named player before pressing Enter to view their hand. To check the handoff, enable **Always reveal talon** in settings, start a two-player game and pass at the first bid. When both players have seen the selected talon, press Enter. The next screen should name the winning bidder. Their hand appears after they take the terminal and press Enter.
 
+### Browser table
+
+Run `npm ci` and `npm run web`, then open the local URL printed in the terminal. The [table prototype](./src/web) shows compact faces in your hand, plain backs for opponents and a large face on the center stack. Design settings let you choose day or night for the table, match the deck to the table or set it independently, and switch between outline and filled suits. The browser remembers these choices. The layout uses sample cards.
+
+The [development card studio](./tools/card-studio) runs separately with `npm run web:studio`. It previews 24-, 36- and 52-card decks and custom ranks and suits using the shared [PlayingCard component](./src/web/PlayingCard.tsx) and [local icons and font](./src/web/public/assets). Only the table ships with `npm run build:web`.
+
 ### How a game works
 
 At tables of three or four, three players take part in each deal. At a four-player table the dealer sits out and scores from the original talon. Each active player gets seven cards. Bidding starts at 100. The winner takes the three-card talon, gives one card to each opponent and sets a contract. Eight tricks follow. Cards are worth 120 points in total, and declared marriages earn bonuses.
@@ -90,7 +96,7 @@ as part of v0.3.0.
 | v0.2.0 | Console Edition | CLI, Hot Seat multiplayer, English and Russian localization | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.2.0) |
 | v0.3.0 | Computer Opponents | Computer players, decision algorithms, strategies and difficulty levels | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.3.0) |
 | v0.4.0 | Browser Edition | React-based browser client and interactive game interface | In development |
-| v0.5.0 | Visual Design | Custom SVG playing cards, visual identity and animations | Planned |
+| v0.5.0 | Visual Design | Custom SVG playing cards, visual identity and animations | Table and deck themes prototyped |
 | v0.6.0 | Multiplayer | Game server, online rooms and state synchronization | Planned |
 | v0.9.0 | Beta | Comprehensive testing, optimization and bug fixes | Planned |
 | v1.0.0 | Release | First stable public release | Planned |
@@ -164,6 +170,12 @@ npm run cli
 
 Передайте терминал указанному игроку. Он нажимает Enter и видит свою руку. Чтобы проверить передачу после открытого прикупа, включите **Всегда показывать прикуп**, начните партию вдвоём и спасуйте на первой ставке. Когда оба игрока увидят выбранный прикуп, нажмите Enter. На следующем экране должно появиться имя победителя торгов. Его рука откроется после того, как он получит терминал и сам нажмёт Enter.
 
+### Игровой стол в браузере
+
+Выполните `npm ci` и `npm run web`, затем откройте локальный адрес из терминала. На [прототипе стола](./src/web) в руке видны компактные карты, у соперников — однотонные рубашки, в центре — стопка с крупной открытой картой. В настройках оформления можно выбрать день или ночь для стола, привязать тему колоды к столу или задать её отдельно, переключить контур и заливку мастей. Браузер запоминает выбор. Для вёрстки используется демонстрационная раскладка.
+
+[Технический конструктор карт](./tools/card-studio) запускается отдельно командой `npm run web:studio`. В нём можно посмотреть колоды на 24, 36 и 52 карты и ввести свой ранг и масть. Конструктор использует общий [компонент PlayingCard](./src/web/PlayingCard.tsx) и [локальные иконки и шрифт](./src/web/public/assets). Команда `npm run build:web` собирает только игровой стол.
+
 ### Как проходит партия
 
 За столом на трёх или четырёх человек в каждой раздаче играют трое. За столом на четверых сдающий пропускает розыгрыш и получает очки за исходный прикуп. Каждому активному игроку раздают по семь карт. Торги начинаются со 100. Победитель забирает три карты прикупа, отдаёт по одной каждому сопернику и объявляет заказ. Затем играют восемь взяток. Карты в сумме стоят 120 очков, а объявленные марьяжи приносят бонусы.
@@ -232,7 +244,7 @@ npm run simulate -- 1 10
 | v0.2.0 | Console Edition | CLI, локальная игра Hot Seat, русский и английский языки | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.2.0) |
 | v0.3.0 | Computer Opponents | Компьютерные соперники, алгоритмы принятия решений, стратегии и уровни сложности | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.3.0) |
 | v0.4.0 | Browser Edition | Браузерный клиент на React и интерактивный игровой интерфейс | В разработке |
-| v0.5.0 | Visual Design | Собственные SVG-карты, визуальный стиль и анимации | Запланировано |
+| v0.5.0 | Visual Design | Собственные SVG-карты, визуальный стиль и анимации | Прототип тем стола и колоды |
 | v0.6.0 | Multiplayer | Игровой сервер, сетевые комнаты и синхронизация состояния | Запланировано |
 | v0.9.0 | Beta | Комплексное тестирование, оптимизация и исправление ошибок | Запланировано |
 | v1.0.0 | Release | Первая стабильная публичная версия | Запланировано |

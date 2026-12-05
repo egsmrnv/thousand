@@ -1,0 +1,37 @@
+@font-face {
+    font-family: Quicksand;
+    src: url("/assets/quicksand-latin-500.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+}
+
+:root, [data-theme="light"] {
+    --face: linear-gradient(145deg, #fffcf4 0%, #f7f2e8 68%, #f0eadf);
+    --back: linear-gradient(145deg, #e4decf, #d6cfbd);
+    --edge: #c4beb0;
+    --bevel: #fffef9;
+    --card-ink: #202e2a;
+    --red: #bd2d3a;
+}
+[data-theme="dark"] {
+    --face: linear-gradient(145deg, #39413f, #292f2e 72%, #242928);
+    --back: linear-gradient(145deg, #2a302e, #1f2423);
+    --edge: #191f1d;
+    --bevel: #69736c;
+    --card-ink: #f6f2e5;
+    --red: #ff8790;
+}
+.playing-card {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    aspect-ratio: 5 / 7;
+    background: var(--face);
+    border: 1px solid var(--edge);
+    border-radius: 8% / 5.72%;
+    color: var(--card-ink);
+    font-family: Quicksand, system-ui, sans-serif;
+    font-weight: 500;
+}
+[data-ink="red"] { color: var(--red); }

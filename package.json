@@ -12,10 +12,20 @@
     "simulate": "node scripts/simulate.mjs",
     "cli": "node src/cli/index.ts",
     "simulate:bots": "node scripts/simulate-bots.mjs",
-    "evaluate:bots": "node scripts/evaluate-strategies.mjs"
+    "evaluate:bots": "node scripts/evaluate-strategies.mjs",
+    "web": "vite src/web",
+    "build:web": "vite build src/web --base ./",
+    "web:studio": "vite tools/card-studio --port 5174"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
-    "typescript": "6.0.3"
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "6.0.3",
+    "vite": "^8.4.1"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

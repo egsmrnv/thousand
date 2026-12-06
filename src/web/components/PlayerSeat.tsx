@@ -19,7 +19,7 @@ type PlayerSeatProps = {
 export function PlayerSeat({ player, children }: PlayerSeatProps): ReactElement {
 
     return (
-        <section className={`player-seat seat-${player.seat}`} data-current={player.isCurrent} data-active={player.isActive} data-human={player.isHuman} data-winner={player.isWinner} aria-label={player.name}>
+        <section className={`player-seat seat-${player.seat}`} data-current={player.isCurrent} data-active={player.isActive} data-human={player.isHuman} data-winner={player.isWinner} aria-label={player.name} data-passed={player.hasPassed} data-bidder={player.isHighestBidder}>
             <div className="seat-info">
                 <div className="seat-avatar" aria-hidden="true">{player.symbol}</div>
                 <div className="seat-details">
@@ -31,6 +31,8 @@ export function PlayerSeat({ player, children }: PlayerSeatProps): ReactElement 
                     {!player.isActive && (<span>Вне розыгрыша</span>)}
                     {player.isCurrent && (<span>Ход</span>)}
                     {player.isWinner && (<span>Победитель</span>)}
+                    {player.isHighestBidder && (<span>Лидер торгов</span>)}
+                    {player.hasPassed && (<span>Пас</span>)}
                 </div>
             </div>
             {children}

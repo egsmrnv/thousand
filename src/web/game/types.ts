@@ -23,18 +23,31 @@ export type GameRandomSources = {
 };
 
 // ##############
+// Bid challenge result.
+// Результат оспаривания ставки.
+// ##############
+
+export type BidChallengeResult = {
+    readonly bidderId: number;
+    readonly challengerId: number;
+    readonly amount: number;
+    readonly confirmed: boolean;
+};
+
+// ##############
 // Browser table observation.
 // Наблюдение браузерного стола.
 // ##############
 
 export type TableObservation = PlayerObservation & {
     readonly deckCount: number;
-
     readonly talonCounts: readonly [number, number];
-
     readonly selectedTalonIndex: 0 | 1 | null;
 
     readonly handReviewPlayerId: number | null;
+
+    readonly challengePlayerId: number | null;
+    readonly lastChallenge: BidChallengeResult | null;
 };
 
 // ##############
@@ -57,6 +70,13 @@ export type GameController = {
 
     readonly reviewHand: (redeal: boolean) => void;
     readonly reviewBot: () => void;
+
+    readonly raise: (amount: number) => void;
+    readonly pass: () => void;
+    readonly bidBot: () => void;
+
+    readonly challenge: (check: boolean) => void;
+    readonly challengeBot: () => void;
 };
 
 // ##############

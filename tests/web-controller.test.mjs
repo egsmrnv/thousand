@@ -379,3 +379,122 @@ test("Hand review rejects a disabled redeal", () => {
     assert.throws(() => controller.reviewHand(true));
     assert.equal(controller.getObservation().handReviewPlayerId, 0);
 });
+function raisingStrategy(observation, profile, stage) {
+    if (stage !== "turn")
+        return { kind: "skip" };
+
+    return { kind: "raiseBid", amount: observation.actions.nextBid };
+}
+
+function createBiddingController(strategy = raisingStrategy, overrides = {}) {
+    const controller = createGameController(
+        { playerCount: 3, opponents: ["aries", "taurus"], rules: { allowRedeal: false, allowBidBluff: true, ...overrides } },
+        { game: () => 0.99, bots: () => 0.5 },
+        strategy
+    );
+
+    controller.start();
+    controller.cut(1);
+    controller.deal();
+
+    controller.reviewHand(false);
+    controller.reviewBot();
+    controller.reviewBot();
+
+    return controller;
+}
+
+test("Computer raises the bid through the browser controller", () => {
+    const controller = createBiddingController();
+
+    controller.bidBot();
+
+    assert.equal(controller.getObservation().bidding.currentBid, 105);
+    assert.equal(controller.getObservation().bidding.highestBidderId, 1);
+});
+
+test("A pending challenge blocks the next bidding action", () => {
+    const controller = createBiddingController();
+
+    controller.bidBot();
+
+    assert.equal(controller.getObservation().challengePlayerId, 0);
+    assert.throws(() => controller.bidBot());
+});
+
+test("Human can decline a challenge", () => {
+    const controller = createBiddingController();
+
+    controller.bidBot();
+    controller.challenge(false);
+
+    assert.equal(controller.getObservation().challengePlayerId, 2);
+    assert.throws(() => controller.challenge(false));
+
+    controller.challengeBot();
+
+    assert.equal(controller.getObservation().challengePlayerId, null);
+});
+
+test("A justified bid survives a challenge", () => {
+    const controller = createBiddingController();
+
+    controller.bidBot();
+    controller.challenge(true);
+
+    const observation = controller.getObservation();
+
+    assert.equal(observation.phase, GAME_PHASES.BIDDING);
+    assert.equal(observation.lastChallenge.confirmed, false);
+    assert.equal(observation.lastChallenge.amount, 105);
+    assert.equal(observation.challengePlayerId, null);
+});
+
+test("A new bid opens another challenge window", () => {
+    const controller = createBiddingController();
+
+    controller.bidBot();
+    controller.challenge(false);
+    controller.challengeBot();
+
+    controller.bidBot();
+
+    assert.equal(controller.getObservation().bidding.currentBid, 110);
+    assert.equal(controller.getObservation().challengePlayerId, 0);
+});
+
+test("Human can pass after challenges are resolved", () => {
+    const controller = createBiddingController();
+
+    controller.bidBot();
+    controller.challenge(false);
+    controller.challengeBot();
+
+    controller.bidBot();
+    controller.challenge(true);
+
+    controller.pass();
+
+    assert.ok(controller.getObservation().bidding.passedPlayerIds.includes(0));
+});
+
+test("Bidding does not open challenges when bluffing is disabled", () => {
+    const controller = createBiddingController(raisingStrategy, { allowBidBluff: false });
+
+    controller.bidBot();
+
+    assert.equal(controller.getObservation().challengePlayerId, null);
+    assert.throws(() => controller.challenge(true));
+});
+
+test("Bidding automatically finishes after all opponents pass", () => {
+    const strategy = (observation, profile, stage) => stage === "turn" ? { kind: "passBid" } : { kind: "skip" };
+
+    const controller = createBiddingController(strategy);
+
+    controller.bidBot();
+    controller.bidBot();
+
+    assert.equal(controller.getObservation().phase, GAME_PHASES.EXCHANGING);
+    assert.equal(controller.getObservation().currentPlayerId, 0);
+});

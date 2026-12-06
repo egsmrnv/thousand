@@ -1,9 +1,11 @@
-import { GAME_PHASES, createGame, createGameRules, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding } from "thousand-game";
+import { GAME_PHASES, createGame, createGameRules, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid } from "thousand-game";
 import type { CutResult } from "thousand-game";
 
 import { createBotSession, createPlayerObservation } from "../../bots/index.ts";
 
-import type { GameConfiguration, GameRandomSources, GameController, TableObservation } from "./types.ts";
+import type { GameConfiguration, GameRandomSources, GameController, TableObservation, BidChallengeResult } from "./types.ts";
+
+import type { BotStrategy } from "../../bots/index.ts";
 
 // ##############
 // Random source.
@@ -33,7 +35,7 @@ function botRandom(): number {
  * (!) The complete GameState remains private.
  * (!) Полное состояние партии остаётся закрытым.
  */
-export function createGameController(configuration: GameConfiguration, random: GameRandomSources = {}): GameController {
+export function createGameController(configuration: GameConfiguration, random: GameRandomSources = {}, strategy?: BotStrategy): GameController {
     const humanPlayerId = 0;
 
     // ##############
@@ -45,7 +47,7 @@ export function createGameController(configuration: GameConfiguration, random: G
         throw new Error("Invalid opponent count.");
 
     const game = createGame(configuration.playerCount, createGameRules(configuration.rules), random.game ?? Math.random);
-    const botSession = createBotSession(game, configuration.opponents.map((botId, index) => ({ playerId: index + 1, botId: botId })), random.bots ?? botRandom);
+    const botSession = createBotSession(game, configuration.opponents.map((botId, index) => ({ playerId: index + 1, botId: botId })), random.bots ?? botRandom, strategy);
 
     // ##############
     // Hand review state.
@@ -53,6 +55,15 @@ export function createGameController(configuration: GameConfiguration, random: G
     // ##############
 
     const handReviews = new Set<number>();
+
+    // ##############
+    // Bid challenge state.
+    // Состояние оспаривания ставок.
+    // ##############
+
+    const challengeReviews = new Set<number>();
+
+    let lastChallenge: BidChallengeResult | null = null;
 
     // ##############
     // Player observation.
@@ -72,13 +83,23 @@ export function createGameController(configuration: GameConfiguration, random: G
         return player?.id ?? null;
     }
 
+    function getChallengePlayerId(): number | null {
+        if (game.phase !== GAME_PHASES.BIDDING)
+            return null;
+
+        const player = getActivePlayers(game).find(player => !challengeReviews.has(player.id) && canChallengeBid(game, player.id));
+        return player?.id ?? null;
+    }
+
     function getObservation(): TableObservation {
         return {
             ...createPlayerObservation(game, humanPlayerId),
             deckCount: game.deck.length,
             talonCounts: [ game.talon.length, game.secondTalon.length ],
             selectedTalonIndex: game.exchange?.talonIndex ?? null,
-            handReviewPlayerId: getHandReviewPlayerId()
+            handReviewPlayerId: getHandReviewPlayerId(),
+            challengePlayerId: getChallengePlayerId(),
+            lastChallenge: lastChallenge === null ? null : { ...lastChallenge }
         };
     }
 
@@ -100,7 +121,9 @@ export function createGameController(configuration: GameConfiguration, random: G
         if (game.phase !== GAME_PHASES.CUTTING || game.currentPlayerId !== humanPlayerId)
             throw new Error("Human player cannot cut.");
 
-        return cutDeck(game, count);
+        const result = cutDeck(game, count);
+        lastChallenge = null;
+        return result;
     }
 
     // ##############
@@ -120,6 +143,7 @@ export function createGameController(configuration: GameConfiguration, random: G
         if (result.kind !== "cut")
             throw new Error("Invalid bot cut result.");
 
+        lastChallenge = null;
         return result.result;
     }
 
@@ -135,6 +159,8 @@ export function createGameController(configuration: GameConfiguration, random: G
         dealRound(game);
 
         handReviews.clear();
+        challengeReviews.clear();
+        lastChallenge = null;
     }
 
     // ##############
@@ -185,9 +211,131 @@ export function createGameController(configuration: GameConfiguration, random: G
     }
 
     // ##############
+    // Bidding operations.
+    // Операции торговли.
+    // ##############
+
+    function checkBiddingTurn(playerId: number): void {
+        if (game.phase !== GAME_PHASES.BIDDING || game.currentPlayerId !== playerId)
+            throw new Error("Bidding turn is not available.");
+
+        // (!) Challenges must be considered before the next bid or pass.
+        // (!) Оспаривание рассматривается до следующей ставки или паса.
+        if (getChallengePlayerId() !== null)
+            throw new Error("Bid challenge is pending.");
+    }
+
+    function resetChallengeState(): void {
+        challengeReviews.clear();
+        lastChallenge = null;
+    }
+
+    function raise(amount: number): void {
+        checkBiddingTurn(humanPlayerId);
+
+        raiseBid(game, humanPlayerId, amount);
+
+        resetChallengeState();
+    }
+
+    function pass(): void {
+        checkBiddingTurn(humanPlayerId);
+
+        passBid(game, humanPlayerId);
+
+        resetChallengeState();
+    }
+
+    function bidBot(): void {
+        const playerId = game.currentPlayerId;
+
+        if (playerId === null || botSession.getBotId(playerId) === undefined)
+            throw new Error("Computer bidding is not available.");
+
+        checkBiddingTurn(playerId);
+
+        const decision = botSession.decide(playerId, "turn");
+
+        if (decision.kind !== "raiseBid" && decision.kind !== "passBid")
+            throw new Error("Invalid computer bidding decision.");
+
+        botSession.apply(playerId, decision, "turn");
+
+        resetChallengeState();
+    }
+
+    // ##############
+    // Bid challenge operations.
+    // Операции оспаривания ставок.
+    // ##############
+
+    function resolveChallenge(playerId: number, check: () => boolean): void {
+        const bidding = game.bidding;
+
+        if (bidding === null || getChallengePlayerId() !== playerId)
+            throw new Error("Bid challenge is not available.");
+
+        const bidderId = bidding.highestBidderId;
+        const amount = bidding.currentBid;
+
+        const confirmed = check();
+
+        // (!) Save only the public challenge result.
+        // (!) Сохраняем только публичный результат проверки.
+        lastChallenge = {
+            bidderId,
+            challengerId: playerId,
+            amount,
+            confirmed
+        };
+
+        challengeReviews.clear();
+    }
+
+    function challenge(check: boolean): void {
+        if (getChallengePlayerId() !== humanPlayerId)
+            throw new Error("Human challenge is not available.");
+
+        if (!check)
+        {
+            challengeReviews.add(humanPlayerId);
+            return;
+        }
+
+        resolveChallenge(humanPlayerId, () => challengeBid(game, humanPlayerId));
+    }
+
+    function challengeBot(): void {
+        const playerId = getChallengePlayerId();
+
+        if (playerId === null || botSession.getBotId(playerId) === undefined)
+            throw new Error("Computer challenge is not available.");
+
+        const decision = botSession.decide(playerId, "challenge");
+
+        if (decision.kind === "skip")
+        {
+            challengeReviews.add(playerId);
+            return;
+        }
+
+        if (decision.kind !== "challengeBid")
+            throw new Error("Invalid computer challenge decision.");
+
+        resolveChallenge(playerId, () => {
+            const result = botSession.apply(playerId, decision, "challenge");
+
+            if (result.kind !== "challenge")
+                throw new Error("Invalid challenge result.");
+
+            return result.confirmed;
+        });
+    }
+
+    // ##############
     // Public controller API.
     // Публичный API контроллера.
     // ##############
 
-    return { humanPlayerId, getObservation, getBotId: botSession.getBotId, start, cut, cutBot, deal, reviewHand, reviewBot};
+    return { humanPlayerId, getObservation, getBotId: botSession.getBotId, start, cut, cutBot, deal, reviewHand, reviewBot, raise, pass, bidBot, challenge, challengeBot };
 }

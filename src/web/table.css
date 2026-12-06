@@ -576,3 +576,60 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
         font-size: 10px;
     }
 }
+
+/* ############## */
+/* Bidding controls. */
+/* Управление торговлей. */
+/* ############## */
+
+.bidding-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+}
+
+.bidding-summary {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 12px;
+    background: var(--track);
+    border-radius: 10px;
+}
+
+.bidding-summary strong {
+    font-size: 32px;
+    font-variant-numeric: tabular-nums;
+}
+
+.bidding-summary small,
+.bidding-summary span {
+    font-size: 12px;
+    opacity: .75;
+}
+
+.bidding-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.challenge-result {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px;
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+}
+
+.player-seat[data-passed="true"] .seat-avatar {
+    opacity: .5;
+}
+
+.player-seat[data-bidder="true"] .seat-score {
+    color: var(--highlight);
+}

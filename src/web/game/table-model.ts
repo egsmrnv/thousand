@@ -1,6 +1,7 @@
 import type { TableObservation } from "./types.ts";
 import { getBotProfile } from "../../bots/index.ts";
 import type { BotId, PublicPlayerState } from "../../bots/index.ts";
+import { GAME_PHASES } from "thousand-game";
 
 // ##############
 // Table seats.
@@ -18,6 +19,9 @@ export type TablePlayer = PublicPlayerState & {
     readonly isDealer: boolean;
     readonly isCurrent: boolean;
     readonly isWinner: boolean;
+    readonly isHighestBidder: boolean;
+
+    readonly hasPassed: boolean;
 };
 
 // ##############
@@ -49,8 +53,10 @@ export function getTablePlayers(observation: TableObservation, getBotId: (player
             symbol: isHuman ? "●" : profile?.symbol ?? "●",
             isHuman,
             isDealer: player.playerId === observation.dealerId,
-            isCurrent: player.playerId === (observation.handReviewPlayerId ?? observation.currentPlayerId),
-            isWinner: player.playerId === observation.winnerId
+            isCurrent: player.playerId === (observation.handReviewPlayerId ?? observation.challengePlayerId ?? observation.currentPlayerId),
+            isWinner: player.playerId === observation.winnerId,
+            isHighestBidder: observation.phase === GAME_PHASES.BIDDING && observation.bidding?.highestBidderId === player.playerId,
+            hasPassed: observation.phase === GAME_PHASES.BIDDING && (observation.bidding?.passedPlayerIds.includes(player.playerId) ?? false),
         };
     });
 }

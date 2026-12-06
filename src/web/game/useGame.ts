@@ -62,6 +62,11 @@ export function useGame(configuration: GameConfiguration) {
         cutBot: () => execute(() => controller.cutBot()),
         deal: () => execute(() => controller.deal()),
         reviewHand: (redeal: boolean) => execute(() => controller.reviewHand(redeal)),
-        reviewBot: () => execute(() => controller.reviewBot())
+        reviewBot: () => execute(() => controller.reviewBot()),
+        raise: (amount: number) => execute(() => controller.raise(amount)),
+        pass: () => execute(() => controller.pass()),
+        bidBot: () => execute(() => controller.bidBot()),
+        challenge: (check: boolean) => execute(() => controller.challenge(check)),
+        challengeBot: () => execute(() => controller.challengeBot())
     };
 }

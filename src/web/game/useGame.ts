@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { CardTransfer } from "thousand-game";
+import type { CardTransfer, Card } from "thousand-game";
 import { createGameController } from "./controller.ts";
 import type { GameConfiguration } from "./types.ts";
 
@@ -75,6 +75,9 @@ export function useGame(configuration: GameConfiguration) {
         order: (amount: number) => execute(() => controller.order(amount)),
         orderBot: () => execute(() => controller.orderBot()),
         reviewResignation: (resign: boolean) => execute(() => controller.reviewResignation(resign)),
-        reviewBotResignation: () => execute(() => controller.reviewBotResignation())
+        reviewBotResignation: () => execute(() => controller.reviewBotResignation()),
+        play: (card: Card, declareMarriage: boolean = false) => execute(() => controller.play(card, declareMarriage)),
+        playBot: () => execute(() => controller.playBot()),
+        continueTrick: () => execute(() => controller.continueTrick())
     };
 }

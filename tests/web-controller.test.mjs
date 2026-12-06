@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { GAME_PHASES } from "thousand-game";
+import { GAME_PHASES, SUITS, RANKS, getCardId } from "thousand-game";
 
 import {
     createGameController
@@ -824,4 +824,288 @@ test("Computer can resign its contract", () => {
 
     assert.equal(controller.getObservation().phase, GAME_PHASES.SCORING);
     assert.equal(controller.getObservation().contract.resigned, true);
+});
+
+// ##############
+// Trick test strategy.
+// Тестовая стратегия розыгрыша.
+// ##############
+
+function trickStrategy(observation, profile, stage) {
+    if (stage === "turn" && observation.phase === GAME_PHASES.PLAYING)
+        return { kind: "playCard", card: observation.actions.legalMoves[0], declareMarriage: false };
+
+    return exchangeStrategy(observation, profile, stage);
+}
+
+function createPlayingController(playerCount = 3, rules = {}) {
+    const controller = createExchangeController(playerCount, trickStrategy, rules);
+
+    completeExchange(controller);
+
+    controller.order(controller.getObservation().actions.minContract);
+
+    return controller;
+}
+
+// ##############
+// Browser trick tests.
+// Проверка браузерного розыгрыша.
+// ##############
+
+test("Card play is blocked until resignation review", () => {
+    const controller = createPlayingController();
+    const before = controller.getObservation();
+
+    assert.throws(() => controller.play(before.hand[0]));
+    assert.deepEqual(controller.getObservation(), before);
+});
+
+test("Human card play updates the hand and trick", () => {
+    const controller = createPlayingController();
+
+    controller.reviewResignation(false);
+
+    const before = controller.getObservation();
+    const card = before.actions.legalMoves[0];
+
+    controller.play(card);
+
+    const after = controller.getObservation();
+
+    assert.equal(after.hand.length, before.hand.length - 1);
+    assert.equal(after.currentTrick.length, 1);
+    assert.deepEqual(after.currentTrick[0].card, card);
+    assert.equal(after.currentTrick[0].playerId, 0);
+});
+
+test("Human cannot play twice in the same trick", () => {
+    const controller = createPlayingController();
+
+    controller.reviewResignation(false);
+    controller.play(controller.getObservation().actions.legalMoves[0]);
+
+    const before = controller.getObservation();
+
+    assert.throws(() => controller.play(before.hand[0]));
+    assert.deepEqual(controller.getObservation(), before);
+});
+
+test("Completed trick is preserved until acknowledgement", () => {
+    const controller = createPlayingController();
+
+    controller.reviewResignation(false);
+    controller.play(controller.getObservation().actions.legalMoves[0]);
+
+    controller.playBot();
+    controller.playBot();
+
+    const observation = controller.getObservation();
+
+    assert.equal(observation.currentTrick.length, 0);
+    assert.equal(observation.lastTrick.cards.length, 3);
+    assert.equal(observation.currentPlayerId, observation.lastTrick.winnerId);
+
+    controller.continueTrick();
+
+    assert.equal(controller.getObservation().lastTrick, null);
+});
+
+test("Pending completed trick blocks new moves", () => {
+    const controller = createPlayingController();
+
+    controller.reviewResignation(false);
+    controller.play(controller.getObservation().actions.legalMoves[0]);
+    controller.playBot();
+    controller.playBot();
+
+    const before = controller.getObservation();
+
+    assert.throws(() => controller.play(before.hand[0]));
+    assert.throws(() => controller.playBot());
+
+    assert.deepEqual(controller.getObservation(), before);
+});
+
+test("Completed trick observation is an independent snapshot", () => {
+    const controller = createPlayingController();
+
+    controller.reviewResignation(false);
+    controller.play(controller.getObservation().actions.legalMoves[0]);
+    controller.playBot();
+    controller.playBot();
+
+    const observation = controller.getObservation();
+    const expected = structuredClone(observation.lastTrick);
+
+    observation.lastTrick.cards[0].card.rank = 999;
+    observation.lastTrick.cards.pop();
+
+    assert.deepEqual(controller.getObservation().lastTrick, expected);
+});
+
+// ##############
+// Complete browser trick play.
+// Полный браузерный розыгрыш.
+// ##############
+
+for (const playerCount of [2, 3, 4]) {
+    test(`Browser completes trick play with ${playerCount} players`, () => {
+        const controller = createPlayingController(playerCount);
+
+        controller.reviewResignation(false);
+
+        const completedTricks = [];
+
+        const expectedTrickCount = playerCount === 2 ? 11 : 8;
+        const activeCount = playerCount === 2 ? 2 : 3;
+
+        for (let step = 0; step < expectedTrickCount * activeCount + expectedTrickCount; step++) {
+            const observation = controller.getObservation();
+
+            if (observation.lastTrick !== null)
+            {
+                completedTricks.push(observation.lastTrick);
+                controller.continueTrick();
+                continue;
+            }
+
+            if (observation.phase !== GAME_PHASES.PLAYING)
+                break;
+
+            if (observation.currentPlayerId === observation.playerId)
+                controller.play(observation.actions.legalMoves[0]);
+            else
+                controller.playBot();
+        }
+
+        const after = controller.getObservation();
+
+        assert.equal(after.phase, GAME_PHASES.SCORING);
+        assert.equal(completedTricks.length, expectedTrickCount);
+        assert.ok(after.players.every(player => player.handSize === 0));
+
+        const totalPoints = completedTricks.reduce((sum, trick) => sum + trick.points, 0);
+
+        assert.equal(totalPoints, 120);
+
+        const playedCards = completedTricks.flatMap(trick => trick.cards.map(play => play.card));
+        const remainingTalon = completedTricks.at(-1).remainingTalon;
+
+        assert.equal(remainingTalon.length, playerCount === 2 ? 2 : 0);
+
+        const allCards = [...playedCards, ...remainingTalon];
+
+        assert.equal(allCards.length, 24);
+        assert.equal(new Set(allCards.map(getCardId)).size, 24);
+    });
+}
+
+test("Browser declares a marriage and exposes the new trump", () => {
+    const controller = createGameController(
+        { playerCount: 2, opponents: ["aries"], rules: { allowRedeal: false, requireTrickBeforeMarriage: false } },
+        { game: () => 0.99, bots: () => 0.5 },
+        trickStrategy
+    );
+
+    controller.start();
+    controller.cut(3);
+    controller.deal();
+
+    controller.reviewHand(false);
+    controller.reviewBot();
+
+    controller.bidBot();
+    controller.take(1);
+
+    const before = controller.getObservation();
+    const transferCard = before.hand.find(card => card.suit !== SUITS.HEARTS);
+
+    controller.exchange([{ recipientId: 1, card: transferCard }]);
+
+    controller.order(controller.getObservation().actions.minContract);
+    controller.reviewResignation(false);
+
+    const marriageCard = controller.getObservation().actions.marriageMoves.find(card => card.suit === SUITS.HEARTS && card.rank === RANKS.KING);
+
+    assert.ok(marriageCard);
+
+    controller.play(marriageCard, true);
+
+    const after = controller.getObservation();
+
+    assert.equal(after.trump.suit, SUITS.HEARTS);
+    assert.equal(after.trump.playerId, 0);
+    assert.equal(after.players[0].roundPoints, 100);
+    assert.deepEqual(after.lastMarriage, { playerId: 0, card: marriageCard });
+});
+
+function createIllegalPlayScenario(dangerZone) {
+    const controller = createPlayingController(2, { enablePenalties: true, enableDangerZone: dangerZone });
+
+    controller.reviewResignation(false);
+
+    const firstCard = controller.getObservation().hand.find(card => card.suit === SUITS.HEARTS && card.rank === RANKS.QUEEN);
+
+    assert.ok(firstCard);
+
+    controller.play(firstCard);
+    controller.playBot();
+
+    assert.equal(controller.getObservation().lastTrick.winnerId, 1);
+
+    controller.continueTrick();
+    controller.playBot();
+
+    const observation = controller.getObservation();
+    const legalIds = new Set(observation.actions.legalMoves.map(getCardId));
+    const illegalCard = observation.hand.find(card => !legalIds.has(getCardId(card)));
+
+    assert.equal(observation.currentPlayerId, 0);
+    assert.ok(illegalCard);
+
+    return { controller, illegalCard };
+}
+
+test("Illegal card play without DangerZone preserves game state", () => {
+    const { controller, illegalCard } = createIllegalPlayScenario(false);
+    const before = controller.getObservation();
+
+    assert.throws(() => controller.play(illegalCard));
+    assert.deepEqual(controller.getObservation(), before);
+});
+
+test("DangerZone penalizes an illegal card play", () => {
+    const { controller, illegalCard } = createIllegalPlayScenario(true);
+    const before = controller.getObservation();
+
+    controller.play(illegalCard);
+
+    const after = controller.getObservation();
+
+    assert.equal(after.phase, GAME_PHASES.CUTTING);
+    assert.equal(after.players[0].totalPoints, -100);
+    assert.notEqual(after.dealerId, before.dealerId);
+    assert.equal(after.lastPlayPenalized, true);
+    assert.equal(after.lastTrick, null);
+    assert.equal(after.lastMarriage, null);
+    assert.ok(after.players.every(player => player.handSize === 0));
+});
+
+test("Invalid marriage command does not trigger DangerZone", () => {
+    const { controller, illegalCard } = createIllegalPlayScenario(true);
+    const before = controller.getObservation();
+
+    assert.throws(() => controller.play(illegalCard, true));
+    assert.deepEqual(controller.getObservation(), before);
+});
+
+test("A card outside the player's hand does not trigger DangerZone", () => {
+    const { controller } = createIllegalPlayScenario(true);
+    const before = controller.getObservation();
+
+    const foreignCard = before.currentTrick[0].card;
+
+    assert.throws(() => controller.play(foreignCard));
+    assert.deepEqual(controller.getObservation(), before);
 });

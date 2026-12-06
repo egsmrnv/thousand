@@ -54,7 +54,7 @@ export function getTablePlayers(observation: TableObservation, getBotId: (player
             symbol: isHuman ? "●" : profile?.symbol ?? "●",
             isHuman,
             isDealer: player.playerId === observation.dealerId,
-            isCurrent: player.playerId === (observation.handReviewPlayerId ?? observation.challengePlayerId ?? observation.resignationPlayerId ?? observation.currentPlayerId),
+            isCurrent: observation.lastTrick === null && player.playerId === (observation.handReviewPlayerId ?? observation.challengePlayerId ?? observation.resignationPlayerId ?? observation.currentPlayerId),
             isWinner: player.playerId === observation.winnerId,
             isHighestBidder: observation.phase === GAME_PHASES.BIDDING && observation.bidding?.highestBidderId === player.playerId,
             isContractor: observation.contract?.playerId === player.playerId,

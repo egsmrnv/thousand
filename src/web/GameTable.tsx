@@ -1,7 +1,6 @@
-import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
-import { getCardId } from "thousand-game";
+import { GAME_PHASES, getCardId } from "thousand-game";
 import type { Card } from "thousand-game";
 
 import type { BotId } from "../bots/index.ts";
@@ -10,9 +9,7 @@ import { DesignSettings } from "./DesignSettings.tsx";
 import type { Design } from "./DesignSettings.tsx";
 
 import { PlayerSeat } from "./components/PlayerSeat.tsx";
-
 import { HiddenHand, PlayerHand } from "./components/CardComponents.tsx";
-
 import { TableCards } from "./components/TableCards.tsx";
 
 import { getTablePlayers } from "./game/table-model.ts";
@@ -32,17 +29,10 @@ type GameTableProps = {
     readonly design: Design;
     readonly onDesignChange: (design: Design) => void;
 
+    readonly selectedCardId: number | null;
+    readonly onSelectCard: (card: Card) => void;
+
     readonly children?: ReactNode;
-};
-
-// ##############
-// Temporary card selection.
-// Временный выбор карты.
-// ##############
-
-type CardSelection = {
-    readonly observation: TableObservation;
-    readonly cardId: number;
 };
 
 // ##############
@@ -50,25 +40,22 @@ type CardSelection = {
 // Игровой стол.
 // ##############
 
-export function GameTable({ observation, getBotId, design, onDesignChange, children }: GameTableProps): ReactElement {
-    const [selection, setSelection] = useState<CardSelection | null>(null);
+export function GameTable({ observation, getBotId, design, onDesignChange, selectedCardId, onSelectCard, children }: GameTableProps): ReactElement {
     const players = getTablePlayers(observation, getBotId);
 
-    // (!) Ignore selections from an outdated observation.
-    // (!) Игнорируем выбор из устаревшего наблюдения.
-    const selectedCardId = selection?.observation === observation ? selection.cardId : null;
+    const isPlaying = observation.phase === GAME_PHASES.PLAYING;
+    const isHumanTurn = isPlaying && observation.currentPlayerId === observation.playerId;
+    const canPlay = isHumanTurn && observation.resignationPlayerId === null && observation.lastTrick === null;
 
-    function selectCard(card: Card): void {
-        const cardId = getCardId(card);
-        setSelection(selectedCardId === cardId ? null : { observation, cardId });
-    }
+    const dangerZone = observation.rules.enablePenalties && observation.rules.enableDangerZone;
+    const legalCardIds = canPlay && !dangerZone ? new Set(observation.actions.legalMoves.map(getCardId)) : null;
 
     return (
         <main className="game-table" data-table-theme={design.theme} data-felt={design.felt} aria-label="Игровой стол">
-            <div className="layout table-layout" data-theme={ design.deck === "auto" ? design.theme : design.deck } data-player-count={players.length}>
-                {players.map(player => (<PlayerSeat key={player.playerId} player={player}>{!player.isHuman && player.handSize > 0 && (<HiddenHand count={player.handSize} />)}</PlayerSeat>))}
+            <div className="layout table-layout" data-theme={design.deck === "auto" ? design.theme : design.deck} data-player-count={players.length}>
+                {players.map(player => (<PlayerSeat key={player.playerId} player={player}>{!player.isHuman && player.handSize > 0 && (<HiddenHand count={player.handSize}/>)}</PlayerSeat>))}
                 <TableCards observation={observation} players={players} style={design.style}/>
-                <PlayerHand cards={observation.hand} style={design.style} selectedCardId={selectedCardId} onSelect={selectCard}/>
+                <PlayerHand cards={observation.hand} style={design.style} selectedCardId={selectedCardId} legalCardIds={legalCardIds} canSelect={!isPlaying || canPlay} onSelect={onSelectCard}/>
             </div>
             {children}
             <DesignSettings design={design} onChange={onDesignChange}/>

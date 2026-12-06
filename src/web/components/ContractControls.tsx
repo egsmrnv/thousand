@@ -101,7 +101,6 @@ export function ContractControls({ observation, players, onOrder, onBotOrder, on
             )}
             {resignationPlayerId !== null && resignationPlayerId !== observation.playerId && (<button type="button" onClick={onBotResignation}>Решение по заказу: {bidder?.name}</button>)}
             {contract.resigned && (<span role="status">Заказчик расписался. Раздача завершена.</span>)}
-            {observation.phase === GAME_PHASES.PLAYING && resignationPlayerId === null && (<span>Заказ принят. Начало розыгрыша.</span>)}
         </section>
     );
 }

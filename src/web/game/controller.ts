@@ -1,5 +1,5 @@
-import { GAME_PHASES, createGame, createGameRules, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards, declareContract, canResignContract, resignContract } from "thousand-game";
-import type { CutResult, CardTransfer } from "thousand-game";
+import { GAME_PHASES, createGame, createGameRules, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards, declareContract, canResignContract, resignContract, playCard, canDeclareMarriageOnPlay } from "thousand-game";
+import type { CutResult, CardTransfer, Card, PlayedCard, TrickResult, PlayCardResult } from "thousand-game";
 
 import { createBotSession, createPlayerObservation } from "../../bots/index.ts";
 
@@ -73,6 +73,15 @@ export function createGameController(configuration: GameConfiguration, random: G
     let resignationReviewedAttempt: number | null = null;
 
     // ##############
+    // Trick presentation state.
+    // Состояние отображения взяток.
+    // ##############
+
+    let lastTrick: TrickResult | null = null;
+    let lastMarriage: PlayedCard | null = null;
+    let lastPlayPenalized = false;
+
+    // ##############
     // Player observation.
     // Наблюдение за игровым состоянием.
     // ##############
@@ -111,6 +120,21 @@ export function createGameController(configuration: GameConfiguration, random: G
         return playerId;
     }
 
+    /**
+     * Copies a completed trick for the observing player.
+     * Копирует результат завершённой взятки.
+     */
+    function copyLastTrick(): TrickResult | null {
+        if (lastTrick === null)
+            return null;
+
+        return {
+            ...lastTrick,
+            cards: lastTrick.cards.map(play => ({ playerId: play.playerId, card: { ...play.card } })),
+            remainingTalon: lastTrick.remainingTalon.map(card => ({ ...card }))
+        };
+    }
+
     function getObservation(): TableObservation {
         return {
             ...createPlayerObservation(game, humanPlayerId),
@@ -120,8 +144,17 @@ export function createGameController(configuration: GameConfiguration, random: G
             handReviewPlayerId: getHandReviewPlayerId(),
             challengePlayerId: getChallengePlayerId(),
             lastChallenge: lastChallenge === null ? null : { ...lastChallenge },
-            resignationPlayerId: getResignationPlayerId()
+            resignationPlayerId: getResignationPlayerId(),
+            lastTrick: copyLastTrick(),
+            lastMarriage: lastMarriage === null ? null : { ...lastMarriage, card: { ...lastMarriage.card } },
+            lastPlayPenalized
         };
+    }
+
+    function resetTrickState(): void {
+        lastTrick = null;
+        lastMarriage = null;
+        lastPlayPenalized = false;
     }
 
     // ##############
@@ -130,7 +163,12 @@ export function createGameController(configuration: GameConfiguration, random: G
     // ##############
 
     function start(): void {
+        if (lastTrick !== null)
+            throw new Error("Completed trick is pending.");
+
         startRound(game);
+
+        resetTrickState();
     }
 
     // ##############
@@ -144,6 +182,7 @@ export function createGameController(configuration: GameConfiguration, random: G
 
         const result = cutDeck(game, count);
         lastChallenge = null;
+        resetTrickState();
         return result;
     }
 
@@ -165,6 +204,7 @@ export function createGameController(configuration: GameConfiguration, random: G
             throw new Error("Invalid bot cut result.");
 
         lastChallenge = null;
+        resetTrickState();
         return result.result;
     }
 
@@ -182,6 +222,7 @@ export function createGameController(configuration: GameConfiguration, random: G
         handReviews.clear();
         challengeReviews.clear();
         lastChallenge = null;
+        resetTrickState();
     }
 
     // ##############
@@ -439,9 +480,100 @@ export function createGameController(configuration: GameConfiguration, random: G
     }
 
     // ##############
+    // Trick operations.
+    // Операции розыгрыша взяток.
+    // ##############
+
+    function checkPlayingTurn(playerId: number): void {
+        if (game.phase !== GAME_PHASES.PLAYING || game.currentPlayerId !== playerId)
+            throw new Error("Playing turn is not available.");
+
+        // (!) Resignation must be considered before the first move.
+        // (!) Роспись должна быть рассмотрена до первого хода.
+        if (getResignationPlayerId() !== null)
+            throw new Error("Resignation review is pending.");
+
+        if (lastTrick !== null)
+            throw new Error("Completed trick is pending.");
+    }
+
+    function recordPlayResult(result: PlayCardResult, playerId: number, card: Card, declareMarriage: boolean): void {
+        lastMarriage = null;
+        lastTrick = null;
+        lastPlayPenalized = result.outcome === 1;
+
+        if (result.outcome === 1)
+            return;
+
+        if (declareMarriage)
+            lastMarriage = { playerId, card: { ...card } };
+
+        lastTrick = result.completedTrick;
+    }
+
+    // ##############
+    // Human card play.
+    // Розыгрыш карты человеком.
+    // ##############
+
+    function play(card: Card, declareMarriage: boolean = false): void {
+        checkPlayingTurn(humanPlayerId);
+
+        // (!) An invalid marriage command must not trigger DangerZone.
+        // (!) Ошибочная команда объявления марьяжа не должна вызывать DangerZone.
+        if (declareMarriage && !canDeclareMarriageOnPlay(game, humanPlayerId, card))
+            throw new Error("Cannot declare a marriage.");
+
+        const result = playCard(game, humanPlayerId, card, declareMarriage);
+
+        botSession.recordPlay(result);
+
+        recordPlayResult(result, humanPlayerId, card, declareMarriage);
+    }
+
+    // ##############
+    // Computer card play.
+    // Розыгрыш карты компьютером.
+    // ##############
+
+    function playBot(): void {
+        const playerId = game.currentPlayerId;
+
+        if (playerId === null || botSession.getBotId(playerId) === undefined)
+            throw new Error("Computer play is not available.");
+
+        checkPlayingTurn(playerId);
+
+        const decision = botSession.decide(playerId, "turn");
+
+        if (decision.kind !== "playCard")
+            throw new Error("Invalid computer play decision.");
+
+        const result = botSession.apply(playerId, decision, "turn");
+
+        if (result.kind !== "play")
+            throw new Error("Invalid computer play result.");
+
+        recordPlayResult(result.result, playerId, decision.card, decision.declareMarriage);
+    }
+
+    // ##############
+    // Completed trick acknowledgement.
+    // Подтверждение завершённой взятки.
+    // ##############
+
+    function continueTrick(): void {
+        if (lastTrick === null)
+            throw new Error("No completed trick.");
+
+        lastTrick = null;
+        lastMarriage = null;
+    }
+
+    // ##############
     // Public controller API.
     // Публичный API контроллера.
     // ##############
 
-    return { humanPlayerId, getObservation, getBotId: botSession.getBotId, start, cut, cutBot, deal, reviewHand, reviewBot, raise, pass, bidBot, challenge, challengeBot, take, redealTalon, exchange, exchangeBot, order, orderBot, reviewResignation, reviewBotResignation };
+        return { humanPlayerId, getObservation, getBotId: botSession.getBotId, start, cut, cutBot, deal, reviewHand, reviewBot, raise, pass, bidBot, challenge, challengeBot, take, redealTalon, exchange, exchangeBot, order, orderBot, reviewResignation, reviewBotResignation, play, playBot, continueTrick };
 }

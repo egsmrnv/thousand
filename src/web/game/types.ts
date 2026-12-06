@@ -1,4 +1,4 @@
-import type { GameRules, CutResult, CardTransfer } from "thousand-game";
+import type { GameRules, CutResult, CardTransfer, Card, PlayedCard, TrickResult } from "thousand-game";
 import type { BotId, PlayerObservation } from "../../bots/index.ts";
 
 // ##############
@@ -50,6 +50,10 @@ export type TableObservation = PlayerObservation & {
     readonly lastChallenge: BidChallengeResult | null;
 
     readonly resignationPlayerId: number | null;
+
+    readonly lastTrick: TrickResult | null;
+    readonly lastMarriage: PlayedCard | null;
+    readonly lastPlayPenalized: boolean;
 };
 
 // ##############
@@ -90,6 +94,10 @@ export type GameController = {
 
     readonly reviewResignation: (resign: boolean) => void;
     readonly reviewBotResignation: () => void;
+
+    readonly play: (card: Card, declareMarriage?: boolean) => void;
+    readonly playBot: () => void;
+    readonly continueTrick: () => void;
 };
 
 // ##############

@@ -717,3 +717,97 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
     flex-wrap: wrap;
     gap: 8px;
 }
+/* ############## */
+/* Trick controls. */
+/* Управление розыгрышем. */
+/* ############## */
+
+.trick-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    width: 100%;
+}
+
+.trump-summary,
+.marriage-result,
+.trick-result {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+
+    padding: 10px;
+    background: var(--track);
+    border-radius: 10px;
+}
+
+.trick-result {
+    align-items: center;
+}
+
+.trick-result strong {
+    font-size: 20px;
+}
+
+.trick-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.trick-actions small {
+    width: 100%;
+}
+
+.trick-controls button:disabled {
+    opacity: .4;
+    cursor: not-allowed;
+}
+
+/* ############## */
+/* Card availability. */
+/* Доступность карт. */
+/* ############## */
+
+.hand-slot[data-legal="false"] {
+    opacity: .4;
+}
+
+.hand-slot:disabled {
+    cursor: default;
+}
+
+.hand-slot:disabled:hover {
+    --lift: none;
+    --brightness: 1;
+    z-index: auto;
+}
+
+.hand-slot:disabled:hover .playing-card {
+    box-shadow: none;
+}
+
+/* ############## */
+/* Completed trick. */
+/* Завершённая взятка. */
+/* ############## */
+
+.trick-card[data-winner="true"] .playing-card {
+    outline: 2px solid var(--highlight);
+    outline-offset: 3px;
+
+    box-shadow: 0 0 18px color-mix(in srgb, var(--highlight) 40%, transparent);
+}
+
+/* ############## */
+/* DangerZone. */
+/* Опасная зона. */
+/* ############## */
+
+.danger-zone-label {
+    color: #d95757;
+    font-size: 12px;
+    letter-spacing: .05em;
+}

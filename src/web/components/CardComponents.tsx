@@ -75,6 +75,9 @@ type PlayerHandProps = {
     readonly style: CardStyle;
 
     readonly selectedCardId: number | null;
+    readonly legalCardIds: ReadonlySet<number> | null;
+    readonly canSelect: boolean;
+
     readonly onSelect: (card: Card) => void;
 };
 
@@ -83,16 +86,16 @@ type PlayerHandProps = {
 // Рука игрока.
 // ##############
 
-export function PlayerHand({ cards, style, selectedCardId, onSelect }: PlayerHandProps): ReactElement {
-
+export function PlayerHand({ cards, style, selectedCardId, legalCardIds, canSelect, onSelect }: PlayerHandProps): ReactElement {
     return (
         <section className="player-hand" aria-label="Ваша рука" style={{ "--card-count": Math.max(7, cards.length) } as CSSProperties}>
             {cards.map(card => {
                 const cardId = getCardId(card);
                 const face = toCardFace(card);
+                const isLegal = legalCardIds === null || legalCardIds.has(cardId);
 
                 return (
-                    <button type="button" className="hand-slot" key={cardId} aria-label={`${face.rank} · ${face.suit.name}`} aria-pressed={selectedCardId === cardId} onClick={() => onSelect(card)}>
+                    <button type="button" className="hand-slot" key={cardId} aria-label={`${face.rank} · ${face.suit.name}`} aria-pressed={selectedCardId === cardId} data-legal={isLegal} disabled={!canSelect || !isLegal} onClick={() => onSelect(card)}>
                         <PlayingCard {...face} style={style} compact/>
                     </button>
                 );

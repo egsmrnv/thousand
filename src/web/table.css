@@ -85,18 +85,6 @@ button { cursor: pointer; }
     transform: translateX(calc(var(--offset) * 26%)) rotate(calc(var(--offset) * 4deg));
     transform-origin: 50% 90%;
 }
-.center-stack {
-    position: absolute;
-    width: min(24vw, 18svh, 172px);
-    left: 50%;
-    top: 49%;
-    aspect-ratio: 5 / 7;
-    transform: translate(-50%, -50%);
-}
-.center-stack > * { position: absolute; inset: 0; }
-.center-stack > :first-child { transform: translateX(-15%) rotate(-10deg); }
-.center-stack > :nth-child(2) { transform: translateX(-6%) rotate(-3deg); }
-.center-stack > .playing-card { transform: translateX(9%) rotate(7deg); }
 .player-hand {
     position: absolute;
     left: 50%;
@@ -200,7 +188,6 @@ button { cursor: pointer; }
 button:focus-visible, .design-choice input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 600px) and (orientation: portrait) {
     .hidden-hand { top: 23%; --width: 11vw; }
-    .center-stack { width: min(28vw, 18svh); }
     .player-hand { width: calc(100% - 2 * var(--gutter) - 14px); }
     .settings-trigger { top: calc(var(--gutter) + 8px); right: calc(var(--gutter) + 8px); }
 }
@@ -462,5 +449,130 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
     .table-layout[data-player-count="4"]
     .player-seat .hidden-hand {
         --width: 7vw;
+    }
+}
+
+/* ############## */
+/* Central table cards. */
+/* Карты в центре стола. */
+/* ############## */
+
+.table-center {
+    position: absolute;
+    left: 50%;
+    top: 53%;
+
+    transform: translate(-50%, -50%);
+
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+
+    width: min(62%, 460px);
+}
+
+.table-card-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.card-group-label {
+    font-size: 11px;
+    text-align: center;
+    color: #f3f3ed;
+    opacity: .8;
+}
+
+.game-table[data-table-theme="light"][data-felt="neutral"]
+.card-group-label {
+    color: var(--ink);
+}
+
+/* ############## */
+/* Deck pile. */
+/* Колода. */
+/* ############## */
+
+.deck-pile {
+    position: relative;
+
+    width: min(15vw, 14svh, 125px);
+    aspect-ratio: 5 / 7;
+}
+
+.deck-pile .card-back {
+    position: absolute;
+    inset: 0;
+
+    transform:
+        translateX(calc(var(--layer) * 3px))
+        translateY(calc(var(--layer) * -3px));
+}
+
+.revealed-card {
+    width: min(10vw, 10svh, 85px);
+}
+
+/* ############## */
+/* Talon cards. */
+/* Карты прикупа. */
+/* ############## */
+
+.talon-cards {
+    display: flex;
+    justify-content: center;
+    gap: 5px;
+}
+
+.talon-cards > * {
+    width: min(9vw, 9svh, 75px);
+    flex-shrink: 0;
+}
+
+/* ############## */
+/* Trick cards. */
+/* Карты взятки. */
+/* ############## */
+
+.trick-cards {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+}
+
+.trick-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+
+    width: min(12vw, 12svh, 105px);
+}
+
+/* ############## */
+/* Compact table layout. */
+/* Компактная раскладка стола. */
+/* ############## */
+
+@media (max-width: 600px) {
+    .table-center {
+        width: 58%;
+        gap: 12px;
+    }
+
+    .talon-cards {
+        gap: 3px;
+    }
+
+    .trick-cards {
+        gap: 5px;
+    }
+
+    .card-group-label {
+        font-size: 10px;
     }
 }

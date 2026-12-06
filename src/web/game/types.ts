@@ -23,6 +23,19 @@ export type GameRandomSources = {
 };
 
 // ##############
+// Browser table observation.
+// Наблюдение браузерного стола.
+// ##############
+
+export type TableObservation = PlayerObservation & {
+    readonly deckCount: number;
+
+    readonly talonCounts: readonly [number, number];
+
+    readonly selectedTalonIndex: 0 | 1 | null;
+};
+
+// ##############
 // Browser game controller.
 // Контроллер браузерной партии.
 // ##############
@@ -30,7 +43,7 @@ export type GameRandomSources = {
 export type GameController = {
     readonly humanPlayerId: number;
 
-    readonly getObservation: () => PlayerObservation;
+    readonly getObservation: () => TableObservation;
     readonly getBotId: (playerId: number) => BotId | undefined;
 
     readonly start: () => void;

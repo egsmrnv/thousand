@@ -121,3 +121,106 @@ test("Table does not expose private opponent cards", () => {
         assert.equal("hand" in player, false);
     }
 });
+test("Table observation reports deck count", () => {
+    const controller = createController(3);
+
+    assert.equal(
+        controller.getObservation().deckCount,
+        0
+    );
+
+    controller.start();
+
+    assert.equal(
+        controller.getObservation().deckCount,
+        24
+    );
+});
+
+test("Table observation reports a three-card talon", () => {
+    const controller = createController(3);
+
+    controller.start();
+    controller.cut(1);
+    controller.deal();
+
+    const observation = controller.getObservation();
+
+    assert.equal(observation.deckCount, 0);
+
+    assert.deepEqual(
+        observation.talonCounts,
+        [3, 0]
+    );
+
+    assert.equal(
+        observation.visibleTalon.length,
+        0
+    );
+});
+
+test("Table observation reports two separate talons", () => {
+    const controller = createController(2);
+
+    controller.start();
+    controller.cut(1);
+    controller.deal();
+
+    const observation = controller.getObservation();
+
+    assert.deepEqual(
+        observation.talonCounts,
+        [2, 2]
+    );
+
+    assert.equal(
+        observation.selectedTalonIndex,
+        null
+    );
+});
+
+test("Table observation reports four-player talon", () => {
+    const controller = createController(4);
+
+    controller.start();
+    controller.cut(1);
+    controller.deal();
+
+    assert.deepEqual(
+        controller.getObservation().talonCounts,
+        [3, 0]
+    );
+});
+
+test("Table observation does not reveal hidden piles", () => {
+    const controller = createController(2);
+
+    controller.start();
+    controller.cut(1);
+    controller.deal();
+
+    const observation = controller.getObservation();
+
+    assert.equal("deck" in observation, false);
+    assert.equal("talon" in observation, false);
+    assert.equal("secondTalon" in observation, false);
+
+    assert.equal(observation.visibleTalon.length, 0);
+});
+
+test("Table pile counts are independent snapshots", () => {
+    const controller = createController(3);
+
+    controller.start();
+    controller.cut(1);
+    controller.deal();
+
+    const observation = controller.getObservation();
+
+    observation.talonCounts[0] = 999;
+
+    assert.deepEqual(
+        controller.getObservation().talonCounts,
+        [3, 0]
+    );
+});

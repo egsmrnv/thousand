@@ -2,9 +2,8 @@ import { GAME_PHASES, createGame, createGameRules, startRound, cutDeck, dealRoun
 import type { CutResult } from "thousand-game";
 
 import { createBotSession, createPlayerObservation } from "../../bots/index.ts";
-import type { PlayerObservation } from "../../bots/index.ts";
 
-import type { GameConfiguration, GameRandomSources, GameController } from "./types.ts";
+import type { GameConfiguration, GameRandomSources, GameController, TableObservation } from "./types.ts";
 
 // ##############
 // Random source.
@@ -53,9 +52,14 @@ export function createGameController(configuration: GameConfiguration, random: G
     // Наблюдение за игровым состоянием.
     // ##############
 
-    function getObservation(): PlayerObservation {
-        return createPlayerObservation(game, humanPlayerId);
-    }
+    function getObservation(): TableObservation {
+    return {
+        ...createPlayerObservation(game, humanPlayerId),
+        deckCount: game.deck.length,
+        talonCounts: [ game.talon.length, game.secondTalon.length ],
+        selectedTalonIndex: game.exchange?.talonIndex ?? null
+    };
+}
 
     // ##############
     // Round initialization.

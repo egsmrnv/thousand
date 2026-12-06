@@ -1,0 +1,48 @@
+import type { ReactElement } from "react";
+
+import { GAME_PHASES, getCardId } from "thousand-game";
+
+import { PlayingCard } from "../PlayingCard.tsx";
+import type { CardStyle } from "../PlayingCard.tsx";
+
+import { DeckPile, TalonPile } from "./CardComponents.tsx";
+
+import type { TableObservation } from "../game/types.ts";
+import type { TablePlayer } from "../game/table-model.ts";
+
+import { toCardFace } from "../game/card-adapter.ts";
+
+// ##############
+// Central table cards.
+// Карты в центре стола.
+// ##############
+
+type TableCardsProps = {
+    readonly observation: TableObservation;
+    readonly players: readonly TablePlayer[];
+    readonly style: CardStyle;
+};
+
+export function TableCards({ observation, players, style }: TableCardsProps): ReactElement {
+    const isExchange = observation.phase === GAME_PHASES.EXCHANGING;
+    const isCutting = observation.phase === GAME_PHASES.CUTTING || (observation.phase === GAME_PHASES.DEALING && observation.deckCount > 0);
+    const isTwoPlayerGame = observation.players.length === 2;
+
+    return (
+        <section className="table-center" aria-label="Карты в центре стола">
+            {isCutting && (<DeckPile count={observation.deckCount} revealedCard={observation.cutting.revealedCard} style={style} />)}
+            {observation.talonCounts.map((count, index) => (<TalonPile key={index} count={count} label={isTwoPlayerGame ? `Прикуп ${index + 1}` : "Прикуп"} style={style} />))}
+            {isExchange && observation.selectedTalonIndex !== null && (observation.visibleTalon.length > 0 ? (<TalonPile count={observation.visibleTalon.length} cards={observation.visibleTalon} label="Полученный прикуп" style={style} />) : (<span className="card-group-label">Прикуп получен</span>))}
+            {observation.currentTrick.length > 0 && (
+                <section className="trick-cards" aria-label="Текущая взятка">
+                    {observation.currentTrick.map(play => (
+                        <div className="trick-card" key={getCardId(play.card)}>
+                            <PlayingCard {...toCardFace(play.card)} style={style}/>
+                            <span className="card-group-label">{players.find(player => player.playerId === play.playerId)?.name}</span>
+                        </div>
+                    ))}
+                </section>
+            )}
+        </section>
+    );
+}

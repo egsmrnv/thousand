@@ -49,9 +49,8 @@ export function GameScreen({ configuration, design, onDesignChange, onExit }: Ga
     }
 
     return (
-        <GameTable observation={observation} design={design} onDesignChange={onDesignChange}>
+        <GameTable observation={observation} getBotId={game.getBotId} design={design} onDesignChange={onDesignChange}>
             {/* Temporary controls. / Временное управление. */}
-
             <section className="game-controls">
                 <button type="button" onClick={exitGame}>В меню</button>
                 <div>

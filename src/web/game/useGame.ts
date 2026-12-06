@@ -55,6 +55,7 @@ export function useGame(configuration: GameConfiguration) {
     // ##############
     return {
         observation,
+        getBotId: controller.getBotId,
         error,
         start: () => execute(() => controller.start()),
         cut: (count: number) => execute(() => controller.cut(count)),

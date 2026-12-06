@@ -1,0 +1,55 @@
+import { getBotProfile } from "../../bots/index.ts";
+import type { BotId, PlayerObservation, PublicPlayerState } from "../../bots/index.ts";
+
+// ##############
+// Table seats.
+// Места за игровым столом.
+// ##############
+
+export type TableSeat = | "bottom" | "left" | "top" | "right";
+
+export type TablePlayer = PublicPlayerState & {
+    readonly seat: TableSeat;
+    readonly name: string;
+    readonly symbol: string;
+
+    readonly isHuman: boolean;
+    readonly isDealer: boolean;
+    readonly isCurrent: boolean;
+    readonly isWinner: boolean;
+};
+
+// ##############
+// Table player presentation.
+// Представление игроков за столом.
+// ##############
+
+export function getTablePlayers(observation: PlayerObservation, getBotId: (playerId: number) => BotId | undefined): TablePlayer[] {
+    const players = observation.players;
+    const humanIndex = players.findIndex(player => player.playerId === observation.playerId);
+
+    if (humanIndex === -1)
+        throw new Error("Observing player not found.");
+
+    // (!) Place the observing player at the bottom.
+    // (!) Наблюдающий игрок всегда находится снизу.
+    const orderedPlayers = [ ...players.slice(humanIndex), ...players.slice(0, humanIndex) ];
+    const seats: readonly TableSeat[] = players.length === 2 ? ["bottom", "top"] : players.length === 3 ? ["bottom", "left", "right"] : ["bottom", "left", "top", "right"];
+
+    return orderedPlayers.map((player, index) => {
+        const isHuman = player.playerId === observation.playerId;
+        const botId = getBotId(player.playerId);
+        const profile = botId === undefined ? undefined : getBotProfile(botId);
+
+        return {
+            ...player,
+            seat: seats[index],
+            name: isHuman ? "Вы" : profile?.name.ru ?? `Игрок ${player.playerId + 1}`,
+            symbol: isHuman ? "●" : profile?.symbol ?? "●",
+            isHuman,
+            isDealer: player.playerId === observation.dealerId,
+            isCurrent: player.playerId === observation.currentPlayerId,
+            isWinner: player.playerId === observation.winnerId
+        };
+    });
+}

@@ -275,3 +275,192 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
         / var(--card-count, 7)
     );
 }
+
+/* ############## */
+/* Player seats. */
+/* Места за игровым столом. */
+/* ############## */
+
+.table-layout {
+    min-height: 620px;
+}
+
+.player-seat {
+    position: absolute;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+
+    width: max-content;
+    max-width: 180px;
+
+    color: #f3f3ed;
+
+    transform: translate(-50%, -50%);
+}
+
+.seat-top {
+    left: 50%;
+    top: 26%;
+}
+
+.seat-left {
+    left: 25%;
+    top: 26%;
+}
+
+.seat-right {
+    left: 75%;
+    top: 26%;
+}
+
+.seat-bottom {
+    left: 50%;
+    top: 93%;
+}
+
+.table-layout[data-player-count="4"] .seat-left {
+    left: 17%;
+    top: 36%;
+}
+
+.table-layout[data-player-count="4"] .seat-right {
+    left: 83%;
+    top: 36%;
+}
+
+.table-layout[data-player-count="4"] .seat-top {
+    top: 22%;
+}
+
+/* Player identity. */
+/* Информация об игроке. */
+
+.seat-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    padding: 6px 9px;
+
+    background: #0002;
+    border: 1px solid transparent;
+    border-radius: 12px;
+}
+
+.seat-avatar {
+    display: grid;
+    place-items: center;
+
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+
+    border: 1px solid var(--seam);
+    border-radius: 50%;
+
+    font-size: 22px;
+}
+
+.seat-details {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.seat-details strong {
+    font-size: 13px;
+}
+
+.seat-score {
+    font-size: 17px;
+    font-variant-numeric: tabular-nums;
+}
+
+.seat-status {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    font-size: 10px;
+    opacity: .8;
+}
+
+.seat-round {
+    display: flex;
+    gap: 10px;
+
+    font-size: 10px;
+    white-space: nowrap;
+    opacity: .75;
+}
+
+/* Current and inactive players. */
+/* Текущий и неактивный игроки. */
+
+.player-seat[data-current="true"] .seat-info {
+    border-color: var(--highlight);
+    box-shadow: 0 0 14px
+        color-mix(in srgb, var(--highlight) 25%, transparent);
+}
+
+.player-seat[data-active="false"] {
+    opacity: .6;
+}
+
+.player-seat[data-winner="true"] .seat-info {
+    border-color: #c9b15a;
+}
+
+/* Hidden hands inside player seats. */
+/* Закрытые руки внутри мест игроков. */
+
+.player-seat .hidden-hand {
+    position: relative;
+    inset: auto;
+    transform: none;
+
+    --width: min(6vw, 8svh, 72px);
+}
+
+.game-table[data-table-theme="light"][data-felt="neutral"]
+.player-seat {
+    color: var(--ink);
+}
+
+@media (max-width: 600px) {
+    .player-seat {
+        max-width: 120px;
+    }
+
+    .seat-info {
+        gap: 5px;
+        padding: 5px;
+    }
+
+    .seat-avatar {
+        width: 28px;
+        height: 28px;
+        font-size: 18px;
+    }
+
+    .seat-status {
+        font-size: 9px;
+    }
+
+    .seat-round {
+        font-size: 9px;
+        gap: 5px;
+    }
+
+    .player-seat .hidden-hand {
+        --width: 9vw;
+    }
+
+    .table-layout[data-player-count="4"]
+    .player-seat .hidden-hand {
+        --width: 7vw;
+    }
+}

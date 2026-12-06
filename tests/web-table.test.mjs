@@ -1,0 +1,123 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+    createGameController
+} from "../src/web/game/controller.ts";
+
+import {
+    getTablePlayers
+} from "../src/web/game/table-model.ts";
+
+// ##############
+// Table presentation tests.
+// Тесты представления игрового стола.
+// ##############
+
+function createController(playerCount) {
+    return createGameController(
+        {
+            playerCount,
+            opponents: ["aries", "taurus", "gemini"]
+                .slice(0, playerCount - 1)
+        },
+        {
+            game: () => 0.99,
+            bots: () => 0.5
+        }
+    );
+}
+
+test("Table supports all player counts", () => {
+    const layouts = [
+        [2, ["bottom", "top"]],
+        [3, ["bottom", "left", "right"]],
+        [4, ["bottom", "left", "top", "right"]]
+    ];
+
+    for (const [count, expected] of layouts) {
+        const controller = createController(count);
+
+        const players = getTablePlayers(
+            controller.getObservation(),
+            controller.getBotId
+        );
+
+        assert.deepEqual(
+            players.map(player => player.seat),
+            expected
+        );
+
+        assert.equal(players[0].isHuman, true);
+    }
+});
+
+test("Table displays existing bot profiles", () => {
+    const controller = createController(3);
+
+    const players = getTablePlayers(
+        controller.getObservation(),
+        controller.getBotId
+    );
+
+    assert.equal(players[1].name, "Овен");
+    assert.equal(players[1].symbol, "♈");
+
+    assert.equal(players[2].name, "Телец");
+});
+
+test("Table marks current player and dealer", () => {
+    const controller = createController(4);
+
+    controller.start();
+
+    const observation = controller.getObservation();
+
+    const players = getTablePlayers(
+        observation,
+        controller.getBotId
+    );
+
+    assert.equal(
+        players.find(player => player.isDealer).playerId,
+        observation.dealerId
+    );
+
+    assert.equal(
+        players.find(player => player.isCurrent).playerId,
+        observation.currentPlayerId
+    );
+});
+
+test("Inactive dealer keeps a seat", () => {
+    const controller = createController(4);
+
+    controller.start();
+    controller.cut(1);
+    controller.deal();
+
+    const players = getTablePlayers(
+        controller.getObservation(),
+        controller.getBotId
+    );
+
+    assert.equal(players.length, 4);
+
+    const dealer = players.find(player => player.isDealer);
+
+    assert.equal(dealer.isActive, false);
+    assert.equal(dealer.handSize, 0);
+});
+
+test("Table does not expose private opponent cards", () => {
+    const controller = createController(3);
+
+    const players = getTablePlayers(
+        controller.getObservation(),
+        controller.getBotId
+    );
+
+    for (const player of players) {
+        assert.equal("hand" in player, false);
+    }
+});

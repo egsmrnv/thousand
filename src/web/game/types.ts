@@ -33,6 +33,8 @@ export type TableObservation = PlayerObservation & {
     readonly talonCounts: readonly [number, number];
 
     readonly selectedTalonIndex: 0 | 1 | null;
+
+    readonly handReviewPlayerId: number | null;
 };
 
 // ##############
@@ -52,6 +54,9 @@ export type GameController = {
     readonly cutBot: () => CutResult;
 
     readonly deal: () => void;
+
+    readonly reviewHand: (redeal: boolean) => void;
+    readonly reviewBot: () => void;
 };
 
 // ##############

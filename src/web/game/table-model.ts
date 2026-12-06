@@ -1,5 +1,6 @@
+import type { TableObservation } from "./types.ts";
 import { getBotProfile } from "../../bots/index.ts";
-import type { BotId, PlayerObservation, PublicPlayerState } from "../../bots/index.ts";
+import type { BotId, PublicPlayerState } from "../../bots/index.ts";
 
 // ##############
 // Table seats.
@@ -24,7 +25,7 @@ export type TablePlayer = PublicPlayerState & {
 // Представление игроков за столом.
 // ##############
 
-export function getTablePlayers(observation: PlayerObservation, getBotId: (playerId: number) => BotId | undefined): TablePlayer[] {
+export function getTablePlayers(observation: TableObservation, getBotId: (playerId: number) => BotId | undefined): TablePlayer[] {
     const players = observation.players;
     const humanIndex = players.findIndex(player => player.playerId === observation.playerId);
 
@@ -48,7 +49,7 @@ export function getTablePlayers(observation: PlayerObservation, getBotId: (playe
             symbol: isHuman ? "●" : profile?.symbol ?? "●",
             isHuman,
             isDealer: player.playerId === observation.dealerId,
-            isCurrent: player.playerId === observation.currentPlayerId,
+            isCurrent: player.playerId === (observation.handReviewPlayerId ?? observation.currentPlayerId),
             isWinner: player.playerId === observation.winnerId
         };
     });

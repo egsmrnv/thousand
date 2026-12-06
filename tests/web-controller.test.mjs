@@ -301,3 +301,81 @@ test("Browser controller keeps independent game rules", () => {
         false
     );
 });
+
+function createReviewController(playerCount = 3) {
+    return createGameController(
+        { playerCount, opponents: ["aries", "taurus", "gemini"].slice(0, playerCount - 1), rules: { allowRedeal: false } },
+        { game: () => 0.99, bots: () => 0.5 }
+    );
+}
+
+test("Hand review starts after dealing", () => {
+    const controller = createReviewController();
+
+    controller.start();
+    controller.cut(1);
+
+    assert.equal(controller.getObservation().handReviewPlayerId, null);
+
+    controller.deal();
+
+    assert.equal(controller.getObservation().handReviewPlayerId, 0);
+});
+
+test("Hand review moves to the next player", () => {
+    const controller = createReviewController();
+
+    controller.start();
+    controller.cut(1);
+    controller.deal();
+
+    controller.reviewHand(false);
+
+    assert.equal(controller.getObservation().handReviewPlayerId, 1);
+    assert.throws(() => controller.reviewHand(false));
+});
+
+test("Bidding starts after all hand reviews", () => {
+    const controller = createReviewController();
+
+    controller.start();
+    controller.cut(1);
+    controller.deal();
+
+    controller.reviewHand(false);
+    controller.reviewBot();
+
+    assert.equal(controller.getObservation().phase, GAME_PHASES.DEALING);
+
+    controller.reviewBot();
+
+    assert.equal(controller.getObservation().phase, GAME_PHASES.BIDDING);
+    assert.equal(controller.getObservation().handReviewPlayerId, null);
+    assert.equal(controller.getObservation().bidding.currentBid, 100);
+});
+
+test("Inactive dealer does not review a hand", () => {
+    const controller = createReviewController(4);
+
+    controller.start();
+    controller.cut(1);
+    controller.deal();
+
+    controller.reviewHand(false);
+    controller.reviewBot();
+    controller.reviewBot();
+
+    assert.equal(controller.getObservation().phase, GAME_PHASES.BIDDING);
+    assert.equal(controller.getObservation().handReviewPlayerId, null);
+});
+
+test("Hand review rejects a disabled redeal", () => {
+    const controller = createReviewController();
+
+    controller.start();
+    controller.cut(1);
+    controller.deal();
+
+    assert.throws(() => controller.reviewHand(true));
+    assert.equal(controller.getObservation().handReviewPlayerId, 0);
+});

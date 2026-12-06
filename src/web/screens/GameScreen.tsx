@@ -9,6 +9,8 @@ import { useGame } from "../game/useGame.ts";
 import type { GameConfiguration } from "../game/types.ts";
 import type { Design } from "../DesignSettings.tsx";
 
+import { getTablePlayers } from "../game/table-model.ts";
+
 // ##############
 // Game screen properties.
 // Свойства игрового экрана.
@@ -37,6 +39,11 @@ export function GameScreen({ configuration, design, onDesignChange, onExit }: Ga
     const canDeal = observation.phase === GAME_PHASES.DEALING && observation.players.every(player => player.handSize === 0);
     const maxCutCount = observation.actions.maxCutCount;
     const isBotCutting = observation.phase === GAME_PHASES.CUTTING && observation.currentPlayerId !== null && observation.currentPlayerId !== observation.playerId;
+
+    const players = getTablePlayers(observation, game.getBotId);
+    const reviewPlayer = players.find(player => player.playerId === observation.handReviewPlayerId);
+    const isHumanReviewing = observation.handReviewPlayerId === observation.playerId;
+    const isBotReviewing = observation.handReviewPlayerId !== null && !isHumanReviewing;
 
     // ##############
     // Game session termination.
@@ -69,7 +76,8 @@ export function GameScreen({ configuration, design, onDesignChange, onExit }: Ga
                 )}
                 {isBotCutting && (<button type="button" onClick={game.cutBot}>Снятие компьютером</button>)}
                 {canDeal && (<button type="button" onClick={game.deal}>Раздать карты</button>)}
-                {observation.phase === GAME_PHASES.DEALING && !canDeal && (<span>Карты розданы</span>)}
+                {isHumanReviewing && (<><span>Проверьте свою руку</span><button type="button" onClick={() => game.reviewHand(false)}>Продолжить</button>{observation.actions.canRequestRedeal && (<button type="button" onClick={() => game.reviewHand(true)}>Пересдача</button>)}</>)}
+                {isBotReviewing && (<button type="button" onClick={game.reviewBot}>Проверка руки: {reviewPlayer?.name}</button>)}
                 {error !== null && (<span role="alert">{error}</span>)}
             </section>
         </GameTable>

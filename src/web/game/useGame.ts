@@ -60,6 +60,8 @@ export function useGame(configuration: GameConfiguration) {
         start: () => execute(() => controller.start()),
         cut: (count: number) => execute(() => controller.cut(count)),
         cutBot: () => execute(() => controller.cutBot()),
-        deal: () => execute(() => controller.deal())
+        deal: () => execute(() => controller.deal()),
+        reviewHand: (redeal: boolean) => execute(() => controller.reviewHand(redeal)),
+        reviewBot: () => execute(() => controller.reviewBot())
     };
 }

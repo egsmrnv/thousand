@@ -12,8 +12,8 @@ import type { Design } from "../DesignSettings.tsx";
 import { getTablePlayers } from "../game/table-model.ts";
 
 import { BiddingControls } from "../components/BiddingControls.tsx";
-
 import { ExchangeControls } from "../components/ExchangeControls.tsx";
+import { ContractControls } from "../components/ContractControls.tsx";
 
 // ##############
 // Game screen properties.
@@ -84,6 +84,7 @@ export function GameScreen({ configuration, design, onDesignChange, onExit }: Ga
                 {isBotReviewing && (<button type="button" onClick={game.reviewBot}>Проверка руки: {reviewPlayer?.name}</button>)}
                 <BiddingControls observation={observation} players={players} onRaise={game.raise} onPass={game.pass} onBotBid={game.bidBot} onChallenge={game.challenge} onBotChallenge={game.challengeBot}/>
                 {observation.phase === GAME_PHASES.EXCHANGING && (<ExchangeControls observation={observation} players={players} onTake={game.take} onRedeal={game.redealTalon} onExchange={game.exchange} onBotExchange={game.exchangeBot}/>)}
+                {(observation.phase === GAME_PHASES.CONTRACT || observation.phase === GAME_PHASES.PLAYING || observation.phase === GAME_PHASES.SCORING) && (<ContractControls observation={observation} players={players} onOrder={game.order} onBotOrder={game.orderBot} onResignation={game.reviewResignation} onBotResignation={game.reviewBotResignation}/>)}
                 {error !== null && (<span role="alert">{error}</span>)}
             </section>
         </GameTable>

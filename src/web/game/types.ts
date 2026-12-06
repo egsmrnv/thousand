@@ -48,6 +48,8 @@ export type TableObservation = PlayerObservation & {
 
     readonly challengePlayerId: number | null;
     readonly lastChallenge: BidChallengeResult | null;
+
+    readonly resignationPlayerId: number | null;
 };
 
 // ##############
@@ -82,6 +84,12 @@ export type GameController = {
     readonly redealTalon: () => void;
     readonly exchange: (transfers: readonly CardTransfer[]) => void;
     readonly exchangeBot: () => void;
+
+    readonly order: (amount: number) => void;
+    readonly orderBot: () => void;
+
+    readonly reviewResignation: (resign: boolean) => void;
+    readonly reviewBotResignation: () => void;
 };
 
 // ##############

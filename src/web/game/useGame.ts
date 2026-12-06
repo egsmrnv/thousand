@@ -71,6 +71,10 @@ export function useGame(configuration: GameConfiguration) {
         take: (index: 0 | 1) => execute(() => controller.take(index)),
         redealTalon: () => execute(() => controller.redealTalon()),
         exchange: (transfers: readonly CardTransfer[]) => execute(() => controller.exchange(transfers)),
-        exchangeBot: () => execute(() => controller.exchangeBot())
+        exchangeBot: () => execute(() => controller.exchangeBot()),
+        order: (amount: number) => execute(() => controller.order(amount)),
+        orderBot: () => execute(() => controller.orderBot()),
+        reviewResignation: (resign: boolean) => execute(() => controller.reviewResignation(resign)),
+        reviewBotResignation: () => execute(() => controller.reviewBotResignation())
     };
 }

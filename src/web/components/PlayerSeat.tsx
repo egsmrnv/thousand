@@ -33,6 +33,7 @@ export function PlayerSeat({ player, children }: PlayerSeatProps): ReactElement 
                     {player.isWinner && (<span>Победитель</span>)}
                     {player.isHighestBidder && (<span>Лидер торгов</span>)}
                     {player.hasPassed && (<span>Пас</span>)}
+                    {player.isContractor && (<span>Заказчик</span>)}
                 </div>
             </div>
             {children}

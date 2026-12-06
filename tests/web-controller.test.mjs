@@ -686,3 +686,142 @@ test("Computer receives a private talon and completes exchange", () => {
     assert.equal(controller.getObservation().phase, GAME_PHASES.CONTRACT);
     assert.equal(controller.getObservation().hand.length, 11);
 });
+
+// ##############
+// Browser contract tests.
+// Проверка окончательного заказа.
+// ##############
+
+test("Human declares a contract", () => {
+    const controller = createExchangeController();
+
+    completeExchange(controller);
+
+    const before = controller.getObservation();
+
+    controller.order(before.actions.minContract);
+
+    const after = controller.getObservation();
+
+    assert.equal(after.phase, GAME_PHASES.PLAYING);
+    assert.equal(after.contract.playerId, 0);
+    assert.equal(after.contract.amount, before.actions.minContract);
+    assert.equal(after.bidding.currentBid, before.bidding.currentBid);
+    assert.equal(after.resignationPlayerId, 0);
+});
+
+test("Contract cannot be lower than the winning bid", () => {
+    const controller = createExchangeController();
+
+    completeExchange(controller);
+
+    const before = controller.getObservation();
+
+    assert.throws(() => controller.order(before.actions.minContract - 5));
+    assert.deepEqual(controller.getObservation(), before);
+});
+
+test("Contract cannot exceed the maximum allowed amount", () => {
+    const controller = createExchangeController();
+
+    completeExchange(controller);
+
+    const before = controller.getObservation();
+
+    assert.throws(() => controller.order(before.actions.maxContract + 5));
+    assert.deepEqual(controller.getObservation(), before);
+});
+
+test("Human can decline resignation only once", () => {
+    const controller = createExchangeController();
+
+    completeExchange(controller);
+
+    controller.order(controller.getObservation().actions.minContract);
+    controller.reviewResignation(false);
+
+    assert.equal(controller.getObservation().phase, GAME_PHASES.PLAYING);
+    assert.equal(controller.getObservation().resignationPlayerId, null);
+    assert.throws(() => controller.reviewResignation(false));
+    assert.throws(() => controller.reviewResignation(true));
+});
+
+test("Human resignation moves the game to scoring", () => {
+    const controller = createExchangeController();
+
+    completeExchange(controller);
+
+    controller.order(controller.getObservation().actions.minContract);
+    controller.reviewResignation(true);
+
+    const observation = controller.getObservation();
+
+    assert.equal(observation.phase, GAME_PHASES.SCORING);
+    assert.equal(observation.contract.resigned, true);
+    assert.equal(observation.resignationPlayerId, null);
+
+    // (!) Scoring has not been applied yet.
+    assert.ok(observation.players.every(player => player.totalPoints === 0));
+});
+
+test("Resignation is not available before contract declaration", () => {
+    const controller = createExchangeController();
+
+    completeExchange(controller);
+
+    assert.throws(() => controller.reviewResignation(true));
+    assert.equal(controller.getObservation().phase, GAME_PHASES.CONTRACT);
+});
+
+test("Computer declares a contract and declines resignation", () => {
+    let first = true;
+
+    const random = () => {
+        if (first) {
+            first = false;
+            return 0;
+        }
+
+        return 0.99;
+    };
+
+    const controller = createExchangeController(2, exchangeStrategy, {}, random);
+
+    controller.exchangeBot();
+    controller.exchangeBot();
+    controller.orderBot();
+
+    assert.equal(controller.getObservation().phase, GAME_PHASES.PLAYING);
+    assert.equal(controller.getObservation().resignationPlayerId, 1);
+
+    controller.reviewBotResignation();
+
+    assert.equal(controller.getObservation().resignationPlayerId, null);
+    assert.equal(controller.getObservation().contract.resigned, false);
+    assert.throws(() => controller.reviewBotResignation());
+});
+
+test("Computer can resign its contract", () => {
+    const strategy = (observation, profile, stage) => stage === "resignation" ? { kind: "resignContract" } : exchangeStrategy(observation, profile, stage);
+
+    let first = true;
+
+    const random = () => {
+        if (first) {
+            first = false;
+            return 0;
+        }
+
+        return 0.99;
+    };
+
+    const controller = createExchangeController(2, strategy, {}, random);
+
+    controller.exchangeBot();
+    controller.exchangeBot();
+    controller.orderBot();
+    controller.reviewBotResignation();
+
+    assert.equal(controller.getObservation().phase, GAME_PHASES.SCORING);
+    assert.equal(controller.getObservation().contract.resigned, true);
+});

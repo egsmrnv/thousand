@@ -1,4 +1,4 @@
-import { GAME_PHASES, createGame, createGameRules, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards } from "thousand-game";
+import { GAME_PHASES, createGame, createGameRules, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards, declareContract, canResignContract, resignContract } from "thousand-game";
 import type { CutResult, CardTransfer } from "thousand-game";
 
 import { createBotSession, createPlayerObservation } from "../../bots/index.ts";
@@ -66,6 +66,13 @@ export function createGameController(configuration: GameConfiguration, random: G
     let lastChallenge: BidChallengeResult | null = null;
 
     // ##############
+    // Resignation state.
+    // Состояние проверки росписи.
+    // ##############
+
+    let resignationReviewedAttempt: number | null = null;
+
+    // ##############
     // Player observation.
     // Наблюдение за игровым состоянием.
     // ##############
@@ -91,15 +98,29 @@ export function createGameController(configuration: GameConfiguration, random: G
         return player?.id ?? null;
     }
 
+    /**
+     * Returns the player who may consider resignation.
+     * Возвращает игрока, которому доступна роспись.
+     */
+    function getResignationPlayerId(): number | null {
+        const playerId = game.contract?.playerId;
+
+        if (playerId === undefined || resignationReviewedAttempt === game.dealAttempt || !canResignContract(game, playerId))
+            return null;
+
+        return playerId;
+    }
+
     function getObservation(): TableObservation {
         return {
             ...createPlayerObservation(game, humanPlayerId),
             deckCount: game.deck.length,
-            talonCounts: [ game.talon.length, game.secondTalon.length ],
+            talonCounts: [game.talon.length, game.secondTalon.length],
             selectedTalonIndex: game.exchange?.talonIndex ?? null,
             handReviewPlayerId: getHandReviewPlayerId(),
             challengePlayerId: getChallengePlayerId(),
-            lastChallenge: lastChallenge === null ? null : { ...lastChallenge }
+            lastChallenge: lastChallenge === null ? null : { ...lastChallenge },
+            resignationPlayerId: getResignationPlayerId()
         };
     }
 
@@ -363,10 +384,64 @@ export function createGameController(configuration: GameConfiguration, random: G
         botSession.apply(playerId, decision, "turn");
     }
 
+        // ##############
+    // Contract operations.
+    // Операции окончательного заказа.
+    // ##############
+
+    function order(amount: number): void {
+        declareContract(game, humanPlayerId, amount);
+    }
+
+    function orderBot(): void {
+        const playerId = game.currentPlayerId;
+
+        if (game.phase !== GAME_PHASES.CONTRACT || playerId === null || botSession.getBotId(playerId) === undefined)
+            throw new Error("Computer contract is not available.");
+
+        const decision = botSession.decide(playerId, "turn");
+
+        if (decision.kind !== "declareContract")
+            throw new Error("Invalid computer contract decision.");
+
+        botSession.apply(playerId, decision, "turn");
+    }
+
+    // ##############
+    // Contract resignation.
+    // Роспись заказа.
+    // ##############
+
+    function reviewResignation(resign: boolean): void {
+        if (getResignationPlayerId() !== humanPlayerId)
+            throw new Error("Human resignation is not available.");
+
+        if (resign)
+            resignContract(game, humanPlayerId);
+
+        resignationReviewedAttempt = game.dealAttempt;
+    }
+
+    function reviewBotResignation(): void {
+        const playerId = getResignationPlayerId();
+
+        if (playerId === null || botSession.getBotId(playerId) === undefined)
+            throw new Error("Computer resignation is not available.");
+
+        const decision = botSession.decide(playerId, "resignation");
+
+        if (decision.kind !== "skip" && decision.kind !== "resignContract")
+            throw new Error("Invalid computer resignation decision.");
+
+        botSession.apply(playerId, decision, "resignation");
+
+        resignationReviewedAttempt = game.dealAttempt;
+    }
+
     // ##############
     // Public controller API.
     // Публичный API контроллера.
     // ##############
 
-    return { humanPlayerId, getObservation, getBotId: botSession.getBotId, start, cut, cutBot, deal, reviewHand, reviewBot, raise, pass, bidBot, challenge, challengeBot, take, redealTalon, exchange, exchangeBot };
+    return { humanPlayerId, getObservation, getBotId: botSession.getBotId, start, cut, cutBot, deal, reviewHand, reviewBot, raise, pass, bidBot, challenge, challengeBot, take, redealTalon, exchange, exchangeBot, order, orderBot, reviewResignation, reviewBotResignation };
 }

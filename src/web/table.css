@@ -662,3 +662,58 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
     opacity: .4;
     cursor: not-allowed;
 }
+
+/* ############## */
+/* Contract controls. */
+/* Управление окончательным заказом. */
+/* ############## */
+
+.contract-controls,
+.contract-amount {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    width: 100%;
+}
+
+.contract-summary {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+
+    padding: 12px;
+    background: var(--track);
+    border-radius: 10px;
+}
+
+.contract-summary strong,
+.contract-stepper strong {
+    font-size: 32px;
+    font-variant-numeric: tabular-nums;
+}
+
+.contract-stepper {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+}
+
+.contract-stepper button {
+    width: 40px;
+    height: 40px;
+    font-size: 20px;
+}
+
+.contract-controls button:disabled {
+    opacity: .4;
+    cursor: not-allowed;
+}
+
+.contract-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}

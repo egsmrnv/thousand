@@ -20,6 +20,7 @@ export type TablePlayer = PublicPlayerState & {
     readonly isCurrent: boolean;
     readonly isWinner: boolean;
     readonly isHighestBidder: boolean;
+    readonly isContractor: boolean;
 
     readonly hasPassed: boolean;
 };
@@ -53,9 +54,10 @@ export function getTablePlayers(observation: TableObservation, getBotId: (player
             symbol: isHuman ? "●" : profile?.symbol ?? "●",
             isHuman,
             isDealer: player.playerId === observation.dealerId,
-            isCurrent: player.playerId === (observation.handReviewPlayerId ?? observation.challengePlayerId ?? observation.currentPlayerId),
+            isCurrent: player.playerId === (observation.handReviewPlayerId ?? observation.challengePlayerId ?? observation.resignationPlayerId ?? observation.currentPlayerId),
             isWinner: player.playerId === observation.winnerId,
             isHighestBidder: observation.phase === GAME_PHASES.BIDDING && observation.bidding?.highestBidderId === player.playerId,
+            isContractor: observation.contract?.playerId === player.playerId,
             hasPassed: observation.phase === GAME_PHASES.BIDDING && (observation.bidding?.passedPlayerIds.includes(player.playerId) ?? false),
         };
     });

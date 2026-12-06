@@ -1,33 +1,25 @@
 import { useState } from "react";
 import type { ReactElement } from "react";
 
+import { createGameRules } from "thousand-game";
+import type { BotId } from "../bots/index.ts";
+
+import { MainMenu } from "./screens/MainMenu.tsx";
+import { ConfigurationScreen } from "./screens/ConfigurationScreen.tsx";
+import { OpponentSelection } from "./screens/OpponentSelection.tsx";
 import { GameScreen } from "./screens/GameScreen.tsx";
 
 import { readDesign, storeDesign } from "./DesignSettings.tsx";
 import type { Design } from "./DesignSettings.tsx";
 
-import type { GameConfiguration } from "./game/types.ts";
-import { MainMenu } from "./screens/MainMenu.tsx";
-
-import { createGameRules } from "thousand-game";
-import { BOT_IDS } from "../bots/index.ts";
-
-import { ConfigurationScreen } from "./screens/ConfigurationScreen.tsx";
-import type { GameSetup } from "./game/types.ts";
+import type { GameConfiguration, GameSetup } from "./game/types.ts";
 
 // ##############
 // Application navigation.
 // Навигация приложения.
 // ##############
 
-type AppScreen = | { readonly kind: "menu" } | { readonly kind: "game"; readonly configuration: GameConfiguration; } | { readonly kind: "configuration" };
-
-// ##############
-// Temporary game configuration.
-// Временная конфигурация партии.
-// ##############
-
-const configuration: GameConfiguration = { playerCount: 3, opponents: ["aries", "taurus"] };
+type AppScreen = | { readonly kind: "menu" } | { readonly kind: "configuration" } | { readonly kind: "opponents" } | { readonly kind: "game"; readonly configuration: GameConfiguration; };
 
 // ##############
 // Browser application.
@@ -39,26 +31,53 @@ export function App(): ReactElement {
     const [design, setDesign] = useState(readDesign);
     const [setup, setSetup] = useState<GameSetup>(() => ({ playerCount: 3, rules: createGameRules() }));
 
-    function updateDesign(next: Design): void { setDesign(next); storeDesign(next); }
+    // ##############
+    // Design preferences.
+    // Настройки оформления.
+    // ##############
 
-    function openMenu(): void { setScreen({ kind: "menu" }); }
+    function updateDesign(next: Design): void {
+        setDesign(next);
+        storeDesign(next);
+    }
 
-    function openGame(): void { setScreen({ kind: "game", configuration: { ...setup, opponents: BOT_IDS.slice(0, setup.playerCount - 1) } }); }
+    // ##############
+    // Application navigation.
+    // Навигация приложения.
+    // ##############
+
+    function openMenu(): void {
+        setScreen({ kind: "menu" });
+    }
+
+    function openConfiguration(): void {
+        setScreen({ kind: "configuration" });
+    }
+
+    function openOpponents(): void {
+        setScreen({ kind: "opponents" });
+    }
+
+    function openGame(opponents: readonly BotId[]): void {
+        setScreen({ kind: "game", configuration: { playerCount: setup.playerCount, rules: { ...setup.rules }, opponents: [...opponents] } });
+    }
+
+    // ##############
+    // Screen rendering.
+    // Отображение экранов.
+    // ##############
 
     switch (screen.kind) {
         case "menu":
-            return (
-                <MainMenu design={design} onDesignChange={updateDesign} onNewGame={() => setScreen({ kind: "configuration" })} />
-            );
-
-        case "game":
-            return (
-                <GameScreen configuration={screen.configuration} design={design} onDesignChange={updateDesign} onExit={openMenu} />
-            );
+            return (<MainMenu design={design} onDesignChange={updateDesign} onNewGame={openConfiguration}/>);
 
         case "configuration":
-            return (
-                <ConfigurationScreen setup={setup} design={design} onDesignChange={updateDesign} onChange={setSetup} onContinue={openGame} onBack={openMenu}/>
-            );
+            return (<ConfigurationScreen setup={setup} design={design} onDesignChange={updateDesign} onChange={setSetup} onContinue={openOpponents} onBack={openMenu}/>);
+
+        case "opponents":
+            return (<OpponentSelection setup={setup} design={design} onDesignChange={updateDesign} onContinue={openGame} onBack={openConfiguration}/>);
+
+        case "game":
+            return (<GameScreen configuration={screen.configuration} design={design} onDesignChange={updateDesign} onExit={openMenu}/>);
     }
 }

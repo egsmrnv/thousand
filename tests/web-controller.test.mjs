@@ -232,3 +232,72 @@ test("New browser game has independent state", () => {
 
     assert.equal(first.getObservation().hand.length, 7);
 });
+test("Browser controller accepts custom rules", () => {
+    const controller = createGameController({
+        playerCount: 3,
+        opponents: ["virgo", "leo"],
+        rules: {
+            allowAceMarriage: false,
+            enableDrums: true,
+            allowBidBluff: true
+        }
+    });
+
+    const observation = controller.getObservation();
+
+    assert.equal(observation.rules.allowAceMarriage, false);
+    assert.equal(observation.rules.enableDrums, true);
+    assert.equal(observation.rules.allowBidBluff, true);
+
+    assert.equal(controller.getBotId(1), "virgo");
+    assert.equal(controller.getBotId(2), "leo");
+});
+
+test("Browser controller rejects duplicate opponents", () => {
+    assert.throws(() => createGameController({
+        playerCount: 3,
+        opponents: ["leo", "leo"]
+    }));
+});
+
+test("Browser controller rejects unknown opponent", () => {
+    assert.throws(() => createGameController({
+        playerCount: 2,
+        opponents: ["unknown"]
+    }));
+});
+
+test("Browser controller supports three distinct opponents", () => {
+    const controller = createGameController({
+        playerCount: 4,
+        opponents: [
+            "ophiuchus",
+            "libra",
+            "scorpio"
+        ]
+    });
+
+    assert.equal(controller.getBotId(0), undefined);
+    assert.equal(controller.getBotId(1), "ophiuchus");
+    assert.equal(controller.getBotId(2), "libra");
+    assert.equal(controller.getBotId(3), "scorpio");
+});
+
+test("Browser controller keeps independent game rules", () => {
+    const rules = {
+        allowAceMarriage: false
+    };
+
+    const controller = createGameController({
+        playerCount: 2,
+        opponents: ["aries"],
+        rules
+    });
+
+    rules.allowAceMarriage = true;
+
+    assert.equal(
+        controller.getObservation().rules.allowAceMarriage,
+        false
+    );
+});

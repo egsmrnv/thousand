@@ -16,7 +16,7 @@ import "./table.css";
 // Закрытая рука соперника.
 // ##############
 
-function HiddenHand({ seat, count }: { seat: "left" | "right"; count: number; }): ReactElement {
+function HiddenHand({ seat, count }: { seat: "left" | "right" | "top"; count: number; }): ReactElement {
     return (
         <div className={`hidden-hand ${seat}`} role="img" aria-label={`Закрытая рука соперника: ${count} карт`}>
             {Array.from({ length: count }, (_, index) => (<span key={index} aria-hidden="true" className="card-back" style={{ "--offset": index - (count - 1) / 2 } as CSSProperties} />))}
@@ -49,9 +49,10 @@ export function GameTable({ observation, design, onDesignChange, children }: Gam
 
     return (
         <main className="game-table" data-table-theme={design.theme} data-felt={design.felt} aria-label="Игровой стол">
-            <div className="layout" data-theme={ design.deck === "auto" ? design.theme : design.deck }>
-                <HiddenHand seat="left" count={opponents[0]?.handSize ?? 0} />
-                <HiddenHand seat="right" count={opponents[1]?.handSize ?? 0}/>
+            <div className="layout" data-theme={ design.deck === "auto" ? design.theme : design.deck } data-player-count={observation.players.length}>
+                {opponents.map((player, index) => { 
+                    const seats = opponents.length === 1 ? (["top"] as const) : opponents.length === 2 ? (["left", "right"] as const) : (["left", "top", "right"] as const);
+                    return (<HiddenHand key={player.playerId} seat={seats[index]} count={player.handSize}/>); })}
                 <section className="center-stack" aria-label="Карты в центре стола">
                     {observation.phase !== GAME_PHASES.WAITING && (
                         <>
@@ -61,7 +62,7 @@ export function GameTable({ observation, design, onDesignChange, children }: Gam
                         </>
                     )}
                 </section>
-                <section className="player-hand" aria-label="Ваша рука">
+                <section className="player-hand" aria-label="Ваша рука" style={{ "--card-count": Math.max(7, cards.length) } as CSSProperties}>
                     {cards.map(card => (
                         <div className="hand-slot" key={getCardId(card)}>
                             <PlayingCard {...toCardFace(card)} style={design.style} compact />

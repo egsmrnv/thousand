@@ -162,3 +162,88 @@
         border-radius: 16px;
     }
 }
+
+/* ############## */
+/* Opponent selection. */
+/* Выбор соперников. */
+/* ############## */
+
+.opponent-selection-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+
+    font-size: 14px;
+}
+
+.opponent-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.opponent-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+
+    min-width: 0;
+    padding: 16px 8px;
+
+    color: var(--ink);
+    background: var(--track);
+
+    border: 1px solid transparent;
+    border-radius: 12px;
+
+    text-align: center;
+}
+
+.opponent-card:hover:not(:disabled) {
+    background: var(--active);
+}
+
+.opponent-card[aria-pressed="true"] {
+    background: var(--active);
+    border-color: var(--accent);
+
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.opponent-card:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+.opponent-symbol {
+    font-size: 36px;
+    line-height: 1.2;
+}
+
+.opponent-name {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.opponent-traits {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.opponent-traits small {
+    font-size: 11px;
+    opacity: .75;
+}
+
+@media (max-width: 480px) {
+    .opponent-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .opponent-card {
+        padding: 12px 6px;
+    }
+}

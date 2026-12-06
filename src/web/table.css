@@ -247,3 +247,31 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
 .game-controls [role="alert"] {
     color: #d95757;
 }
+/* Temporary multi-seat layout. */
+/* Временная раскладка мест за столом. */
+
+.hidden-hand.top {
+    left: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.layout[data-player-count="4"] .hidden-hand.left {
+    left: 18%;
+    top: 28%;
+}
+
+.layout[data-player-count="4"] .hidden-hand.right {
+    left: 82%;
+    top: 28%;
+}
+
+.layout[data-player-count="4"] .hidden-hand {
+    --width: min(5.5vw, 8svh, 75px);
+}
+
+.hand-slot {
+    width: calc(
+        (100% - (var(--card-count, 7) - 1) * var(--gap))
+        / var(--card-count, 7)
+    );
+}

@@ -1,4 +1,4 @@
-import type { GameRules, CutResult } from "thousand-game";
+import type { GameRules, CutResult, CardTransfer } from "thousand-game";
 import type { BotId, PlayerObservation } from "../../bots/index.ts";
 
 // ##############
@@ -77,6 +77,11 @@ export type GameController = {
 
     readonly challenge: (check: boolean) => void;
     readonly challengeBot: () => void;
+
+    readonly take: (index: 0 | 1) => void;
+    readonly redealTalon: () => void;
+    readonly exchange: (transfers: readonly CardTransfer[]) => void;
+    readonly exchangeBot: () => void;
 };
 
 // ##############

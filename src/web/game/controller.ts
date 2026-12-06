@@ -1,5 +1,5 @@
-import { GAME_PHASES, createGame, createGameRules, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid } from "thousand-game";
-import type { CutResult } from "thousand-game";
+import { GAME_PHASES, createGame, createGameRules, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards } from "thousand-game";
+import type { CutResult, CardTransfer } from "thousand-game";
 
 import { createBotSession, createPlayerObservation } from "../../bots/index.ts";
 
@@ -332,10 +332,41 @@ export function createGameController(configuration: GameConfiguration, random: G
         });
     }
 
+        // ##############
+    // Talon and exchange operations.
+    // Получение прикупа и обмен картами.
+    // ##############
+
+    function take(index: 0 | 1): void {
+        takeTalon(game, humanPlayerId, index);
+    }
+
+    function redealTalon(): void {
+        requestTalonRedeal(game, humanPlayerId);
+    }
+
+    function exchange(transfers: readonly CardTransfer[]): void {
+        exchangeCards(game, humanPlayerId, transfers);
+    }
+
+    function exchangeBot(): void {
+        const playerId = game.currentPlayerId;
+
+        if (game.phase !== GAME_PHASES.EXCHANGING || playerId === null || botSession.getBotId(playerId) === undefined)
+            throw new Error("Computer exchange is not available.");
+
+        const decision = botSession.decide(playerId, "turn");
+
+        if (decision.kind !== "takeTalon" && decision.kind !== "requestTalonRedeal" && decision.kind !== "exchangeCards")
+            throw new Error("Invalid computer exchange decision.");
+
+        botSession.apply(playerId, decision, "turn");
+    }
+
     // ##############
     // Public controller API.
     // Публичный API контроллера.
     // ##############
 
-    return { humanPlayerId, getObservation, getBotId: botSession.getBotId, start, cut, cutBot, deal, reviewHand, reviewBot, raise, pass, bidBot, challenge, challengeBot };
+    return { humanPlayerId, getObservation, getBotId: botSession.getBotId, start, cut, cutBot, deal, reviewHand, reviewBot, raise, pass, bidBot, challenge, challengeBot, take, redealTalon, exchange, exchangeBot };
 }

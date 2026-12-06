@@ -633,3 +633,32 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
 .player-seat[data-bidder="true"] .seat-score {
     color: var(--highlight);
 }
+
+/* ############## */
+/* Exchange controls. */
+/* Управление обменом. */
+/* ############## */
+
+.exchange-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    width: 100%;
+}
+
+.exchange-recipient {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.exchange-recipient select {
+    min-width: 120px;
+}
+
+.exchange-controls button:disabled {
+    opacity: .4;
+    cursor: not-allowed;
+}

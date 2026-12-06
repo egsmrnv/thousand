@@ -498,3 +498,191 @@ test("Bidding automatically finishes after all opponents pass", () => {
     assert.equal(controller.getObservation().phase, GAME_PHASES.EXCHANGING);
     assert.equal(controller.getObservation().currentPlayerId, 0);
 });
+
+// ##############
+// Exchange and contract test strategy.
+// Тестовая стратегия обмена и заказа.
+// ##############
+
+function exchangeStrategy(observation, profile, stage) {
+    if (stage !== "turn")
+        return { kind: "skip" };
+
+    switch (observation.phase) {
+        case GAME_PHASES.CUTTING:
+            return { kind: "cut", count: 1 };
+
+        case GAME_PHASES.BIDDING:
+            return { kind: "passBid" };
+
+        case GAME_PHASES.EXCHANGING:
+            if (observation.actions.talonChoices.length > 0)
+                return { kind: "takeTalon", index: observation.actions.talonChoices[0] };
+
+            return {
+                kind: "exchangeCards",
+                transfers: observation.actions.exchangeRecipients.map((recipientId, index) => ({ recipientId, card: observation.hand[index] }))
+            };
+
+        case GAME_PHASES.CONTRACT:
+            return { kind: "declareContract", amount: observation.actions.minContract };
+
+        default:
+            throw new Error("Unexpected test strategy phase.");
+    }
+}
+
+function createExchangeController(playerCount = 3, strategy = exchangeStrategy, rules = {}, random = () => 0.99) {
+    const controller = createGameController(
+        { playerCount, opponents: ["aries", "taurus", "gemini"].slice(0, playerCount - 1), rules: { allowRedeal: false, allowBidBluff: false, ...rules } },
+        { game: random, bots: () => 0.5 },
+        strategy
+    );
+
+    controller.start();
+
+    if (controller.getObservation().currentPlayerId === controller.humanPlayerId)
+        controller.cut(1);
+    else
+        controller.cutBot();
+
+    controller.deal();
+
+    while (controller.getObservation().handReviewPlayerId !== null) {
+        if (controller.getObservation().handReviewPlayerId === controller.humanPlayerId)
+            controller.reviewHand(false);
+        else
+            controller.reviewBot();
+    }
+
+    while (controller.getObservation().phase === GAME_PHASES.BIDDING) {
+        if (controller.getObservation().currentPlayerId === controller.humanPlayerId)
+            controller.pass();
+        else
+            controller.bidBot();
+    }
+
+    return controller;
+}
+
+function completeExchange(controller, index = 0) {
+    controller.take(index);
+
+    const observation = controller.getObservation();
+    const transfers = observation.actions.exchangeRecipients.map((recipientId, index) => ({ recipientId, card: observation.hand[index] }));
+
+    controller.exchange(transfers);
+}
+
+// ##############
+// Browser exchange tests.
+// Проверка браузерного обмена.
+// ##############
+
+for (const playerCount of [2, 3, 4]) {
+    test(`Browser exchange supports ${playerCount} players`, () => {
+        const controller = createExchangeController(playerCount);
+
+        controller.take(0);
+
+        const before = controller.getObservation();
+
+        assert.equal(before.hand.length, playerCount === 2 ? 12 : 10);
+        assert.equal(before.actions.exchangeRecipients.length, playerCount === 2 ? 1 : 2);
+
+        const transfers = before.actions.exchangeRecipients.map((recipientId, index) => ({ recipientId, card: before.hand[index] }));
+
+        controller.exchange(transfers);
+
+        const after = controller.getObservation();
+
+        assert.equal(after.phase, GAME_PHASES.CONTRACT);
+        assert.equal(after.hand.length, playerCount === 2 ? 11 : 8);
+        assert.ok(after.players.filter(player => player.isActive).every(player => player.handSize === after.hand.length));
+    });
+}
+
+test("Human can select the second talon", () => {
+    const controller = createExchangeController(2);
+
+    controller.take(1);
+
+    const observation = controller.getObservation();
+
+    assert.equal(observation.selectedTalonIndex, 1);
+    assert.deepEqual(observation.talonCounts, [2, 0]);
+    assert.equal(observation.visibleTalon.length, 2);
+});
+
+test("Browser controller rejects repeated talon selection", () => {
+    const controller = createExchangeController();
+
+    controller.take(0);
+
+    const before = controller.getObservation();
+
+    assert.throws(() => controller.take(0));
+    assert.deepEqual(controller.getObservation(), before);
+});
+
+test("Browser exchange rejects duplicate cards", () => {
+    const controller = createExchangeController();
+
+    controller.take(0);
+
+    const before = controller.getObservation();
+    const transfers = before.actions.exchangeRecipients.map(recipientId => ({ recipientId, card: before.hand[0] }));
+
+    assert.throws(() => controller.exchange(transfers));
+    assert.deepEqual(controller.getObservation(), before);
+});
+
+test("Browser exchange rejects incomplete transfers", () => {
+    const controller = createExchangeController();
+
+    controller.take(0);
+
+    const before = controller.getObservation();
+
+    assert.throws(() => controller.exchange([]));
+    assert.deepEqual(controller.getObservation(), before);
+});
+
+test("Browser controller rejects a disabled talon redeal", () => {
+    const controller = createExchangeController();
+
+    controller.take(0);
+
+    const before = controller.getObservation();
+
+    assert.throws(() => controller.redealTalon());
+    assert.deepEqual(controller.getObservation(), before);
+});
+
+test("Computer receives a private talon and completes exchange", () => {
+    let first = true;
+
+    const random = () => {
+        if (first) {
+            first = false;
+            return 0;
+        }
+
+        return 0.99;
+    };
+
+    const controller = createExchangeController(2, exchangeStrategy, {}, random);
+
+    controller.exchangeBot();
+
+    const observation = controller.getObservation();
+
+    assert.equal(observation.currentPlayerId, 1);
+    assert.equal(observation.visibleTalon.length, 0);
+    assert.equal(observation.hand.length, 10);
+
+    controller.exchangeBot();
+
+    assert.equal(controller.getObservation().phase, GAME_PHASES.CONTRACT);
+    assert.equal(controller.getObservation().hand.length, 11);
+});

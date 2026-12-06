@@ -1,5 +1,5 @@
 import { useState } from "react";
-
+import type { CardTransfer } from "thousand-game";
 import { createGameController } from "./controller.ts";
 import type { GameConfiguration } from "./types.ts";
 
@@ -67,6 +67,10 @@ export function useGame(configuration: GameConfiguration) {
         pass: () => execute(() => controller.pass()),
         bidBot: () => execute(() => controller.bidBot()),
         challenge: (check: boolean) => execute(() => controller.challenge(check)),
-        challengeBot: () => execute(() => controller.challengeBot())
+        challengeBot: () => execute(() => controller.challengeBot()),
+        take: (index: 0 | 1) => execute(() => controller.take(index)),
+        redealTalon: () => execute(() => controller.redealTalon()),
+        exchange: (transfers: readonly CardTransfer[]) => execute(() => controller.exchange(transfers)),
+        exchangeBot: () => execute(() => controller.exchangeBot())
     };
 }

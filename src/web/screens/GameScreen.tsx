@@ -13,6 +13,8 @@ import { getTablePlayers } from "../game/table-model.ts";
 
 import { BiddingControls } from "../components/BiddingControls.tsx";
 
+import { ExchangeControls } from "../components/ExchangeControls.tsx";
+
 // ##############
 // Game screen properties.
 // Свойства игрового экрана.
@@ -81,6 +83,7 @@ export function GameScreen({ configuration, design, onDesignChange, onExit }: Ga
                 {isHumanReviewing && (<><span>Проверьте свою руку</span><button type="button" onClick={() => game.reviewHand(false)}>Продолжить</button>{observation.actions.canRequestRedeal && (<button type="button" onClick={() => game.reviewHand(true)}>Пересдача</button>)}</>)}
                 {isBotReviewing && (<button type="button" onClick={game.reviewBot}>Проверка руки: {reviewPlayer?.name}</button>)}
                 <BiddingControls observation={observation} players={players} onRaise={game.raise} onPass={game.pass} onBotBid={game.bidBot} onChallenge={game.challenge} onBotChallenge={game.challengeBot}/>
+                {observation.phase === GAME_PHASES.EXCHANGING && (<ExchangeControls observation={observation} players={players} onTake={game.take} onRedeal={game.redealTalon} onExchange={game.exchange} onBotExchange={game.exchangeBot}/>)}
                 {error !== null && (<span role="alert">{error}</span>)}
             </section>
         </GameTable>

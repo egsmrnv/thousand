@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { Icon } from "./PlayingCard.tsx";
 import type { CardStyle } from "./PlayingCard.tsx";
+import type { BotSpeed } from "./game/automation.ts";
 
 export type Theme = "light" | "dark";
 const felts = [
@@ -14,19 +15,22 @@ export interface Design {
     theme: Theme;
     deck: Theme | "auto";
     style: CardStyle;
+    botSpeed: BotSpeed;
 }
 
 const storageKey = "thousand.table.design";
-const defaultDesign: Design = { felt: "green", theme: "light", deck: "auto", style: "outline" };
+const defaultDesign: Design = { felt: "green", theme: "light", deck: "auto", style: "outline", botSpeed: "normal" };
 
 export function readDesign(): Design {
     try {
         const value = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
+
         return {
             felt: felts.find(([id]) => id === value?.felt)?.[0] ?? defaultDesign.felt,
             theme: value?.theme === "dark" ? "dark" : "light",
             deck: value?.deck === "light" || value?.deck === "dark" ? value.deck : "auto",
-            style: value?.style === "filled" ? "filled" : "outline"
+            style: value?.style === "filled" ? "filled" : "outline",
+            botSpeed: value?.botSpeed === "slow" || value?.botSpeed === "fast" ? value.botSpeed : "normal"
         };
     } catch {
         return defaultDesign;
@@ -61,11 +65,11 @@ function Choice<T extends string>({ label, value, options, onChange }: ChoicePro
 
 export function DesignSettings({ design, onChange }: { design: Design; onChange: (design: Design) => void }): ReactElement {
     return <>
-        <button className="settings-trigger" popoverTarget="design-settings" aria-label="Настройки оформления" title="Настройки оформления">
+        <button className="settings-trigger" popoverTarget="design-settings" aria-label="Настройки игры" title="Настройки игры">
             <Icon name="settings" />
         </button>
         <section popover="auto" id="design-settings" className="design-settings" aria-labelledby="design-title">
-            <header><h1 id="design-title">Оформление</h1>
+            <header><h1 id="design-title">Настройки</h1>
                 <button popoverTarget="design-settings" popoverTargetAction="hide" aria-label="Закрыть настройки"><Icon name="x" /></button>
             </header>
             <Choice<Theme> label="Тема стола" value={design.theme} options={[["light", "День"], ["dark", "Ночь"]]}
@@ -82,6 +86,7 @@ export function DesignSettings({ design, onChange }: { design: Design; onChange:
                 onChange={deck => onChange({ ...design, deck })} />
             <Choice<CardStyle> label="Стиль мастей" value={design.style} options={[["outline", "Контур"], ["filled", "Заливка"]]}
                 onChange={style => onChange({ ...design, style })} />
+            <Choice<BotSpeed> label="Скорость игры" value={design.botSpeed} options={[["slow", "0.5×"], ["normal", "1×"], ["fast", "2×"]]} onChange={botSpeed => onChange({ ...design, botSpeed })}/>
         </section>
     </>;
 }

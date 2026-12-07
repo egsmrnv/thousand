@@ -6,6 +6,8 @@ import { getAutomaticAction, getAutomaticDelay, runAutomaticAction } from "./aut
 
 import type { GameConfiguration, TableObservation } from "./types.ts";
 
+import type { BotSpeed } from "./automation.ts";
+
 // ##############
 // React game session.
 // Игровая сессия React.
@@ -18,7 +20,7 @@ import type { GameConfiguration, TableObservation } from "./types.ts";
  * (!) The complete GameState remains inside the controller.
  * (!) Полное состояние партии остаётся внутри контроллера.
  */
-export function useGame(configuration: GameConfiguration) {
+export function useGame(configuration: GameConfiguration, botSpeed: BotSpeed = "normal") {
     const [controller] = useState(() => createGameController(configuration));
     const [observation, setObservation] = useState(() => controller.getObservation());
     const [error, setError] = useState<string | null>(null);
@@ -76,14 +78,14 @@ export function useGame(configuration: GameConfiguration) {
 
         const timer = window.setTimeout(() => {
             execute(observation, () => runAutomaticAction(controller, automaticAction));
-        }, getAutomaticDelay(automaticAction, observation));
+        }, getAutomaticDelay(automaticAction, observation, botSpeed));
 
-        // (!) Cancel pending actions when the observation changes
+        // (!) Cancel pending actions when the observation or speed changes
         // or the game screen is unmounted.
-        // (!) Отменяем ожидающие действия при изменении наблюдения
+        // (!) Отменяем ожидающие действия при изменении наблюдения, скорости
         // или выходе из игрового экрана.
         return () => window.clearTimeout(timer);
-    }, [controller, observation, automaticAction, execute]);
+    }, [controller, observation, automaticAction, execute, botSpeed]);
 
     // ##############
     // Public React game API.

@@ -1732,3 +1732,53 @@ test("Game statistics prioritize the engine winner", () => {
 
     assert.equal(statistics[0].player.playerId, 0);
 });
+
+// ##############
+// Game speed tests.
+// Проверка скорости игры.
+// ##############
+
+test("Normal game speed preserves default delays", () => {
+    const controller = createController();
+    const observation = controller.getObservation();
+
+    assert.equal(getAutomaticDelay("play", observation), 800);
+    assert.equal(getAutomaticDelay("play", observation, "normal"), 800);
+    assert.equal(getAutomaticDelay("continueTrick", observation, "normal"), 1100);
+});
+
+test("Slow game speed doubles automatic delays", () => {
+    const controller = createController();
+    const observation = controller.getObservation();
+
+    assert.equal(getAutomaticDelay("play", observation, "slow"), 1600);
+    assert.equal(getAutomaticDelay("continueTrick", observation, "slow"), 2200);
+});
+
+test("Fast game speed halves automatic delays", () => {
+    const controller = createController();
+    const observation = controller.getObservation();
+
+    assert.equal(getAutomaticDelay("play", observation, "fast"), 400);
+    assert.equal(getAutomaticDelay("continueTrick", observation, "fast"), 550);
+});
+
+test("Game speed affects important event delays", () => {
+    const controller = createController();
+    const observation = { ...controller.getObservation(), lastPlayPenalized: true };
+
+    assert.equal(getAutomaticDelay("cut", observation, "slow"), 3200);
+    assert.equal(getAutomaticDelay("cut", observation, "normal"), 1600);
+    assert.equal(getAutomaticDelay("cut", observation, "fast"), 800);
+});
+
+test("Game speed calculation does not modify game state", () => {
+    const controller = createController();
+    const before = controller.getObservation();
+
+    getAutomaticDelay("play", before, "slow");
+    getAutomaticDelay("play", before, "normal");
+    getAutomaticDelay("play", before, "fast");
+
+    assert.deepEqual(controller.getObservation(), before);
+});

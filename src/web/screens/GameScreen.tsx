@@ -51,7 +51,7 @@ type GameScreenProps = {
 // ##############
 
 export function GameScreen({ configuration, design, onDesignChange, onExit, onReplay }: GameScreenProps): ReactElement {
-    const game = useGame(configuration);
+    const game = useGame(configuration, design.botSpeed);
     const { observation, error, automaticAction } = game;
     const [cutCount, setCutCount] = useState(12);
     const [selection, setSelection] = useState<CardSelection | null>(null);

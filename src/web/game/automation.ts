@@ -97,15 +97,15 @@ export function getAutomaticAction(observation: TableObservation): AutomaticActi
 // Задержка автоматического действия.
 // ##############
 
-export function getAutomaticDelay(action: AutomaticAction, observation: TableObservation): number {
-    const delay = ACTION_DELAYS[action];
+export function getAutomaticDelay(action: AutomaticAction, observation: TableObservation, speed: BotSpeed = "normal"): number {
+    let delay = ACTION_DELAYS[action];
 
     // (!) Give the player time to read important game events.
     // (!) Даём игроку время увидеть важные игровые события.
     if (observation.lastPlayPenalized || observation.lastChallenge !== null || observation.lastMarriage !== null)
-        return Math.max(delay, 1600);
+        delay = Math.max(delay, 1600);
 
-    return delay;
+    return Math.round(delay / SPEED_MULTIPLIERS[speed]);
 }
 
 // ##############

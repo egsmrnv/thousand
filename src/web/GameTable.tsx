@@ -15,6 +15,8 @@ import { TableCards } from "./components/TableCards.tsx";
 import { getTablePlayers } from "./game/table-model.ts";
 import type { TableObservation } from "./game/types.ts";
 
+import { useTranslation } from "./locale-context.ts";
+
 import "./table.css";
 
 // ##############
@@ -41,8 +43,9 @@ type GameTableProps = {
 // ##############
 
 export function GameTable({ observation, getBotId, design, onDesignChange, selectedCardId, onSelectCard, children }: GameTableProps): ReactElement {
-    const players = getTablePlayers(observation, getBotId);
+    const { language, t } = useTranslation();
 
+    const players = getTablePlayers(observation, getBotId, language);
     const isPlaying = observation.phase === GAME_PHASES.PLAYING;
     const isHumanTurn = isPlaying && observation.currentPlayerId === observation.playerId;
     const canPlay = isHumanTurn && observation.resignationPlayerId === null && observation.lastTrick === null;
@@ -51,7 +54,7 @@ export function GameTable({ observation, getBotId, design, onDesignChange, selec
     const legalCardIds = canPlay && !dangerZone ? new Set(observation.actions.legalMoves.map(getCardId)) : null;
 
     return (
-        <main className="game-table" data-table-theme={design.theme} data-felt={design.felt} aria-label="Игровой стол">
+        <main className="game-table" data-table-theme={design.theme} data-felt={design.felt} aria-label={t("gameTable")}>
             <div className="layout table-layout" data-theme={design.deck === "auto" ? design.theme : design.deck} data-player-count={players.length}>
                 {players.map(player => (<PlayerSeat key={player.playerId} player={player}>{!player.isHuman && player.handSize > 0 && (<HiddenHand count={player.handSize}/>)}</PlayerSeat>))}
                 <TableCards observation={observation} players={players} style={design.style}/>

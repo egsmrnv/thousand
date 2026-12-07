@@ -3,6 +3,9 @@ import { getBotProfile } from "../../bots/index.ts";
 import type { BotId, PublicPlayerState } from "../../bots/index.ts";
 import { GAME_PHASES } from "thousand-game";
 
+import { DEFAULT_LANGUAGE, translate } from "../i18n.ts";
+import type { Language } from "../i18n.ts";
+
 // ##############
 // Table seats.
 // Места за игровым столом.
@@ -30,7 +33,7 @@ export type TablePlayer = PublicPlayerState & {
 // Представление игроков за столом.
 // ##############
 
-export function getTablePlayers(observation: TableObservation, getBotId: (playerId: number) => BotId | undefined): TablePlayer[] {
+export function getTablePlayers(observation: TableObservation, getBotId: (playerId: number) => BotId | undefined, language: Language = DEFAULT_LANGUAGE): TablePlayer[] {
     const players = observation.players;
     const humanIndex = players.findIndex(player => player.playerId === observation.playerId);
 
@@ -50,7 +53,7 @@ export function getTablePlayers(observation: TableObservation, getBotId: (player
         return {
             ...player,
             seat: seats[index],
-            name: isHuman ? "Вы" : profile?.name.ru ?? `Игрок ${player.playerId + 1}`,
+            name: isHuman ? translate(language, "you") : profile?.name[language] ?? translate(language, "player", { number: player.playerId + 1 }),
             symbol: isHuman ? "●" : profile?.symbol ?? "●",
             isHuman,
             isDealer: player.playerId === observation.dealerId,

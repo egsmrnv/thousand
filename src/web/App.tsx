@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { ReactElement } from "react";
 
 import { createGameRules } from "thousand-game";
@@ -13,6 +13,9 @@ import { readDesign, storeDesign } from "./DesignSettings.tsx";
 import type { Design } from "./DesignSettings.tsx";
 
 import type { GameConfiguration, GameSetup } from "./game/types.ts";
+
+import { LanguageContext } from "./locale-context.ts";
+import { translate } from "./i18n.ts";
 
 // ##############
 // Application navigation.
@@ -31,6 +34,16 @@ export function App(): ReactElement {
     const [design, setDesign] = useState(readDesign);
     const [setup, setSetup] = useState<GameSetup>(() => ({ playerCount: 3, rules: createGameRules() }));
     const [gameVersion, setGameVersion] = useState(0);
+
+    // ##############
+    // Document localization.
+    // Локализация документа.
+    // ##############
+
+    useEffect(() => {
+        document.documentElement.lang = design.language;
+        document.title = translate(design.language, "pageTitle");
+    }, [design.language]);
 
     // ##############
     // Design preferences.
@@ -76,17 +89,25 @@ export function App(): ReactElement {
     // Отображение экранов.
     // ##############
 
-    switch (screen.kind) {
-        case "menu":
-            return (<MainMenu design={design} onDesignChange={updateDesign} onNewGame={openConfiguration}/>);
+    function renderScreen(): ReactElement {
+        switch (screen.kind) {
+            case "menu":
+                return (<MainMenu design={design} onDesignChange={updateDesign} onNewGame={openConfiguration}/>);
 
-        case "configuration":
-            return (<ConfigurationScreen setup={setup} design={design} onDesignChange={updateDesign} onChange={setSetup} onContinue={openOpponents} onBack={openMenu}/>);
+            case "configuration":
+                return (<ConfigurationScreen setup={setup} design={design} onDesignChange={updateDesign} onChange={setSetup} onContinue={openOpponents} onBack={openMenu}/>);
 
-        case "opponents":
-            return (<OpponentSelection setup={setup} design={design} onDesignChange={updateDesign} onContinue={openGame} onBack={openConfiguration}/>);
+            case "opponents":
+                return (<OpponentSelection setup={setup} design={design} onDesignChange={updateDesign} onContinue={openGame} onBack={openConfiguration}/>);
 
-        case "game":
-            return (<GameScreen key={gameVersion} configuration={screen.configuration} design={design} onDesignChange={updateDesign} onExit={openMenu} onReplay={replayGame}/>);
+            case "game":
+                return (<GameScreen key={gameVersion} configuration={screen.configuration} design={design} onDesignChange={updateDesign} onExit={openMenu} onReplay={replayGame}/>);
+        }
     }
+
+    return (
+        <LanguageContext.Provider value={design.language}>
+            {renderScreen()}
+        </LanguageContext.Provider>
+    );
 }

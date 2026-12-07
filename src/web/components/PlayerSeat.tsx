@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import type { TablePlayer } from "../game/table-model.ts";
+import { useTranslation } from "../locale-context.ts";
 
 // ##############
 // Player seat properties.
@@ -17,7 +18,7 @@ type PlayerSeatProps = {
 // ##############
 
 export function PlayerSeat({ player, children }: PlayerSeatProps): ReactElement {
-
+    const { t } = useTranslation();
     return (
         <section className={`player-seat seat-${player.seat}`} data-current={player.isCurrent} data-active={player.isActive} data-human={player.isHuman} data-winner={player.isWinner} aria-label={player.name} data-passed={player.hasPassed} data-bidder={player.isHighestBidder}>
             <div className="seat-info">
@@ -27,19 +28,19 @@ export function PlayerSeat({ player, children }: PlayerSeatProps): ReactElement 
                     <span className="seat-score">{player.totalPoints}</span>
                 </div>
                 <div className="seat-status">
-                    {player.isDealer && (<span>Сдающий</span>)}
-                    {!player.isActive && (<span>Вне розыгрыша</span>)}
-                    {player.isCurrent && (<span>Ход</span>)}
-                    {player.isWinner && (<span>Победитель</span>)}
-                    {player.isHighestBidder && (<span>Лидер торгов</span>)}
-                    {player.hasPassed && (<span>Пас</span>)}
-                    {player.isContractor && (<span>Заказчик</span>)}
+                    {player.isDealer && (<span>{t("dealer")}</span>)}
+                    {!player.isActive && (<span>{t("inactivePlayer")}</span>)}
+                    {player.isCurrent && (<span>{t("turn")}</span>)}
+                    {player.isWinner && (<span>{t("winner")}</span>)}
+                    {player.isHighestBidder && (<span>{t("leadingBidder")}</span>)}
+                    {player.hasPassed && (<span>{t("pass")}</span>)}
+                    {player.isContractor && (<span>{t("contractor")}</span>)}
                 </div>
             </div>
             {children}
             <div className="seat-round">
-                <span>Очки: {player.roundPoints}</span>
-                <span>Взятки: {player.tricksWon}</span>
+                <span>{t("points")}: {player.roundPoints}</span>
+                <span>{t("tricks")}: {player.tricksWon}</span>
             </div>
         </section>
     );

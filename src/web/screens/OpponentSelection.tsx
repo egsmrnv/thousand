@@ -9,6 +9,9 @@ import { DesignSettings } from "../DesignSettings.tsx";
 import type { Design } from "../DesignSettings.tsx";
 import type { GameSetup } from "../game/types.ts";
 
+import { useTranslation } from "../locale-context.ts";
+import type { MessageKey } from "../i18n.ts";
+
 import "../table.css";
 import "./setup.css";
 
@@ -17,23 +20,9 @@ import "./setup.css";
 // Представление характеристик ботов.
 // ##############
 
-const DIFFICULTY_LABELS = [
-    "Лёгкая",
-    "Средняя",
-    "Высокая"
-] as const;
-
-const RISK_LABELS = [
-    "Низкий",
-    "Средний",
-    "Высокий"
-] as const;
-
-const BLUFF_LABELS = [
-    "Никогда",
-    "Иногда",
-    "Часто"
-] as const;
+const DIFFICULTY_LABELS = ["difficultyEasy", "difficultyNormal", "difficultyHard"] as const satisfies readonly MessageKey[];
+const RISK_LABELS = ["riskLow", "riskMedium", "riskHigh"] as const satisfies readonly MessageKey[];
+const BLUFF_LABELS = ["bluffNever", "bluffOccasional", "bluffFrequent"] as const satisfies readonly MessageKey[];
 
 // ##############
 // Opponent selection properties.
@@ -69,6 +58,7 @@ function identityRandom(): number {
 // ##############
 
 export function OpponentSelection({ setup, design, onDesignChange, onContinue, onBack }: OpponentSelectionProps): ReactElement {
+    const { language, t } = useTranslation();
     const [selected, setSelected] = useState<BotId[]>([]);
 
     const requiredCount = setup.playerCount - 1;
@@ -108,10 +98,10 @@ export function OpponentSelection({ setup, design, onDesignChange, onContinue, o
     return (
         <main className="game-table setup-screen" data-table-theme={design.theme} data-felt={design.felt}>
             <section className="setup-panel">
-                <header className="setup-header"><h1>Соперники</h1><p>Выберите компьютерных игроков</p></header>
+                <header className="setup-header"><h1>{t("opponents")}</h1><p>{t("selectOpponents")}</p></header>
                 <div className="opponent-selection-header">
-                    <span aria-live="polite">Выбрано: {selected.length} / {requiredCount}</span>
-                    <button type="button" className="setup-button" onClick={randomize}>Случайно</button>
+                    <span aria-live="polite">{t("selected", { count: selected.length, total: requiredCount })}</span>
+                    <button type="button" className="setup-button" onClick={randomize}>{t("random")}</button>
                 </div>
                 <div className="opponent-grid">
                     {BOT_IDS.map(botId => {
@@ -121,19 +111,19 @@ export function OpponentSelection({ setup, design, onDesignChange, onContinue, o
                         return (
                             <button type="button" key={botId} className="opponent-card" aria-pressed={isSelected} disabled={!isSelected && isReady} onClick={() => toggleBot(botId)}>
                                 <span className="opponent-symbol">{profile.symbol}</span>
-                                <strong className="opponent-name">{profile.name.ru}</strong>
+                                <strong className="opponent-name">{profile.name[language]}</strong>
                                 <div className="opponent-traits">
-                                    <small>Сложность: { DIFFICULTY_LABELS[profile.difficulty] }</small>
-                                    <small>Риск: { RISK_LABELS[profile.risk] }</small>
-                                    <small>Блеф: { BLUFF_LABELS[profile.bluff] }</small>
+                                    <small>{t("difficulty")}: {t(DIFFICULTY_LABELS[profile.difficulty])}</small>
+                                    <small>{t("risk")}: {t(RISK_LABELS[profile.risk])}</small>
+                                    <small>{t("bluff")}: {t(BLUFF_LABELS[profile.bluff])}</small>
                                 </div>
                             </button>
                         );
                     })}
                 </div>
                 <footer className="setup-actions">
-                    <button type="button" className="setup-button" onClick={onBack}>Назад</button>
-                    <button type="button" className="setup-button primary" disabled={!isReady} onClick={confirmSelection}>Создать партию</button>
+                    <button type="button" className="setup-button" onClick={onBack}>{t("back")}</button>
+                    <button type="button" className="setup-button primary" disabled={!isReady} onClick={confirmSelection}>{t("createGame")}</button>
                 </footer>
             </section>
             <DesignSettings design={design}onChange={onDesignChange}/>

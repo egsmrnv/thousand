@@ -20,6 +20,9 @@ import { ScoringControls } from "../components/ScoringControls.tsx";
 
 import { GameResults } from "./GameResults.tsx";
 
+import { useTranslation } from "../locale-context.ts";
+import { getPhaseName } from "../i18n.ts";
+
 // ##############
 // Card selection state.
 // Состояние выбора карты.
@@ -51,6 +54,8 @@ type GameScreenProps = {
 // ##############
 
 export function GameScreen({ configuration, design, onDesignChange, onExit, onReplay }: GameScreenProps): ReactElement {
+    const { language, t } = useTranslation();
+
     const game = useGame(configuration, design.botSpeed);
     const { observation, error, automaticAction } = game;
     const [cutCount, setCutCount] = useState(12);
@@ -59,10 +64,10 @@ export function GameScreen({ configuration, design, onDesignChange, onExit, onRe
     const selectedCardId = selection?.observation === observation ? selection.cardId : null;
     const selectedCard = observation.hand.find(card => getCardId(card) === selectedCardId) ?? null;
 
-    const phaseName = Object.entries(GAME_PHASES).find(([, value]) => value === observation.phase)?.[0];
+    const phaseName = getPhaseName(observation.phase, language);
     const maxCutCount = observation.actions.maxCutCount;
 
-    const players = getTablePlayers(observation, game.getBotId);
+    const players = getTablePlayers(observation, game.getBotId, language);
     const isHumanReviewing = observation.handReviewPlayerId === observation.playerId;
 
     // ##############
@@ -89,46 +94,46 @@ export function GameScreen({ configuration, design, onDesignChange, onExit, onRe
     // ##############
 
     function exitGame(): void {
-        if (observation.phase === GAME_PHASES.WAITING || observation.phase === GAME_PHASES.FINISHED || window.confirm("Покинуть партию? Прогресс будет потерян."))
+        if (observation.phase === GAME_PHASES.WAITING || observation.phase === GAME_PHASES.FINISHED || window.confirm(t("confirmExit")))
             onExit();
     }
 
     function getAutomaticStatus(): string | null {
-        const name = currentPlayer?.name ?? "Соперник";
+        const name = currentPlayer?.name ?? t("opponent");
 
         switch (automaticAction) {
             case "cut":
-                return `${name} снимает колоду`;
+                return t("botCut", { name });
 
             case "deal":
-                return "Раздача карт";
+                return t("dealingCards");
 
             case "handReview":
-                return `${name} проверяет руку`;
+                return t("botReviewHand", { name });
 
             case "challenge":
-                return `${name} проверяет ставку`;
+                return t("botChallenge", { name });
 
             case "bid":
-                return `${name} думает над ставкой`;
+                return t("botBid", { name });
 
             case "exchange":
-                return `${name} ${observation.selectedTalonIndex === null ? "выбирает прикуп" : "принимает решение по прикупу"}`;
+                return t(observation.selectedTalonIndex === null ? "botTakeTalon" : "botExchange", { name });
 
             case "contract":
-                return `${name} определяет заказ`;
+                return t("botContract", { name });
 
             case "resignation":
-                return `${name} принимает решение`;
+                return t("botResignation", { name });
 
             case "play":
-                return `${name} выбирает карту`;
+                return t("botPlay", { name });
 
             case "continueTrick":
-                return "Завершение взятки";
+                return t("collectingTrick");
 
             case "score":
-                return "Запись результатов раздачи";
+                return t("recordingScore");
 
             default:
                 return null;
@@ -146,25 +151,25 @@ export function GameScreen({ configuration, design, onDesignChange, onExit, onRe
     return (
         <GameTable observation={observation} getBotId={game.getBotId} design={design} onDesignChange={onDesignChange} selectedCardId={selectedCardId} onSelectCard={selectCard}>
             <section className="game-controls" data-scoring={observation.roundResult !== null}>
-                <button type="button" onClick={exitGame}>В меню</button>
-                <div>Round: {observation.roundNumber} · {phaseName}</div>
+                <button type="button" onClick={exitGame}>{t("exit")}</button>
+                <div>{t("roundNumber", { number: observation.roundNumber })} · {phaseName}</div>
 
-                {observation.phase === GAME_PHASES.WAITING && (<button type="button" onClick={game.start}>Начать партию</button>)}
+                {observation.phase === GAME_PHASES.WAITING && (<button type="button" onClick={game.start}>{t("startGame")}</button>)}
 
                 {maxCutCount !== null && (
                     <>
-                        <select aria-label="Количество снимаемых карт" value={Math.min(cutCount, maxCutCount)} onChange={event => setCutCount(Number(event.target.value))}>
+                        <select aria-label={t("cutCount")} value={Math.min(cutCount, maxCutCount)} onChange={event => setCutCount(Number(event.target.value))}>
                             {Array.from({ length: maxCutCount }, (_, index) => index + 1).map(count => (<option key={count} value={count}>{count}</option>))}
                         </select>
-                        <button type="button" onClick={() => game.cut(Math.min(cutCount, maxCutCount))}>Снять колоду</button>
+                        <button type="button" onClick={() => game.cut(Math.min(cutCount, maxCutCount))}>{t("cutDeck")}</button>
                     </>
                 )}
 
                 {isHumanReviewing && (
                     <>
-                        <span>Проверьте свою руку</span>
-                        <button type="button" onClick={() => game.reviewHand(false)}>Продолжить</button>
-                        {observation.actions.canRequestRedeal && (<button type="button" onClick={() => game.reviewHand(true)}>Пересдача</button>)}
+                        <span>{t("reviewHand")}</span>
+                        <button type="button" onClick={() => game.reviewHand(false)}>{t("continue")}</button>
+                        {observation.actions.canRequestRedeal && (<button type="button" onClick={() => game.reviewHand(true)}>{t("redeal")}</button>)}
                     </>
                 )}
 
@@ -185,7 +190,15 @@ export function GameScreen({ configuration, design, onDesignChange, onExit, onRe
                     </div>
                 )}
 
-                {error !== null && (<span role="alert">{error}</span>)}
+                {error !== null && (
+                    <div className="game-error">
+                        <span role="alert">{t("gameError")}</span>
+                        <details>
+                            <summary>{t("errorDetails")}</summary>
+                            <small>{error}</small>
+                        </details>
+                    </div>
+                )}
             </section>
         </GameTable>
     );

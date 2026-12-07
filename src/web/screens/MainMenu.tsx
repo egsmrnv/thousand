@@ -4,6 +4,8 @@ import { PlayingCard, suits } from "../PlayingCard.tsx";
 import { DesignSettings } from "../DesignSettings.tsx";
 import type { Design } from "../DesignSettings.tsx";
 
+import { useTranslation } from "../locale-context.ts";
+
 import "../table.css";
 import "./menu.css";
 
@@ -24,7 +26,7 @@ type MainMenuProps = {
 // ##############
 
 export function MainMenu({ design, onDesignChange, onNewGame }: MainMenuProps): ReactElement {
-
+    const { t } = useTranslation();
     return (
         <main className="game-table main-menu" data-table-theme={design.theme} data-felt={design.felt} aria-label="Главное меню">
             <section className="menu-content">
@@ -34,13 +36,12 @@ export function MainMenu({ design, onDesignChange, onNewGame }: MainMenuProps): 
                 </div>
                 <header className="menu-title">
                     <h1>Thousand</h1>
-                    <p>Карточная игра</p>
+                    <p>{t("cardGame")}</p>
                 </header>
-                <nav className="menu-actions" aria-label="Игровое меню">
-                    <button type="button" className="menu-button" onClick={onNewGame}>
-                        Новая партия
-                    </button>
-                    <p>Локальная игра с компьютером</p>
+
+                <nav className="menu-actions" aria-label={t("gameMenu")}>
+                    <button type="button" className="menu-button" onClick={onNewGame}>{t("newGame")}</button>
+                    <p>{t("localGame")}</p>
                 </nav>
             </section>
             <footer className="menu-footer">

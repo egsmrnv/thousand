@@ -9,6 +9,8 @@ import type { TablePlayer } from "../game/table-model.ts";
 
 import { toCardFace } from "../game/card-adapter.ts";
 
+import { useTranslation } from "../locale-context.ts";
+
 // ##############
 // Exchange controls properties.
 // Свойства управления обменом.
@@ -29,6 +31,7 @@ type ExchangeControlsProps = {
 // ##############
 
 export function ExchangeControls({ observation, players, onTake, onRedeal, onExchange }: ExchangeControlsProps): ReactElement | null {
+    const { language, t } = useTranslation();
     const [selected, setSelected] = useState<ReadonlyMap<number, number>>(() => new Map());
     const { actions, hand, bidding, selectedTalonIndex, visibleTalon } = observation;
 
@@ -68,18 +71,17 @@ export function ExchangeControls({ observation, players, onTake, onRedeal, onExc
     }
 
     return (
-        <section className="exchange-controls" aria-label="Прикуп и обмен">
-            <strong>Победитель торгов: {winner?.name} · {bidding.currentBid}</strong>
-
+        <section className="exchange-controls" aria-label={t("phaseExchanging")}>
+            <strong>{t("biddingWinner", { name: winner?.name ?? t("opponent") })} · {bidding.currentBid}</strong>
             {isHuman && (
                 <>
-                    {actions.talonChoices.map(index => (<button type="button" key={index} onClick={() => onTake(index)}>{observation.players.length === 2 ? `Взять прикуп ${index + 1}` : "Взять прикуп"}</button>))}
+                    {actions.talonChoices.map(index => (<button type="button" key={index} onClick={() => onTake(index)}>{observation.players.length === 2 ? `${t("takeTalon")} ${index + 1}` : t("takeTalon")}</button>))}
 
                     {selectedTalonIndex !== null && (
                         <>
-                            <span>Очки прикупа: {getCardsPoints(visibleTalon)}</span>
+                            <span>{t("talonPoints", { points: getCardsPoints(visibleTalon) })}</span>
 
-                            {actions.canRequestTalonRedeal && (<button type="button" onClick={onRedeal}>Пересдача по прикупу</button>)}
+                            {actions.canRequestTalonRedeal && (<button type="button" onClick={onRedeal}>{t("talonRedeal")}</button>)}
 
                             {actions.exchangeRecipients.map(recipientId => {
                                 const recipient = players.find(player => player.playerId === recipientId);
@@ -90,9 +92,9 @@ export function ExchangeControls({ observation, players, onTake, onRedeal, onExc
                                         <span>{recipient?.name}</span>
 
                                         <select value={selected.get(recipientId) ?? ""} onChange={event => selectCard(recipientId, event.target.value)}>
-                                            <option value="">Выбрать карту</option>
+                                            <option value="">{t("selectCard")}</option>
                                             {availableCards.map(card => {
-                                                const face = toCardFace(card);
+                                                const face = toCardFace(card, language);
 
                                                 return (<option key={getCardId(card)} value={getCardId(card)}>{face.rank} · {face.suit.name}</option>);
                                             })}
@@ -101,7 +103,7 @@ export function ExchangeControls({ observation, players, onTake, onRedeal, onExc
                                 );
                             })}
 
-                            <button type="button" disabled={!isReady} onClick={() => onExchange(transfers)}>Передать карты</button>
+                            <button type="button" disabled={!isReady} onClick={() => onExchange(transfers)}>{t("transferCards")}</button>
                         </>
                     )}
                 </>

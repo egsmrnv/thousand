@@ -1,0 +1,361 @@
+import { GAME_PHASES } from "thousand-game";
+import type { GamePhase, GameRules } from "thousand-game";
+
+// ##############
+// Browser localization.
+// Локализация браузерного клиента.
+// ##############
+
+export type Language = "ru" | "en";
+
+export const DEFAULT_LANGUAGE: Language = "ru";
+
+type LocalizedText = Readonly<Record<Language, string>>;
+
+// ##############
+// Browser translation catalog.
+// Словарь браузерного клиента.
+// ##############
+
+export const MESSAGES = {
+    // Common. / Общие строки.
+
+    you: { ru: "Вы", en: "You" },
+    player: { ru: "Игрок {number}", en: "Player {number}" },
+    opponent: { ru: "Соперник", en: "Opponent" },
+    back: { ru: "Назад", en: "Back" },
+    next: { ru: "Далее", en: "Next" },
+    continue: { ru: "Продолжить", en: "Continue" },
+    skip: { ru: "Пропустить", en: "Skip" },
+    points: { ru: "Очки", en: "Points" },
+    tricks: { ru: "Взятки", en: "Tricks" },
+    round: { ru: "Раздача", en: "Round" },
+    winner: { ru: "Победитель", en: "Winner" },
+    winnerName: { ru: "Победитель: {name}", en: "Winner: {name}" },
+    dealer: { ru: "Сдающий", en: "Dealer" },
+    contractor: { ru: "Заказчик", en: "Contract player" },
+    contract: { ru: "Заказ", en: "Contract" },
+    result: { ru: "Результат", en: "Result" },
+    gameTable: { ru: "Игровой стол", en: "Game table" },
+    pageTitle: { ru: "Игровой стол · Thousand", en: "Game table · Thousand" },
+
+    // Menu. / Меню.
+
+    mainMenu: { ru: "Главное меню", en: "Main menu" },
+    gameMenu: { ru: "Игровое меню", en: "Game menu" },
+    cardGame: { ru: "Карточная игра", en: "Card game" },
+    newGame: { ru: "Новая партия", en: "New game" },
+    localGame: { ru: "Локальная игра с компьютером", en: "Local game against computer opponents" },
+    exit: { ru: "В меню", en: "Menu" },
+    returnToMenu: { ru: "В главное меню", en: "Main menu" },
+    confirmExit: { ru: "Покинуть партию? Прогресс будет потерян.", en: "Leave the game? Your progress will be lost." },
+    startGame: { ru: "Начать партию", en: "Start game" },
+    replay: { ru: "Играть снова", en: "Play again" },
+
+    // Settings. / Настройки.
+
+    settings: { ru: "Настройки", en: "Settings" },
+    gameSettings: { ru: "Настройки игры", en: "Game settings" },
+    closeSettings: { ru: "Закрыть настройки", en: "Close settings" },
+    language: { ru: "Язык", en: "Language" },
+    tableTheme: { ru: "Тема стола", en: "Table theme" },
+    deckTheme: { ru: "Тема колоды", en: "Deck theme" },
+    day: { ru: "День", en: "Day" },
+    night: { ru: "Ночь", en: "Night" },
+    automaticTheme: { ru: "Как у стола", en: "Match table" },
+    feltColor: { ru: "Цвет сукна", en: "Felt color" },
+    feltGreen: { ru: "Зелёный", en: "Green" },
+    feltTeal: { ru: "Бирюзовый", en: "Teal" },
+    feltBlue: { ru: "Синий", en: "Blue" },
+    feltViolet: { ru: "Фиолетовый", en: "Violet" },
+    feltRed: { ru: "Красный", en: "Red" },
+    feltOrange: { ru: "Оранжевый", en: "Orange" },
+    feltGold: { ru: "Жёлтый", en: "Gold" },
+    feltNeutral: { ru: "Белый / графитовый", en: "White / graphite" },
+    suitStyle: { ru: "Стиль мастей", en: "Suit style" },
+    outline: { ru: "Контур", en: "Outline" },
+    filled: { ru: "Заливка", en: "Filled" },
+    gameSpeed: { ru: "Скорость игры", en: "Game speed" },
+
+    // Game configuration. / Настройки партии.
+
+    configureRules: { ru: "Настройте правила игры", en: "Configure game rules" },
+    playerCount: { ru: "Количество игроков", en: "Number of players" },
+    gameRules: { ru: "Правила игры", en: "Game rules" },
+    resetRules: { ru: "Сбросить правила", en: "Reset rules" },
+    ruleRequires: { ru: "Неактивно: требуется «{rule}»", en: "Disabled: requires {rule}" },
+
+    // Opponent selection. / Выбор соперников.
+
+    opponents: { ru: "Соперники", en: "Opponents" },
+    selectOpponents: { ru: "Выберите компьютерных игроков", en: "Choose computer opponents" },
+    selected: { ru: "Выбрано: {count} / {total}", en: "Selected: {count} / {total}" },
+    random: { ru: "Случайно", en: "Random" },
+    createGame: { ru: "Создать партию", en: "Create game" },
+    difficulty: { ru: "Сложность", en: "Difficulty" },
+    difficultyEasy: { ru: "Лёгкая", en: "Easy" },
+    difficultyNormal: { ru: "Средняя", en: "Normal" },
+    difficultyHard: { ru: "Высокая", en: "Hard" },
+    risk: { ru: "Риск", en: "Risk" },
+    riskLow: { ru: "Низкий", en: "Low" },
+    riskMedium: { ru: "Средний", en: "Medium" },
+    riskHigh: { ru: "Высокий", en: "High" },
+    bluff: { ru: "Блеф", en: "Bluff" },
+    bluffNever: { ru: "Никогда", en: "Never" },
+    bluffOccasional: { ru: "Иногда", en: "Occasional" },
+    bluffFrequent: { ru: "Часто", en: "Frequent" },
+
+    // Card suits. / Масти.
+
+    hearts: { ru: "Черви", en: "Hearts" },
+    diamonds: { ru: "Бубны", en: "Diamonds" },
+    clubs: { ru: "Трефы", en: "Clubs" },
+    spades: { ru: "Пики", en: "Spades" },
+
+    // Table and cards. / Стол и карты.
+
+    inactivePlayer: { ru: "Вне розыгрыша", en: "Inactive" },
+    inactiveDealer: { ru: "Неиграющий сдающий", en: "Inactive dealer" },
+    turn: { ru: "Ход", en: "Turn" },
+    leadingBidder: { ru: "Лидер торгов", en: "Leading bidder" },
+    pass: { ru: "Пас", en: "Pass" },
+    hiddenCards: { ru: "Закрытые карты: {count}", en: "Hidden cards: {count}" },
+    deck: { ru: "Колода", en: "Deck" },
+    cardCount: { ru: "{label}: {count} карт", en: "{label}: {count} cards" },
+    yourHand: { ru: "Ваша рука", en: "Your hand" },
+    tableCenter: { ru: "Карты в центре стола", en: "Cards on the table" },
+    currentTrick: { ru: "Текущая взятка", en: "Current trick" },
+    completedTrick: { ru: "Завершённая взятка", en: "Completed trick" },
+
+    // Game phases. / Фазы партии.
+
+    phaseWaiting: { ru: "Ожидание", en: "Waiting" },
+    phaseCutting: { ru: "Снятие колоды", en: "Deck cutting" },
+    phaseDealing: { ru: "Раздача карт", en: "Dealing" },
+    phaseBidding: { ru: "Торговля", en: "Bidding" },
+    phaseExchanging: { ru: "Прикуп и обмен", en: "Talon and exchange" },
+    phaseContract: { ru: "Окончательный заказ", en: "Final contract" },
+    phasePlaying: { ru: "Розыгрыш", en: "Playing" },
+    phaseScoring: { ru: "Запись очков", en: "Scoring" },
+    phaseFinished: { ru: "Партия завершена", en: "Game over" },
+
+    // Cutting and dealing. / Снятие и раздача.
+
+    cutDeck: { ru: "Снять колоду", en: "Cut deck" },
+    cutCount: { ru: "Количество снимаемых карт", en: "Number of cards to cut" },
+    reviewHand: { ru: "Проверьте свою руку", en: "Review your hand" },
+    redeal: { ru: "Пересдача", en: "Redeal" },
+
+    // Bidding. / Торговля.
+
+    currentBid: { ru: "Текущая ставка", en: "Current bid" },
+    justifiedBid: { ru: "Обоснованная ставка: {amount}", en: "Justified bid: {amount}" },
+    bluffConfirmed: { ru: "Блеф подтверждён", en: "Bluff confirmed" },
+    bidJustified: { ru: "Ставка обоснована", en: "Bid justified" },
+    challengePrompt: { ru: "Оспорить ставку?", en: "Challenge the bid?" },
+    challenge: { ru: "Оспорить", en: "Challenge" },
+    roundCancelled: { ru: "Раздача отменена. Сдающий меняется.", en: "Round cancelled. The dealer changes." },
+    biddingContinues: { ru: "Торговля продолжается.", en: "Bidding continues." },
+
+    // Talon and exchange. / Прикуп и обмен.
+
+    talon: { ru: "Прикуп", en: "Talon" },
+    selectedTalon: { ru: "Полученный прикуп", en: "Selected talon" },
+    remainingTalon: { ru: "Оставшийся прикуп", en: "Remaining talon" },
+    talonTaken: { ru: "Прикуп получен", en: "Talon taken" },
+    takeTalon: { ru: "Взять прикуп", en: "Take talon" },
+    talonPoints: { ru: "Очки прикупа: {points}", en: "Talon points: {points}" },
+    talonRedeal: { ru: "Пересдача по прикупу", en: "Talon redeal" },
+    selectCard: { ru: "Выберите карту", en: "Select a card" },
+    transferCards: { ru: "Передать карты", en: "Transfer cards" },
+    biddingWinner: { ru: "Победитель торгов: {name}", en: "Bidding winner: {name}" },
+
+    // Contract. / Заказ.
+
+    finalContract: { ru: "Окончательный заказ", en: "Final contract" },
+    declaredContract: { ru: "Объявленный заказ", en: "Declared contract" },
+    contractRange: { ru: "Допустимый заказ: {min}–{max}", en: "Available contract: {min}–{max}" },
+    decreaseContract: { ru: "Уменьшить заказ", en: "Decrease contract" },
+    increaseContract: { ru: "Увеличить заказ", en: "Increase contract" },
+    orderAmount: { ru: "Заказать {amount}", en: "Declare {amount}" },
+    winningBid: { ru: "Выигранная ставка: {amount}", en: "Winning bid: {amount}" },
+    startPlaying: { ru: "Начать розыгрыш", en: "Start playing" },
+    resign: { ru: "Расписаться", en: "Resign contract" },
+    contractResigned: { ru: "Заказчик расписался. Раздача завершена.", en: "The contract was resigned. Round completed." },
+
+    // Trick play. / Розыгрыш взяток.
+
+    trickPlay: { ru: "Розыгрыш взятки", en: "Trick play" },
+    noTrump: { ru: "Козыря нет", en: "No trump" },
+    trump: { ru: "Козырь: {suit}", en: "Trump: {suit}" },
+    trumpOwner: { ru: "Владелец: {name}", en: "Owner: {name}" },
+    aceMarriage: { ru: "Тузовый марьяж", en: "Ace marriage" },
+    suitMarriage: { ru: "Марьяж: {suit}", en: "Marriage: {suit}" },
+    declareMarriage: { ru: "Объявить марьяж", en: "Declare marriage" },
+    playCard: { ru: "Сыграть карту", en: "Play card" },
+    trickCompleted: { ru: "Взятка завершена", en: "Trick completed" },
+    trickPoints: { ru: "+{points} очков", en: "+{points} points" },
+    illegalPlay: { ru: "Недопустимый ход", en: "Illegal play" },
+    dangerPenalty: { ru: "DangerZone: применён штраф, раздача отменена.", en: "DangerZone: penalty applied, round cancelled." },
+
+    // Automatic actions. / Автоматические действия.
+
+    botCut: { ru: "{name} снимает колоду", en: "{name} is cutting the deck" },
+    dealingCards: { ru: "Раздача карт", en: "Dealing cards" },
+    botReviewHand: { ru: "{name} проверяет руку", en: "{name} is reviewing their hand" },
+    botChallenge: { ru: "{name} проверяет ставку", en: "{name} is reviewing the bid" },
+    botBid: { ru: "{name} думает над ставкой", en: "{name} is considering a bid" },
+    botTakeTalon: { ru: "{name} выбирает прикуп", en: "{name} is selecting a talon" },
+    botExchange: { ru: "{name} принимает решение по прикупу", en: "{name} is deciding what to do with the talon" },
+    botContract: { ru: "{name} определяет заказ", en: "{name} is choosing a contract" },
+    botResignation: { ru: "{name} принимает решение", en: "{name} is considering resignation" },
+    botPlay: { ru: "{name} выбирает карту", en: "{name} is choosing a card" },
+    collectingTrick: { ru: "Завершение взятки", en: "Collecting the trick" },
+    recordingScore: { ru: "Запись результатов раздачи", en: "Recording round results" },
+
+    // Scoring. / Запись очков.
+
+    roundResults: { ru: "Результаты раздачи", en: "Round results" },
+    roundNumber: { ru: "Раздача №{number}", en: "Round #{number}" },
+    previousScore: { ru: "Предыдущий счёт", en: "Previous score" },
+    baseDelta: { ru: "Начисление", en: "Base adjustment" },
+    scoreReset: { ru: "Самосвал", en: "Score reset" },
+    bolts: { ru: "Болты", en: "Bolts" },
+    boltPenalty: { ru: "Штраф за болты", en: "Bolt penalty" },
+    resetAfterBolt: { ru: "Самосвал после штрафа", en: "Score reset after penalty" },
+    barrelDelta: { ru: "Корректировка бочки", en: "Barrel adjustment" },
+    drumsRemaining: { ru: "Осталось барабанов", en: "Drums remaining" },
+    staysOnBarrel: { ru: "Остаётся на бочке", en: "Remains on the barrel" },
+    fellOffBarrel: { ru: "Слёт с бочки", en: "Fell off the barrel" },
+    enteredBarrel: { ru: "Попадание на бочку", en: "Entered the barrel" },
+    simultaneousEntry: { ru: "Одновременное попадание на бочку", en: "Simultaneous barrel entry" },
+    barrelAttempts: { ru: "Осталось попыток: {count}", en: "Attempts remaining: {count}" },
+    resigned: { ru: "Роспись", en: "Resigned" },
+    contractDone: { ru: "Заказ выполнен", en: "Contract fulfilled" },
+    contractFailed: { ru: "Заказ не выполнен", en: "Contract failed" },
+    fulfilled: { ru: "Выполнен", en: "Fulfilled" },
+    failed: { ru: "Не выполнен", en: "Failed" },
+    nextRound: { ru: "Следующая раздача", en: "Next round" },
+
+    // Game results. / Итоги партии.
+
+    gameOver: { ru: "Партия завершена", en: "Game over" },
+    gameWinner: { ru: "Победитель партии", en: "Game winner" },
+    youWon: { ru: "Вы победили!", en: "You won!" },
+    finalScore: { ru: "Итоговый счёт", en: "Final score" },
+    completedRounds: { ru: "Завершённых раздач: {count}", en: "Completed rounds: {count}" },
+    statistics: { ru: "Статистика", en: "Statistics" },
+    roundsPlayed: { ru: "Разыгранные раздачи", en: "Rounds played" },
+    roundPoints: { ru: "Очки за розыгрыш", en: "Points earned during play" },
+    tricksWon: { ru: "Выигранные взятки", en: "Tricks won" },
+    contracts: { ru: "Полученные заказы", en: "Contracts won" },
+    contractsDone: { ru: "Выполненные заказы", en: "Contracts fulfilled" },
+    contractsFailed: { ru: "Проваленные заказы", en: "Contracts failed" },
+    contractsResigned: { ru: "Росписи", en: "Contracts resigned" },
+    contractSuccessRate: { ru: "Выполнение заказов", en: "Contract success rate" },
+    roundHistory: { ru: "История раздач", en: "Round history" },
+    lastRoundResults: { ru: "Результаты последней раздачи", en: "Last round results" },
+
+    // Errors. / Ошибки.
+
+    gameError: { ru: "Ошибка игрового действия", en: "Game action error" },
+    errorDetails: { ru: "Технические подробности", en: "Technical details" }
+} satisfies Record<string, LocalizedText>;
+
+// ##############
+// Translation API.
+// API переводов.
+// ##############
+
+export type MessageKey = keyof typeof MESSAGES;
+
+type TranslationValues = Readonly<Record<string, string | number>>;
+
+export function translate(language: Language, key: MessageKey, values: TranslationValues = {}): string {
+    return MESSAGES[key][language].replace(/\{(\w+)\}/g, (placeholder, name: string) => Object.hasOwn(values, name) ? String(values[name]) : placeholder);
+}
+
+const PHASE_KEYS: Record<GamePhase, MessageKey> = {
+    [GAME_PHASES.WAITING]: "phaseWaiting",
+    [GAME_PHASES.CUTTING]: "phaseCutting",
+    [GAME_PHASES.DEALING]: "phaseDealing",
+    [GAME_PHASES.BIDDING]: "phaseBidding",
+    [GAME_PHASES.EXCHANGING]: "phaseExchanging",
+    [GAME_PHASES.CONTRACT]: "phaseContract",
+    [GAME_PHASES.PLAYING]: "phasePlaying",
+    [GAME_PHASES.SCORING]: "phaseScoring",
+    [GAME_PHASES.FINISHED]: "phaseFinished"
+};
+
+export function getPhaseName(phase: GamePhase, language: Language): string {
+    return translate(language, PHASE_KEYS[phase]);
+}
+
+// ##############
+// Game rule translations.
+// Переводы настроек правил.
+// ##############
+
+type RuleOption = {
+    readonly label: LocalizedText;
+    readonly description: LocalizedText;
+    readonly requires?: keyof GameRules;
+};
+
+export const RULE_OPTIONS: Record<keyof GameRules, RuleOption> = {
+    allowRedeal: {
+        label: { ru: "Пересдачи", en: "Allow redeals" },
+        description: { ru: "Разрешить пересдачу при предусмотренных правилами условиях.", en: "Allow redeals under the conditions specified by the rules." }
+    },
+    allowAceMarriage: {
+        label: { ru: "Тузовый марьяж", en: "Ace marriage" },
+        description: { ru: "Четыре туза дают 200 очков.", en: "Four aces are worth 200 points." }
+    },
+    mustTrump: {
+        label: { ru: "Обязательный козырь", en: "Must trump" },
+        description: { ru: "При отсутствии нужной масти необходимо положить козырь, если он есть.", en: "Play a trump if unable to follow suit and a trump is available." }
+    },
+    allowForeignTrumpLead: {
+        label: { ru: "Заход с чужого козыря", en: "Allow foreign trump lead" },
+        description: { ru: "Разрешить открывать взятку чужим козырем.", en: "Allow leading a trick with another player's trump suit." }
+    },
+    mustBeat: {
+        label: { ru: "Обязательно перебивать", en: "Must beat" },
+        description: { ru: "При возможности необходимо перебивать выигрывающую карту.", en: "Beat the winning card whenever required and possible." }
+    },
+    requireTrickBeforeMarriage: {
+        label: { ru: "Взятка до марьяжа", en: "Trick before marriage" },
+        description: { ru: "Перед объявлением марьяжа необходимо взять хотя бы одну взятку.", en: "Win at least one trick before declaring a marriage." }
+    },
+    enablePenalties: {
+        label: { ru: "Штрафы", en: "Penalties" },
+        description: { ru: "Включить систему игровых штрафов.", en: "Enable game penalties." }
+    },
+    allowBidBluff: {
+        label: { ru: "Блеф в торгах", en: "Bidding bluff" },
+        description: { ru: "Разрешить необоснованные ставки и их оспаривание.", en: "Allow unjustified bids and bid challenges." },
+        requires: "enablePenalties"
+    },
+    enableScoreReset: {
+        label: { ru: "Самосвал", en: "Score reset" },
+        description: { ru: "Обнулить счёт при достижении ровно 555 или -555 очков.", en: "Reset the score when it reaches exactly 555 or -555 points." }
+    },
+    enableBolts: {
+        label: { ru: "Болты", en: "Bolts" },
+        description: { ru: "Учитывать раздачи без единой взятки.", en: "Track rounds in which a player wins no tricks." }
+    },
+    enableDrums: {
+        label: { ru: "Барабаны", en: "Drums" },
+        description: { ru: "Ограничить количество разрешённых пересдач.", en: "Limit the number of permitted redeals." },
+        requires: "allowRedeal"
+    },
+    alwaysRevealTalon: {
+        label: { ru: "Открытый прикуп", en: "Always reveal talon" },
+        description: { ru: "Всегда показывать выбранный прикуп всем игрокам.", en: "Always reveal the selected talon to all players." }
+    },
+    enableDangerZone: {
+        label: { ru: "DangerZone", en: "DangerZone" },
+        description: { ru: "Штрафовать за недопустимые игровые ходы.", en: "Apply penalties for illegal card plays." },
+        requires: "enablePenalties"
+    }
+};

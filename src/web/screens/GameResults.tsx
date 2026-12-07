@@ -9,6 +9,8 @@ import { getGameStatistics } from "../game/results-model.ts";
 import type { TableObservation } from "../game/types.ts";
 import type { TablePlayer } from "../game/table-model.ts";
 
+import { useTranslation } from "../locale-context.ts";
+
 import "../table.css";
 import "./setup.css";
 import "./results.css";
@@ -35,6 +37,7 @@ type GameResultsProps = {
 // ##############
 
 export function GameResults({ observation, players, design, onDesignChange, onReplay, onExit }: GameResultsProps): ReactElement {
+    const { t } = useTranslation();
     const { winnerId, roundHistory } = observation;
 
     const winner = players.find(player => player.playerId === winnerId);
@@ -52,16 +55,16 @@ export function GameResults({ observation, players, design, onDesignChange, onRe
                 <header className="results-winner">
                     <div className="winner-avatar" aria-hidden="true">{winner.symbol}</div>
 
-                    <small>Партия завершена</small>
-                    <h1>{winner.isHuman ? "Вы победили!" : `Победитель: ${winner.name}`}</h1>
+                    <small>{t("gameOver")}</small>
+                    <h1>{winner.isHuman ? t("youWon") : t("winnerName", { name: winner.name })}</h1>
                     <strong className="winner-score">{winner.totalPoints}</strong>
-                    <span>Завершённых раздач: {roundHistory.length}</span>
+                    <span>{t("completedRounds", { count: roundHistory.length })}</span>
                 </header>
 
                 {/* Final standings. / Итоговый счёт. */}
 
                 <section className="results-section">
-                    <h2>Итоговый счёт</h2>
+                    <h2>{t("finalScore")}</h2>
 
                     <div className="results-standings">
                         {statistics.map(({ player }) => (
@@ -70,7 +73,7 @@ export function GameResults({ observation, players, design, onDesignChange, onRe
 
                                 <div className="standing-name">
                                     <strong>{player.name}</strong>
-                                    {player.playerId === winnerId && (<small>Победитель</small>)}
+                                    {player.playerId === winnerId && (<small>{t("winner")}</small>)}
                                 </div>
 
                                 <strong className="standing-score">{player.totalPoints}</strong>
@@ -82,35 +85,35 @@ export function GameResults({ observation, players, design, onDesignChange, onRe
                 {/* Game statistics. / Статистика партии. */}
 
                 <section className="results-section">
-                    <h2>Статистика</h2>
+                    <h2>{t("statistics")}</h2>
 
                     {statistics.map(stats => (
                         <details className="results-details" key={stats.player.playerId} open={stats.player.isHuman}>
                             <summary>{stats.player.symbol} {stats.player.name}</summary>
 
                             <dl className="score-breakdown">
-                                <dt>Разыгранные раздачи</dt>
+                                <dt>{t("roundsPlayed")}</dt>
                                 <dd>{stats.roundsPlayed}</dd>
 
-                                <dt>Очки за розыгрыш</dt>
+                                <dt>{t("roundPoints")}</dt>
                                 <dd>{stats.roundPoints}</dd>
 
-                                <dt>Выигранные взятки</dt>
+                                <dt>{t("tricksWon")}</dt>
                                 <dd>{stats.tricksWon}</dd>
 
-                                <dt>Полученные заказы</dt>
+                                <dt>{t("contracts")}</dt>
                                 <dd>{stats.contracts}</dd>
 
-                                <dt>Выполненные заказы</dt>
+                                <dt>{t("contractsDone")}</dt>
                                 <dd>{stats.contractsDone}</dd>
 
-                                <dt>Проваленные заказы</dt>
+                                <dt>{t("contractsFailed")}</dt>
                                 <dd>{stats.contractsFailed}</dd>
 
-                                <dt>Росписи</dt>
+                                <dt>{t("contractsResigned")}</dt>
                                 <dd>{stats.contractsResigned}</dd>
 
-                                <dt>Выполнение заказов</dt>
+                                <dt>{t("contractSuccessRate")}</dt>
                                 <dd>{stats.contracts === 0 ? "—" : `${Math.round(stats.contractsDone / stats.contracts * 100)}%`}</dd>
                             </dl>
                         </details>
@@ -120,16 +123,16 @@ export function GameResults({ observation, players, design, onDesignChange, onRe
                 {/* Score history. / История счёта. */}
 
                 <section className="results-section">
-                    <h2>История раздач</h2>
+                    <h2>{t("roundHistory")}</h2>
 
                     <div className="results-table-scroll">
                         <table className="results-table">
                             <thead>
                                 <tr>
                                     <th scope="col">№</th>
-                                    <th scope="col">Заказчик</th>
-                                    <th scope="col">Заказ</th>
-                                    <th scope="col">Результат</th>
+                                    <th scope="col">{t("contractor")}</th>
+                                    <th scope="col">{t("contract")}</th>
+                                    <th scope="col">{t("result")}</th>
                                     {players.map(player => (<th key={player.playerId} scope="col">{player.name}</th>))}
                                 </tr>
                             </thead>
@@ -140,7 +143,7 @@ export function GameResults({ observation, players, design, onDesignChange, onRe
                                         <th scope="row">{round.result.roundNumber}</th>
                                         <td>{players.find(player => player.playerId === round.contractPlayerId)?.name}</td>
                                         <td>{round.contractAmount}</td>
-                                        <td>{round.result.resigned ? "Роспись" : round.result.contractDone ? "Выполнен" : "Не выполнен"}</td>
+                                        <td>{round.result.resigned ? t("resigned") : round.result.contractDone ? t("fulfilled") : t("failed")}</td>
                                         {players.map(player => (<td key={player.playerId}>{round.result.players.find(score => score.playerId === player.playerId)?.totalPoints ?? "—"}</td>))}
                                     </tr>
                                 ))}
@@ -152,15 +155,15 @@ export function GameResults({ observation, players, design, onDesignChange, onRe
                 {/* Last round details. / Детали последней раздачи. */}
 
                 <details className="results-details">
-                    <summary>Результаты последней раздачи</summary>
+                    <summary>{t("lastRoundResults")}</summary>
                     <ScoringControls observation={observation} players={players}/>
                 </details>
 
                 {/* Game navigation. / Навигация. */}
 
                 <footer className="setup-actions">
-                    <button type="button" className="setup-button" onClick={onExit}>В главное меню</button>
-                    <button type="button" className="setup-button primary" onClick={onReplay}>Играть снова</button>
+                    <button type="button" className="setup-button" onClick={onExit}>{t("returnToMenu")}</button>
+                    <button type="button" className="setup-button primary" onClick={onReplay}>{t("replay")}</button>
                 </footer>
 
             </section>

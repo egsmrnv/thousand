@@ -31,7 +31,7 @@ The interface supports light and dark themes, felt colors, independent deck them
 
 The browser client supports two-, three- and four-player games against computer opponents, configurable rules, deck cutting, dealing, hand reviews, bidding, bid challenges, talon selection, card exchange, final contracts and resignation.
 
-Trick play, automatic bot turns and round scoring are still in development.
+The browser client supports Russian and English localization. The interface language can be changed during a game without resetting the current session.
 
 The [development card studio](./tools/card-studio) runs separately with `npm run web:studio`. It previews 24-, 36- and 52-card decks and custom ranks and suits using the shared [PlayingCard component](./src/web/PlayingCard.tsx) and [local icons and font](./src/web/public/assets). Only the table ships with `npm run build:web`.
 
@@ -184,7 +184,9 @@ npm run cli
 
 Браузерный клиент поддерживает партии на двух, трёх и четырёх игроков с компьютерными соперниками, договорные правила, снятие и раздачу карт, проверку рук, торговлю, оспаривание ставок, получение прикупа, обмен картами, окончательный заказ и роспись.
 
-Розыгрыш взяток, автоматические действия ботов и запись результатов находятся в разработке.
+Браузерный клиент поддерживает русский и английский языки.
+Язык интерфейса можно изменить непосредственно во время
+партии без сброса игрового состояния.
 
 [Технический конструктор карт](./tools/card-studio) запускается отдельно командой `npm run web:studio`. В нём можно посмотреть колоды на 24, 36 и 52 карты и ввести свой ранг и масть. Конструктор использует общий [компонент PlayingCard](./src/web/PlayingCard.tsx) и [локальные иконки и шрифт](./src/web/public/assets). Команда `npm run build:web` собирает только игровой стол.
 

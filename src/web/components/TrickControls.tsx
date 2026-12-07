@@ -8,6 +8,8 @@ import type { TablePlayer } from "../game/table-model.ts";
 
 import { toCardFace } from "../game/card-adapter.ts";
 
+import { useTranslation } from "../locale-context.ts";
+
 // ##############
 // Trick controls properties.
 // Свойства управления розыгрышем.
@@ -28,14 +30,16 @@ type TrickControlsProps = {
 // ##############
 
 export function TrickControls({ observation, players, selectedCard, onPlay }: TrickControlsProps): ReactElement | null {
+    const { language, t } = useTranslation();
+
     const { actions, trump, lastTrick, lastMarriage, lastPlayPenalized } = observation;
 
     function getPlayerName(playerId: number): string {
-        return players.find(player => player.playerId === playerId)?.name ?? `Игрок ${playerId + 1}`;
+        return players.find(player => player.playerId === playerId)?.name ?? t("player", { number: playerId + 1 });
     }
 
     if (lastPlayPenalized)
-        return (<section className="trick-controls" role="alert"><strong>Недопустимый ход</strong><span>DangerZone: применён штраф, раздача отменена.</span></section>);
+        return (<section className="trick-controls" role="alert"><strong>{t("illegalPlay")}</strong><span>{t("dangerPenalty")}</span></section>);
 
     if (observation.phase !== GAME_PHASES.PLAYING && lastTrick === null)
         return null;
@@ -48,32 +52,39 @@ export function TrickControls({ observation, players, selectedCard, onPlay }: Tr
 
     const marriagePoints = lastMarriage === null ? null : lastMarriage.card.rank === RANKS.ACE ? MARRIAGE_ACE_POINTS : getMarriagePoints(lastMarriage.card.suit);
 
+    const selectedFace = selectedCard === null ? null : toCardFace(selectedCard, language);
+
     return (
-        <section className="trick-controls" aria-label="Розыгрыш взятки">
+        <section className="trick-controls" aria-label={t("trickPlay")}>
             <div className="trump-summary">
-                {trump.suit === null ? (<span>Козыря нет</span>) : (<><strong>Козырь: {toCardFace({ suit: trump.suit, rank: RANKS.ACE }).suit.name}</strong><small>Владелец: {getPlayerName(trump.playerId)}</small></>)}
+                {trump.suit === null ? (<span>{t("noTrump")}</span>) : (
+                    <>
+                        <strong>{t("trump", { suit: toCardFace({ suit: trump.suit, rank: RANKS.ACE }, language).suit.name })}</strong>
+                        <small>{t("trumpOwner", { name: getPlayerName(trump.playerId) })}</small>
+                    </>
+                )}
             </div>
 
             {dangerZone && (<strong className="danger-zone-label">DangerZone</strong>)}
 
             {lastMarriage !== null && (
                 <div className="marriage-result" role="status">
-                    <strong>{lastMarriage.card.rank === RANKS.ACE ? "Тузовый марьяж" : "Марьяж: " + toCardFace(lastMarriage.card).suit.name}</strong>
+                    <strong>{lastMarriage.card.rank === RANKS.ACE ? t("aceMarriage") : t("suitMarriage", { suit: toCardFace(lastMarriage.card, language).suit.name })}</strong>
                     <span>{getPlayerName(lastMarriage.playerId)} · +{marriagePoints}</span>
                 </div>
             )}
 
             {lastTrick !== null ? (
                 <div className="trick-result" role="status">
-                    <small>Взятка завершена</small>
+                    <small>{t("trickCompleted")}</small>
                     <strong>{getPlayerName(lastTrick.winnerId)}</strong>
-                    <span>+{lastTrick.points} очков</span>
+                    <span>{t("trickPoints", { points: lastTrick.points })}</span>
                 </div>
             ) : observation.resignationPlayerId === null && isHumanTurn && (
                 <div className="trick-actions">
-                    <small>{selectedCard === null ? "Выберите карту" : `${toCardFace(selectedCard).rank} · ${toCardFace(selectedCard).suit.name}`}</small>
-                    <button type="button" disabled={!canPlay} onClick={() => { if (selectedCard !== null) onPlay(selectedCard, false); }}>Сыграть карту</button>
-                    {canDeclareMarriage && selectedCard !== null && (<button type="button" onClick={() => onPlay(selectedCard, true)}>Объявить марьяж</button>)}
+                    <small>{selectedFace === null ? t("selectCard") : `${selectedFace.rank} · ${selectedFace.suit.name}`}</small>
+                    <button type="button" disabled={!canPlay} onClick={() => { if (selectedCard !== null) onPlay(selectedCard, false); }}>{t("playCard")}</button>
+                    {canDeclareMarriage && selectedCard !== null && (<button type="button" onClick={() => onPlay(selectedCard, true)}>{t("declareMarriage")}</button>)}
                 </div>
             )}
         </section>

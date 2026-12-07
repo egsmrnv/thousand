@@ -12,6 +12,8 @@ import type { TablePlayer } from "../game/table-model.ts";
 
 import { toCardFace } from "../game/card-adapter.ts";
 
+import { useTranslation } from "../locale-context.ts";
+
 // ##############
 // Central table cards.
 // Карты в центре стола.
@@ -24,6 +26,8 @@ type TableCardsProps = {
 };
 
 export function TableCards({ observation, players, style }: TableCardsProps): ReactElement {
+    const { language, t } = useTranslation();
+
     const isExchange = observation.phase === GAME_PHASES.EXCHANGING;
     const isCutting = observation.phase === GAME_PHASES.CUTTING || (observation.phase === GAME_PHASES.DEALING && observation.deckCount > 0);
     const isTwoPlayerGame = observation.players.length === 2;
@@ -32,21 +36,25 @@ export function TableCards({ observation, players, style }: TableCardsProps): Re
     const displayedTrick = lastTrick?.cards ?? observation.currentTrick;
 
     return (
-        <section className="table-center" aria-label="Карты в центре стола">
-            {isCutting && (<DeckPile count={observation.deckCount} revealedCard={observation.cutting.revealedCard} style={style} />)}
-            {observation.talonCounts.map((count, index) => (<TalonPile key={index} count={count} label={isTwoPlayerGame ? `Прикуп ${index + 1}` : "Прикуп"} style={style} />))}
-            {isExchange && observation.selectedTalonIndex !== null && (observation.visibleTalon.length > 0 ? (<TalonPile count={observation.visibleTalon.length} cards={observation.visibleTalon} label="Полученный прикуп" style={style} />) : (<span className="card-group-label">Прикуп получен</span>))}
+        <section className="table-center" aria-label={t("tableCenter")}>
+            {isCutting && (<DeckPile count={observation.deckCount} revealedCard={observation.cutting.revealedCard} style={style}/>)}
+
+            {observation.talonCounts.map((count, index) => (<TalonPile key={index} count={count} label={isTwoPlayerGame ? `${t("talon")} ${index + 1}` : t("talon")} style={style}/>))}
+
+            {isExchange && observation.selectedTalonIndex !== null && (observation.visibleTalon.length > 0 ? (<TalonPile count={observation.visibleTalon.length} cards={observation.visibleTalon} label={t("selectedTalon")} style={style}/>) : (<span className="card-group-label">{t("talonTaken")}</span>))}
+
             {displayedTrick.length > 0 && (
-                <section className="trick-cards" aria-label={lastTrick === null ? "Текущая взятка" : "Завершённая взятка"}>
+                <section className="trick-cards" aria-label={lastTrick === null ? t("currentTrick") : t("completedTrick")}>
                     {displayedTrick.map(play => (
                         <div className="trick-card" key={getCardId(play.card)} data-winner={lastTrick?.winnerId === play.playerId}>
-                            <PlayingCard {...toCardFace(play.card)} style={style}/>
+                            <PlayingCard {...toCardFace(play.card, language)} style={style}/>
                             <span className="card-group-label">{players.find(player => player.playerId === play.playerId)?.name}</span>
                         </div>
                     ))}
                 </section>
             )}
-            {lastTrick !== null && lastTrick.remainingTalon.length > 0 && (<TalonPile count={lastTrick.remainingTalon.length} cards={lastTrick.remainingTalon} label="Оставшийся прикуп" style={style}/>)}
+
+            {lastTrick !== null && lastTrick.remainingTalon.length > 0 && (<TalonPile count={lastTrick.remainingTalon.length} cards={lastTrick.remainingTalon} label={t("remainingTalon")} style={style}/>)}
         </section>
     );
 }

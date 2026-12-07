@@ -48,7 +48,7 @@ type GameScreenProps = {
 
 export function GameScreen({ configuration, design, onDesignChange, onExit }: GameScreenProps): ReactElement {
     const game = useGame(configuration);
-    const { observation, error } = game;
+    const { observation, error, automaticAction } = game;
     const [cutCount, setCutCount] = useState(12);
     const [selection, setSelection] = useState<CardSelection | null>(null);
 
@@ -56,14 +56,17 @@ export function GameScreen({ configuration, design, onDesignChange, onExit }: Ga
     const selectedCard = observation.hand.find(card => getCardId(card) === selectedCardId) ?? null;
 
     const phaseName = Object.entries(GAME_PHASES).find(([, value]) => value === observation.phase)?.[0];
-    const canDeal = observation.phase === GAME_PHASES.DEALING && observation.players.every(player => player.handSize === 0);
     const maxCutCount = observation.actions.maxCutCount;
-    const isBotCutting = observation.phase === GAME_PHASES.CUTTING && observation.currentPlayerId !== null && observation.currentPlayerId !== observation.playerId;
 
     const players = getTablePlayers(observation, game.getBotId);
-    const reviewPlayer = players.find(player => player.playerId === observation.handReviewPlayerId);
     const isHumanReviewing = observation.handReviewPlayerId === observation.playerId;
-    const isBotReviewing = observation.handReviewPlayerId !== null && !isHumanReviewing;
+
+    // ##############
+    // Automatic action presentation.
+    // Отображение автоматического действия.
+    // ##############
+
+    const currentPlayer = players.find(player => player.isCurrent);
 
     // ##############
     // Card selection.
@@ -86,17 +89,54 @@ export function GameScreen({ configuration, design, onDesignChange, onExit }: Ga
             onExit();
     }
 
+    function getAutomaticStatus(): string | null {
+        const name = currentPlayer?.name ?? "Соперник";
+
+        switch (automaticAction) {
+            case "cut":
+                return `${name} снимает колоду`;
+
+            case "deal":
+                return "Раздача карт";
+
+            case "handReview":
+                return `${name} проверяет руку`;
+
+            case "challenge":
+                return `${name} проверяет ставку`;
+
+            case "bid":
+                return `${name} думает над ставкой`;
+
+            case "exchange":
+                return `${name} ${observation.selectedTalonIndex === null ? "выбирает прикуп" : "принимает решение по прикупу"}`;
+
+            case "contract":
+                return `${name} определяет заказ`;
+
+            case "resignation":
+                return `${name} принимает решение`;
+
+            case "play":
+                return `${name} выбирает карту`;
+
+            case "continueTrick":
+                return "Завершение взятки";
+
+            default:
+                return null;
+        }
+    }
+
     return (
         <GameTable observation={observation} getBotId={game.getBotId} design={design} onDesignChange={onDesignChange} selectedCardId={selectedCardId} onSelectCard={selectCard}>
             {/* Temporary controls. / Временное управление. */}
             <section className="game-controls">
                 <button type="button" onClick={exitGame}>В меню</button>
-                <div>
-                    Round: {observation.roundNumber}
-                    {" · "}
-                    {phaseName}
-                </div>
+                <div>Round: {observation.roundNumber} · {phaseName}</div>
+
                 {observation.phase === GAME_PHASES.WAITING && (<button type="button" onClick={game.start}>Начать партию</button>)}
+
                 {maxCutCount !== null && (
                     <>
                         <select aria-label="Количество снимаемых карт" value={Math.min(cutCount, maxCutCount)} onChange={event => setCutCount(Number(event.target.value))}>
@@ -105,14 +145,30 @@ export function GameScreen({ configuration, design, onDesignChange, onExit }: Ga
                         <button type="button" onClick={() => game.cut(Math.min(cutCount, maxCutCount))}>Снять колоду</button>
                     </>
                 )}
-                {isBotCutting && (<button type="button" onClick={game.cutBot}>Снятие компьютером</button>)}
-                {canDeal && (<button type="button" onClick={game.deal}>Раздать карты</button>)}
-                {isHumanReviewing && (<><span>Проверьте свою руку</span><button type="button" onClick={() => game.reviewHand(false)}>Продолжить</button>{observation.actions.canRequestRedeal && (<button type="button" onClick={() => game.reviewHand(true)}>Пересдача</button>)}</>)}
-                {isBotReviewing && (<button type="button" onClick={game.reviewBot}>Проверка руки: {reviewPlayer?.name}</button>)}
-                <BiddingControls observation={observation} players={players} onRaise={game.raise} onPass={game.pass} onBotBid={game.bidBot} onChallenge={game.challenge} onBotChallenge={game.challengeBot}/>
-                {observation.phase === GAME_PHASES.EXCHANGING && (<ExchangeControls observation={observation} players={players} onTake={game.take} onRedeal={game.redealTalon} onExchange={game.exchange} onBotExchange={game.exchangeBot}/>)}
-                {(observation.phase === GAME_PHASES.CONTRACT || observation.phase === GAME_PHASES.PLAYING || observation.phase === GAME_PHASES.SCORING) && (<ContractControls observation={observation} players={players} onOrder={game.order} onBotOrder={game.orderBot} onResignation={game.reviewResignation} onBotResignation={game.reviewBotResignation}/>)}
-                <TrickControls observation={observation} players={players} selectedCard={selectedCard} onPlay={game.play} onBotPlay={game.playBot} onContinue={game.continueTrick}/>
+
+                {isHumanReviewing && (
+                    <>
+                        <span>Проверьте свою руку</span>
+                        <button type="button" onClick={() => game.reviewHand(false)}>Продолжить</button>
+                        {observation.actions.canRequestRedeal && (<button type="button" onClick={() => game.reviewHand(true)}>Пересдача</button>)}
+                    </>
+                )}
+
+                <BiddingControls observation={observation} players={players} onRaise={game.raise} onPass={game.pass} onChallenge={game.challenge}/>
+
+                {observation.phase === GAME_PHASES.EXCHANGING && (<ExchangeControls observation={observation} players={players} onTake={game.take} onRedeal={game.redealTalon} onExchange={game.exchange}/>)}
+
+                {(observation.phase === GAME_PHASES.CONTRACT || observation.phase === GAME_PHASES.PLAYING || observation.phase === GAME_PHASES.SCORING) && (<ContractControls observation={observation} players={players} onOrder={game.order} onResignation={game.reviewResignation}/>)}
+
+                <TrickControls observation={observation} players={players} selectedCard={selectedCard} onPlay={game.play}/>
+
+                {automaticAction !== null && (
+                    <div className="automatic-status" role="status">
+                        <span className="thinking-indicator" aria-hidden="true"><i/><i/><i/></span>
+                        <span>{getAutomaticStatus()}</span>
+                    </div>
+                )}
+
                 {error !== null && (<span role="alert">{error}</span>)}
             </section>
         </GameTable>

@@ -20,8 +20,6 @@ type TrickControlsProps = {
     readonly selectedCard: Card | null;
 
     readonly onPlay: (card: Card, declareMarriage: boolean) => void;
-    readonly onBotPlay: () => void;
-    readonly onContinue: () => void;
 };
 
 // ##############
@@ -29,7 +27,7 @@ type TrickControlsProps = {
 // Управление розыгрышем.
 // ##############
 
-export function TrickControls({ observation, players, selectedCard, onPlay, onBotPlay, onContinue }: TrickControlsProps): ReactElement | null {
+export function TrickControls({ observation, players, selectedCard, onPlay }: TrickControlsProps): ReactElement | null {
     const { actions, trump, lastTrick, lastMarriage, lastPlayPenalized } = observation;
 
     function getPlayerName(playerId: number): string {
@@ -70,19 +68,13 @@ export function TrickControls({ observation, players, selectedCard, onPlay, onBo
                     <small>Взятка завершена</small>
                     <strong>{getPlayerName(lastTrick.winnerId)}</strong>
                     <span>+{lastTrick.points} очков</span>
-
-                    <button type="button" onClick={onContinue}>{observation.phase === GAME_PHASES.SCORING ? "Убрать карты" : "Следующая взятка"}</button>
                 </div>
-            ) : observation.resignationPlayerId === null && (
-                <>
-                    {isHumanTurn ? (
-                        <div className="trick-actions">
-                            <small>{selectedCard === null ? "Выберите карту" : `${toCardFace(selectedCard).rank} · ${toCardFace(selectedCard).suit.name}`}</small>
-                            <button type="button" disabled={!canPlay} onClick={() => { if (selectedCard !== null) onPlay(selectedCard, false); }}>Сыграть карту</button>
-                            {canDeclareMarriage && selectedCard !== null && (<button type="button" onClick={() => onPlay(selectedCard, true)}>Объявить марьяж</button>)}
-                        </div>
-                    ) : observation.currentPlayerId !== null && (<button type="button" onClick={onBotPlay}>Ход: {getPlayerName(observation.currentPlayerId)}</button>)}
-                </>
+            ) : observation.resignationPlayerId === null && isHumanTurn && (
+                <div className="trick-actions">
+                    <small>{selectedCard === null ? "Выберите карту" : `${toCardFace(selectedCard).rank} · ${toCardFace(selectedCard).suit.name}`}</small>
+                    <button type="button" disabled={!canPlay} onClick={() => { if (selectedCard !== null) onPlay(selectedCard, false); }}>Сыграть карту</button>
+                    {canDeclareMarriage && selectedCard !== null && (<button type="button" onClick={() => onPlay(selectedCard, true)}>Объявить марьяж</button>)}
+                </div>
             )}
         </section>
     );

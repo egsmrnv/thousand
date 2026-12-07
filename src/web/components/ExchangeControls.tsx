@@ -21,7 +21,6 @@ type ExchangeControlsProps = {
     readonly onTake: (index: 0 | 1) => void;
     readonly onRedeal: () => void;
     readonly onExchange: (transfers: readonly CardTransfer[]) => void;
-    readonly onBotExchange: () => void;
 };
 
 // ##############
@@ -29,7 +28,7 @@ type ExchangeControlsProps = {
 // Управление прикупом и обменом.
 // ##############
 
-export function ExchangeControls({ observation, players, onTake, onRedeal, onExchange, onBotExchange }: ExchangeControlsProps): ReactElement | null {
+export function ExchangeControls({ observation, players, onTake, onRedeal, onExchange }: ExchangeControlsProps): ReactElement | null {
     const [selected, setSelected] = useState<ReadonlyMap<number, number>>(() => new Map());
     const { actions, hand, bidding, selectedTalonIndex, visibleTalon } = observation;
 
@@ -72,7 +71,7 @@ export function ExchangeControls({ observation, players, onTake, onRedeal, onExc
         <section className="exchange-controls" aria-label="Прикуп и обмен">
             <strong>Победитель торгов: {winner?.name} · {bidding.currentBid}</strong>
 
-            {!isHuman ? (<button type="button" onClick={onBotExchange}>{selectedTalonIndex === null ? "Получение прикупа" : "Решение по прикупу"}: {winner?.name}</button>) : (
+            {isHuman && (
                 <>
                     {actions.talonChoices.map(index => (<button type="button" key={index} onClick={() => onTake(index)}>{observation.players.length === 2 ? `Взять прикуп ${index + 1}` : "Взять прикуп"}</button>))}
 

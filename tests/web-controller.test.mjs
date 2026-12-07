@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 
 import { GAME_PHASES, SUITS, RANKS, getCardId } from "thousand-game";
 
-import {
-    createGameController
-} from "../src/web/game/controller.ts";
+import { createGameController } from "../src/web/game/controller.ts";
+
+import { getAutomaticAction, getAutomaticDelay, runAutomaticAction } from "../src/web/game/automation.ts";
 
 // ##############
 // Browser game controller tests.
@@ -1109,3 +1109,233 @@ test("A card outside the player's hand does not trigger DangerZone", () => {
     assert.throws(() => controller.play(foreignCard));
     assert.deepEqual(controller.getObservation(), before);
 });
+
+// ##############
+// Browser automation tests.
+// Проверка браузерной автоматизации.
+// ##############
+
+test("Automation waits for the human player to start", () => {
+    const controller = createController();
+
+    assert.equal(getAutomaticAction(controller.getObservation()), null);
+});
+
+test("Automation waits for the human player to cut", () => {
+    const controller = createController();
+
+    controller.start();
+
+    assert.equal(getAutomaticAction(controller.getObservation()), null);
+});
+
+test("Automation deals cards after a successful cut", () => {
+    const controller = createController();
+
+    controller.start();
+    controller.cut(1);
+
+    assert.equal(getAutomaticAction(controller.getObservation()), "deal");
+
+    runAutomaticAction(controller, "deal");
+
+    assert.equal(controller.getObservation().hand.length, 7);
+    assert.equal(getAutomaticAction(controller.getObservation()), null);
+});
+
+test("Automation reviews computer hands", () => {
+    const controller = createReviewController();
+
+    controller.start();
+    controller.cut(1);
+    controller.deal();
+
+    assert.equal(getAutomaticAction(controller.getObservation()), null);
+
+    controller.reviewHand(false);
+
+    assert.equal(getAutomaticAction(controller.getObservation()), "handReview");
+
+    runAutomaticAction(controller, "handReview");
+    runAutomaticAction(controller, "handReview");
+
+    assert.equal(controller.getObservation().phase, GAME_PHASES.BIDDING);
+    assert.equal(getAutomaticAction(controller.getObservation()), "bid");
+});
+
+test("Automation rejects an unavailable action", () => {
+    const controller = createController();
+    const before = controller.getObservation();
+
+    assert.throws(() => runAutomaticAction(controller, "play"));
+    assert.deepEqual(controller.getObservation(), before);
+});
+
+test("Automation waits for the human challenge decision", () => {
+    const controller = createBiddingController();
+
+    runAutomaticAction(controller, "bid");
+
+    assert.equal(controller.getObservation().challengePlayerId, 0);
+    assert.equal(getAutomaticAction(controller.getObservation()), null);
+
+    controller.challenge(false);
+
+    assert.equal(getAutomaticAction(controller.getObservation()), "challenge");
+
+    runAutomaticAction(controller, "challenge");
+
+    assert.equal(controller.getObservation().challengePlayerId, null);
+    assert.equal(getAutomaticAction(controller.getObservation()), "bid");
+});
+
+test("Automation waits for human resignation review", () => {
+    const controller = createPlayingController();
+
+    assert.equal(controller.getObservation().resignationPlayerId, 0);
+    assert.equal(getAutomaticAction(controller.getObservation()), null);
+
+    controller.reviewResignation(false);
+
+    assert.equal(getAutomaticAction(controller.getObservation()), null);
+});
+
+test("Automation continues a completed trick", () => {
+    const controller = createPlayingController();
+
+    controller.reviewResignation(false);
+    controller.play(controller.getObservation().actions.legalMoves[0]);
+
+    assert.equal(getAutomaticAction(controller.getObservation()), "play");
+
+    runAutomaticAction(controller, "play");
+    runAutomaticAction(controller, "play");
+
+    const observation = controller.getObservation();
+
+    assert.ok(observation.lastTrick);
+    assert.equal(getAutomaticAction(observation), "continueTrick");
+    assert.equal(getAutomaticDelay("continueTrick", observation), 1100);
+
+    runAutomaticAction(controller, "continueTrick");
+
+    assert.equal(controller.getObservation().lastTrick, null);
+});
+
+test("Automation handles computer exchange and contract", () => {
+    let first = true;
+
+    const random = () => {
+        if (first)
+        {
+            first = false;
+            return 0;
+        }
+
+        return 0.99;
+    };
+
+    const controller = createExchangeController(2, trickStrategy, {}, random);
+
+    assert.equal(getAutomaticAction(controller.getObservation()), "exchange");
+
+    runAutomaticAction(controller, "exchange");
+    runAutomaticAction(controller, "exchange");
+
+    assert.equal(getAutomaticAction(controller.getObservation()), "contract");
+
+    runAutomaticAction(controller, "contract");
+
+    assert.equal(getAutomaticAction(controller.getObservation()), "resignation");
+
+    runAutomaticAction(controller, "resignation");
+
+    assert.equal(controller.getObservation().resignationPlayerId, null);
+    assert.equal(getAutomaticAction(controller.getObservation()), "play");
+});
+
+// ##############
+// Automated browser round.
+// Автоматизированная браузерная раздача.
+// ##############
+
+for (const playerCount of [2, 3, 4]) {
+    test(`Automation completes a round with ${playerCount} players`, () => {
+        const controller = createGameController(
+            { playerCount, opponents: ["aries", "taurus", "gemini"].slice(0, playerCount - 1), rules: { allowRedeal: false, allowBidBluff: false } },
+            { game: () => 0.99, bots: () => 0.5 },
+            trickStrategy
+        );
+
+        controller.start();
+
+        let automaticSteps = 0;
+        let humanSteps = 0;
+
+        for (let step = 0; step < 200; step++) {
+            const observation = controller.getObservation();
+            const action = getAutomaticAction(observation);
+
+            if (action !== null)
+            {
+                runAutomaticAction(controller, action);
+                automaticSteps++;
+                continue;
+            }
+
+            if (observation.phase === GAME_PHASES.SCORING)
+                break;
+
+            humanSteps++;
+
+            switch (observation.phase) {
+                case GAME_PHASES.CUTTING:
+                    controller.cut(1);
+                    break;
+
+                case GAME_PHASES.DEALING:
+                    controller.reviewHand(false);
+                    break;
+
+                case GAME_PHASES.BIDDING:
+                    controller.pass();
+                    break;
+
+                case GAME_PHASES.EXCHANGING:
+                    if (observation.actions.talonChoices.length > 0)
+                        controller.take(observation.actions.talonChoices[0]);
+                    else
+                        controller.exchange(observation.actions.exchangeRecipients.map((recipientId, index) => ({ recipientId, card: observation.hand[index] })));
+                    break;
+
+                case GAME_PHASES.CONTRACT:
+                    controller.order(observation.actions.minContract);
+                    break;
+
+                case GAME_PHASES.PLAYING:
+                    if (observation.resignationPlayerId === observation.playerId)
+                        controller.reviewResignation(false);
+                    else
+                        controller.play(observation.actions.legalMoves[0]);
+                    break;
+
+                default:
+                    throw new Error("Unexpected human action.");
+            }
+        }
+
+        const after = controller.getObservation();
+
+        assert.equal(after.phase, GAME_PHASES.SCORING);
+        assert.equal(after.lastTrick, null);
+        assert.equal(getAutomaticAction(after), null);
+        assert.ok(after.players.every(player => player.handSize === 0));
+
+        assert.ok(automaticSteps > 0);
+        assert.ok(humanSteps > 0);
+
+        const tricksWon = after.players.reduce((sum, player) => sum + player.tricksWon, 0);
+
+        assert.equal(tricksWon, playerCount === 2 ? 11 : 8);
+    });
+}

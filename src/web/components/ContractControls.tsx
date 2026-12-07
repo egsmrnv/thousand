@@ -16,10 +16,7 @@ type ContractControlsProps = {
     readonly players: readonly TablePlayer[];
 
     readonly onOrder: (amount: number) => void;
-    readonly onBotOrder: () => void;
-
     readonly onResignation: (resign: boolean) => void;
-    readonly onBotResignation: () => void;
 };
 
 // ##############
@@ -50,7 +47,7 @@ function ContractAmount({ min, max, onOrder }: { readonly min: number; readonly 
 // Управление заказом и росписью.
 // ##############
 
-export function ContractControls({ observation, players, onOrder, onBotOrder, onResignation, onBotResignation }: ContractControlsProps): ReactElement | null {
+export function ContractControls({ observation, players, onOrder, onResignation }: ContractControlsProps): ReactElement | null {
     const { bidding, contract, actions, resignationPlayerId } = observation;
 
     if (bidding === null)
@@ -74,7 +71,6 @@ export function ContractControls({ observation, players, onOrder, onBotOrder, on
                 <strong>Заказчик: {bidder?.name}</strong>
                 <span>Выигранная ставка: {bidding.currentBid}</span>
                 {isHuman && min !== null && max !== null && (<ContractAmount min={min} max={max} onOrder={onOrder}/>)}
-                {!isHuman && (<button type="button" onClick={onBotOrder}>Объявление заказа: {bidder?.name}</button>)}
             </section>
         );
     }
@@ -99,7 +95,6 @@ export function ContractControls({ observation, players, onOrder, onBotOrder, on
                     <button type="button" onClick={() => onResignation(true)}>Расписаться</button>
                 </div>
             )}
-            {resignationPlayerId !== null && resignationPlayerId !== observation.playerId && (<button type="button" onClick={onBotResignation}>Решение по заказу: {bidder?.name}</button>)}
             {contract.resigned && (<span role="status">Заказчик расписался. Раздача завершена.</span>)}
         </section>
     );

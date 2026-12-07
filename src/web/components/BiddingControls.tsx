@@ -16,10 +16,7 @@ type BiddingControlsProps = {
 
     readonly onRaise: (amount: number) => void;
     readonly onPass: () => void;
-    readonly onBotBid: () => void;
-
     readonly onChallenge: (check: boolean) => void;
-    readonly onBotChallenge: () => void;
 };
 
 // ##############
@@ -27,7 +24,7 @@ type BiddingControlsProps = {
 // Управление торговлей.
 // ##############
 
-export function BiddingControls({ observation, players, onRaise, onPass, onBotBid, onChallenge, onBotChallenge }: BiddingControlsProps): ReactElement | null {
+export function BiddingControls({ observation, players, onRaise, onPass, onChallenge }: BiddingControlsProps): ReactElement | null {
     const { bidding, actions, lastChallenge, challengePlayerId } = observation;
 
     function getPlayerName(playerId: number): string {
@@ -37,7 +34,6 @@ export function BiddingControls({ observation, players, onRaise, onPass, onBotBi
     const isBidding = observation.phase === GAME_PHASES.BIDDING && bidding !== null;
     const isHumanTurn = observation.currentPlayerId === observation.playerId;
     const isHumanChallenge = challengePlayerId === observation.playerId;
-    const isBotChallenge = challengePlayerId !== null && !isHumanChallenge;
 
     const maxBid = getMaxBid(observation.hand, observation.rules);
 
@@ -67,7 +63,6 @@ export function BiddingControls({ observation, players, onRaise, onPass, onBotBi
                             <button type="button" onClick={() => onChallenge(false)}>Пропустить</button>
                         </div>
                     )}
-                    {isBotChallenge && (<button type="button" onClick={onBotChallenge}>Проверка ставки: {getPlayerName(challengePlayerId)}</button>)}
                     {challengePlayerId === null && isHumanTurn && (
                         <div className="bidding-actions">
                             <small>Обоснованная ставка: {maxBid}</small>
@@ -75,7 +70,6 @@ export function BiddingControls({ observation, players, onRaise, onPass, onBotBi
                             {actions.canPass && (<button type="button" onClick={onPass}>Пас</button>)}
                         </div>
                     )}
-                    {challengePlayerId === null && !isHumanTurn && observation.currentPlayerId !== null && (<button type="button" onClick={onBotBid}>Ход: {getPlayerName(observation.currentPlayerId)}</button>)}
                 </>
             )}
 

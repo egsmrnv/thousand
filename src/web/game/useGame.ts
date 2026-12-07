@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import type { CardTransfer, Card } from "thousand-game";
+
 import { createGameController } from "./controller.ts";
-import type { GameConfiguration } from "./types.ts";
+import { getAutomaticAction, getAutomaticDelay, runAutomaticAction } from "./automation.ts";
+
+import type { GameConfiguration, TableObservation } from "./types.ts";
 
 // ##############
 // React game session.
@@ -20,26 +23,37 @@ export function useGame(configuration: GameConfiguration) {
     const [observation, setObservation] = useState(() => controller.getObservation());
     const [error, setError] = useState<string | null>(null);
 
+    const observationRef = useRef(observation);
+
     // ##############
     // Observation synchronization.
     // Синхронизация наблюдения.
     // ##############
 
-    function refresh(): void {
-        setObservation(controller.getObservation());
-    }
+    const refresh = useCallback((): void => {
+        const next = controller.getObservation();
+
+        observationRef.current = next;
+        setObservation(next);
+    }, [controller]);
 
     /**
      * Executes a command and updates the observation.
      * Выполняет команду и обновляет наблюдение.
+     *
+     * (!) Ignore commands from outdated observations.
+     * (!) Игнорируем команды из устаревших наблюдений.
      */
-    function execute(command: () => void): void {
+    const execute = useCallback((expected: TableObservation, command: () => void): void => {
+        if (observationRef.current !== expected)
+            return;
+
         try
         {
             command();
             setError(null);
         }
-        catch (cause) 
+        catch (cause)
         {
             setError(cause instanceof Error ? cause.message : String(cause));
         }
@@ -47,37 +61,51 @@ export function useGame(configuration: GameConfiguration) {
         {
             refresh();
         }
-    }
+    }, [refresh]);
+
+    // ##############
+    // Automatic game progression.
+    // Автоматическое продвижение партии.
+    // ##############
+
+    const automaticAction = error === null ? getAutomaticAction(observation) : null;
+
+    useEffect(() => {
+        if (automaticAction === null)
+            return;
+
+        const timer = window.setTimeout(() => {
+            execute(observation, () => runAutomaticAction(controller, automaticAction));
+        }, getAutomaticDelay(automaticAction, observation));
+
+        // (!) Cancel pending actions when the observation changes
+        // or the game screen is unmounted.
+        // (!) Отменяем ожидающие действия при изменении наблюдения
+        // или выходе из игрового экрана.
+        return () => window.clearTimeout(timer);
+    }, [controller, observation, automaticAction, execute]);
 
     // ##############
     // Public React game API.
     // Публичный игровой API React.
     // ##############
+
     return {
         observation,
         getBotId: controller.getBotId,
         error,
-        start: () => execute(() => controller.start()),
-        cut: (count: number) => execute(() => controller.cut(count)),
-        cutBot: () => execute(() => controller.cutBot()),
-        deal: () => execute(() => controller.deal()),
-        reviewHand: (redeal: boolean) => execute(() => controller.reviewHand(redeal)),
-        reviewBot: () => execute(() => controller.reviewBot()),
-        raise: (amount: number) => execute(() => controller.raise(amount)),
-        pass: () => execute(() => controller.pass()),
-        bidBot: () => execute(() => controller.bidBot()),
-        challenge: (check: boolean) => execute(() => controller.challenge(check)),
-        challengeBot: () => execute(() => controller.challengeBot()),
-        take: (index: 0 | 1) => execute(() => controller.take(index)),
-        redealTalon: () => execute(() => controller.redealTalon()),
-        exchange: (transfers: readonly CardTransfer[]) => execute(() => controller.exchange(transfers)),
-        exchangeBot: () => execute(() => controller.exchangeBot()),
-        order: (amount: number) => execute(() => controller.order(amount)),
-        orderBot: () => execute(() => controller.orderBot()),
-        reviewResignation: (resign: boolean) => execute(() => controller.reviewResignation(resign)),
-        reviewBotResignation: () => execute(() => controller.reviewBotResignation()),
-        play: (card: Card, declareMarriage: boolean = false) => execute(() => controller.play(card, declareMarriage)),
-        playBot: () => execute(() => controller.playBot()),
-        continueTrick: () => execute(() => controller.continueTrick())
+        automaticAction,
+        start: () => execute(observation, () => controller.start()),
+        cut: (count: number) => execute(observation, () => controller.cut(count)),
+        reviewHand: (redeal: boolean) => execute(observation, () => controller.reviewHand(redeal)),
+        raise: (amount: number) => execute(observation, () => controller.raise(amount)),
+        pass: () => execute(observation, () => controller.pass()),
+        challenge: (check: boolean) => execute(observation, () => controller.challenge(check)),
+        take: (index: 0 | 1) => execute(observation, () => controller.take(index)),
+        redealTalon: () => execute(observation, () => controller.redealTalon()),
+        exchange: (transfers: readonly CardTransfer[]) => execute(observation, () => controller.exchange(transfers)),
+        order: (amount: number) => execute(observation, () => controller.order(amount)),
+        reviewResignation: (resign: boolean) => execute(observation, () => controller.reviewResignation(resign)),
+        play: (card: Card, declareMarriage: boolean = false) => execute(observation, () => controller.play(card, declareMarriage))
     };
 }

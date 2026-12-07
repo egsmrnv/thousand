@@ -8,17 +8,30 @@ import type { GameController, TableObservation } from "./types.ts";
 
 export type AutomaticAction = "cut" | "deal" | "handReview" | "challenge" | "bid" | "exchange" | "contract" | "resignation" | "play" | "continueTrick" | "score";
 
+// ##############
+// Game speed.
+// Скорость игры.
+// ##############
+
+export type BotSpeed = "slow" | "normal" | "fast";
+
+const SPEED_MULTIPLIERS: Record<BotSpeed, number> = {
+    slow: 0.5,
+    normal: 1,
+    fast: 2
+};
+
 const ACTION_DELAYS: Record<AutomaticAction, number> = {
-    cut: 500, // 900
-    deal: 500, // 700
-    handReview: 500, // 450
-    challenge: 500, // 650
-    bid: 800, // 850
-    exchange: 800, // 1000
-    contract: 800, // 900
-    resignation: 800, // 800
-    play: 800, // 850
-    continueTrick: 1100, // 1600
+    cut: 900,
+    deal: 700,
+    handReview: 450,
+    challenge: 650,
+    bid: 850,
+    exchange: 1000,
+    contract: 900,
+    resignation: 800,
+    play: 850,
+    continueTrick: 1600,
     score: 500
 };
 

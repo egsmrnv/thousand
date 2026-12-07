@@ -1218,7 +1218,7 @@ test("Automation continues a completed trick", () => {
 
     assert.ok(observation.lastTrick);
     assert.equal(getAutomaticAction(observation), "continueTrick");
-    assert.equal(getAutomaticDelay("continueTrick", observation), 1100);
+    assert.equal(getAutomaticDelay("continueTrick", observation), 1600);
 
     runAutomaticAction(controller, "continueTrick");
 
@@ -1742,25 +1742,25 @@ test("Normal game speed preserves default delays", () => {
     const controller = createController();
     const observation = controller.getObservation();
 
-    assert.equal(getAutomaticDelay("play", observation), 800);
-    assert.equal(getAutomaticDelay("play", observation, "normal"), 800);
-    assert.equal(getAutomaticDelay("continueTrick", observation, "normal"), 1100);
+    assert.equal(getAutomaticDelay("play", observation), 850);
+    assert.equal(getAutomaticDelay("play", observation, "normal"), 850);
+    assert.equal(getAutomaticDelay("continueTrick", observation, "normal"), 1600);
 });
 
 test("Slow game speed doubles automatic delays", () => {
     const controller = createController();
     const observation = controller.getObservation();
 
-    assert.equal(getAutomaticDelay("play", observation, "slow"), 1600);
-    assert.equal(getAutomaticDelay("continueTrick", observation, "slow"), 2200);
+    assert.equal(getAutomaticDelay("play", observation, "slow"), 1700);
+    assert.equal(getAutomaticDelay("continueTrick", observation, "slow"), 3200);
 });
 
 test("Fast game speed halves automatic delays", () => {
     const controller = createController();
     const observation = controller.getObservation();
 
-    assert.equal(getAutomaticDelay("play", observation, "fast"), 400);
-    assert.equal(getAutomaticDelay("continueTrick", observation, "fast"), 550);
+    assert.equal(getAutomaticDelay("play", observation, "fast"), 425);
+    assert.equal(getAutomaticDelay("continueTrick", observation, "fast"), 800);
 });
 
 test("Game speed affects important event delays", () => {

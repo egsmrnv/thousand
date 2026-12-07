@@ -1,5 +1,5 @@
-import { GAME_PHASES, createGame, createGameRules, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards, declareContract, canResignContract, resignContract, playCard, canDeclareMarriageOnPlay } from "thousand-game";
-import type { CutResult, CardTransfer, Card, PlayedCard, TrickResult, PlayCardResult } from "thousand-game";
+import { GAME_PHASES, createGame, createGameRules, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards, declareContract, canResignContract, resignContract, playCard, canDeclareMarriageOnPlay, scoreRound } from "thousand-game";
+import type { CutResult, CardTransfer, Card, PlayedCard, TrickResult, PlayCardResult, RoundResult } from "thousand-game";
 
 import { createBotSession, createPlayerObservation } from "../../bots/index.ts";
 
@@ -135,6 +135,20 @@ export function createGameController(configuration: GameConfiguration, random: G
         };
     }
 
+    /**
+     * Copies the final round result for the browser client.
+     * Копирует итоговый результат раздачи для браузерного клиента.
+     */
+    function copyRoundResult(): RoundResult | null {
+        if (game.roundResult === null)
+            return null;
+
+        return {
+            ...game.roundResult,
+            players: game.roundResult.players.map(player => ({ ...player }))
+        };
+    }
+
     function getObservation(): TableObservation {
         return {
             ...createPlayerObservation(game, humanPlayerId),
@@ -147,7 +161,8 @@ export function createGameController(configuration: GameConfiguration, random: G
             resignationPlayerId: getResignationPlayerId(),
             lastTrick: copyLastTrick(),
             lastMarriage: lastMarriage === null ? null : { ...lastMarriage, card: { ...lastMarriage.card } },
-            lastPlayPenalized
+            lastPlayPenalized,
+            roundResult: copyRoundResult()
         };
     }
 
@@ -394,7 +409,7 @@ export function createGameController(configuration: GameConfiguration, random: G
         });
     }
 
-        // ##############
+    // ##############
     // Talon and exchange operations.
     // Получение прикупа и обмен картами.
     // ##############
@@ -425,7 +440,7 @@ export function createGameController(configuration: GameConfiguration, random: G
         botSession.apply(playerId, decision, "turn");
     }
 
-        // ##############
+    // ##############
     // Contract operations.
     // Операции окончательного заказа.
     // ##############
@@ -571,9 +586,23 @@ export function createGameController(configuration: GameConfiguration, random: G
     }
 
     // ##############
+    // Round scoring.
+    // Запись результатов раздачи.
+    // ##############
+
+    function score(): void {
+        // (!) The last trick must be acknowledged before scoring.
+        // (!) Последняя взятка должна быть убрана перед записью очков.
+        if (lastTrick !== null)
+            throw new Error("Completed trick is pending.");
+
+        scoreRound(game);
+    }
+
+    // ##############
     // Public controller API.
     // Публичный API контроллера.
     // ##############
 
-        return { humanPlayerId, getObservation, getBotId: botSession.getBotId, start, cut, cutBot, deal, reviewHand, reviewBot, raise, pass, bidBot, challenge, challengeBot, take, redealTalon, exchange, exchangeBot, order, orderBot, reviewResignation, reviewBotResignation, play, playBot, continueTrick };
+    return { humanPlayerId, getObservation, getBotId: botSession.getBotId, start, cut, cutBot, deal, reviewHand, reviewBot, raise, pass, bidBot, challenge, challengeBot, take, redealTalon, exchange, exchangeBot, order, orderBot, reviewResignation, reviewBotResignation, play, playBot, continueTrick, score };
 }

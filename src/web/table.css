@@ -860,3 +860,156 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
 @media (prefers-reduced-motion: reduce) {
     .thinking-indicator i { animation: none; }
 }
+
+/* ############## */
+/* Scoring controls. */
+/* Запись результатов раздачи. */
+/* ############## */
+
+.game-controls[data-scoring="true"] {
+    width: min(340px, calc(100% - 2 * var(--gutter) - 24px));
+    max-height: calc(100svh - 2 * var(--gutter) - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.scoring-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    width: 100%;
+}
+
+.scoring-header {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.scoring-header h2 {
+    margin: 0;
+
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.scoring-header span {
+    opacity: .7;
+}
+
+.scoring-results {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* ############## */
+/* Individual player results. */
+/* Результаты отдельных игроков. */
+/* ############## */
+
+.player-result {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    padding: 12px;
+
+    background: var(--track);
+    border: 1px solid transparent;
+    border-radius: 12px;
+}
+
+.player-result-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.player-result-name {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 2px;
+
+    min-width: 0;
+}
+
+.player-result-name small {
+    font-size: 11px;
+    opacity: .65;
+}
+
+.player-result-total {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+
+    font-variant-numeric: tabular-nums;
+}
+
+.player-result-total strong {
+    font-size: 24px;
+}
+
+.score-breakdown {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 5px 12px;
+
+    margin: 0;
+    padding-top: 10px;
+
+    border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+
+    font-size: 12px;
+}
+
+.score-breakdown dt { opacity: .75; }
+
+.score-breakdown dd {
+    margin: 0;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.scoring-controls [data-delta="1"] { color: #29874d; }
+.scoring-controls [data-delta="-1"] { color: #c34c4c; }
+
+.game-table[data-table-theme="dark"] .scoring-controls [data-delta="1"] { color: #78c898; }
+.game-table[data-table-theme="dark"] .scoring-controls [data-delta="-1"] { color: #e47a7a; }
+
+/* ############## */
+/* Barrel and victory. */
+/* Бочка и победа. */
+/* ############## */
+
+.barrel-status {
+    padding: 6px 8px;
+
+    background: color-mix(in srgb, var(--highlight) 16%, transparent);
+    border-radius: 6px;
+
+    font-size: 12px;
+}
+
+.player-result[data-winner="true"] {
+    border-color: var(--accent);
+}
+
+.scoring-winner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+
+    padding: 16px;
+    border-radius: 12px;
+    background: var(--active);
+}
+
+.next-round-button {
+    min-height: 44px;
+}

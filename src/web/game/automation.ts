@@ -6,7 +6,7 @@ import type { GameController, TableObservation } from "./types.ts";
 // Автоматические действия партии.
 // ##############
 
-export type AutomaticAction = "cut" | "deal" | "handReview" | "challenge" | "bid" | "exchange" | "contract" | "resignation" | "play" | "continueTrick";
+export type AutomaticAction = "cut" | "deal" | "handReview" | "challenge" | "bid" | "exchange" | "contract" | "resignation" | "play" | "continueTrick" | "score";
 
 const ACTION_DELAYS: Record<AutomaticAction, number> = {
     cut: 500, // 900
@@ -18,7 +18,8 @@ const ACTION_DELAYS: Record<AutomaticAction, number> = {
     contract: 800, // 900
     resignation: 800, // 800
     play: 800, // 850
-    continueTrick: 1100 // 1600
+    continueTrick: 1100, // 1600
+    score: 500
 };
 
 // ##############
@@ -38,6 +39,9 @@ export function getAutomaticAction(observation: TableObservation): AutomaticActi
 
     if (observation.lastTrick !== null)
         return "continueTrick";
+
+    if (phase === GAME_PHASES.SCORING)
+        return observation.roundResult === null ? "score" : null;
 
     if (observation.handReviewPlayerId !== null)
         return observation.handReviewPlayerId === playerId ? null : "handReview";
@@ -139,6 +143,10 @@ export function runAutomaticAction(controller: GameController, action: Automatic
 
         case "continueTrick":
             controller.continueTrick();
+            break;
+
+        case "score":
+            controller.score();
             break;
     }
 }

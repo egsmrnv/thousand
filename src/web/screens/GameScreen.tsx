@@ -16,6 +16,7 @@ import { BiddingControls } from "../components/BiddingControls.tsx";
 import { ExchangeControls } from "../components/ExchangeControls.tsx";
 import { ContractControls } from "../components/ContractControls.tsx";
 import { TrickControls } from "../components/TrickControls.tsx";
+import { ScoringControls } from "../components/ScoringControls.tsx";
 
 // ##############
 // Card selection state.
@@ -123,6 +124,9 @@ export function GameScreen({ configuration, design, onDesignChange, onExit }: Ga
             case "continueTrick":
                 return "Завершение взятки";
 
+            case "score":
+                return "Запись результатов раздачи";
+
             default:
                 return null;
         }
@@ -130,8 +134,7 @@ export function GameScreen({ configuration, design, onDesignChange, onExit }: Ga
 
     return (
         <GameTable observation={observation} getBotId={game.getBotId} design={design} onDesignChange={onDesignChange} selectedCardId={selectedCardId} onSelectCard={selectCard}>
-            {/* Temporary controls. / Временное управление. */}
-            <section className="game-controls">
+            <section className="game-controls" data-scoring={observation.roundResult !== null}>
                 <button type="button" onClick={exitGame}>В меню</button>
                 <div>Round: {observation.roundNumber} · {phaseName}</div>
 
@@ -158,9 +161,11 @@ export function GameScreen({ configuration, design, onDesignChange, onExit }: Ga
 
                 {observation.phase === GAME_PHASES.EXCHANGING && (<ExchangeControls observation={observation} players={players} onTake={game.take} onRedeal={game.redealTalon} onExchange={game.exchange}/>)}
 
-                {(observation.phase === GAME_PHASES.CONTRACT || observation.phase === GAME_PHASES.PLAYING || observation.phase === GAME_PHASES.SCORING) && (<ContractControls observation={observation} players={players} onOrder={game.order} onResignation={game.reviewResignation}/>)}
+                {(observation.phase === GAME_PHASES.CONTRACT || observation.phase === GAME_PHASES.PLAYING || observation.phase === GAME_PHASES.SCORING) && observation.roundResult === null && (<ContractControls observation={observation} players={players} onOrder={game.order} onResignation={game.reviewResignation}/>)}
 
                 <TrickControls observation={observation} players={players} selectedCard={selectedCard} onPlay={game.play}/>
+
+                <ScoringControls observation={observation} players={players} onNextRound={game.start}/>
 
                 {automaticAction !== null && (
                     <div className="automatic-status" role="status">

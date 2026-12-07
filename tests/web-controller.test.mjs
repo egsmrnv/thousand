@@ -1326,9 +1326,22 @@ for (const playerCount of [2, 3, 4]) {
 
         const after = controller.getObservation();
 
-        assert.equal(after.phase, GAME_PHASES.SCORING);
+                assert.equal(after.phase, GAME_PHASES.SCORING);
         assert.equal(after.lastTrick, null);
         assert.equal(getAutomaticAction(after), null);
+
+        assert.ok(after.roundResult);
+        assert.equal(after.roundResult.roundNumber, 1);
+
+        for (const score of after.roundResult.players) {
+            const player = after.players.find(player => player.playerId === score.playerId);
+
+            assert.ok(player);
+            assert.equal(player.totalPoints, score.totalPoints);
+            assert.equal(player.bolts, score.bolts);
+            assert.equal(player.barrelAttemptsUsed, score.barrelAttemptsUsed);
+        }
+
         assert.ok(after.players.every(player => player.handSize === 0));
 
         assert.ok(automaticSteps > 0);
@@ -1339,3 +1352,162 @@ for (const playerCount of [2, 3, 4]) {
         assert.equal(tricksWon, playerCount === 2 ? 11 : 8);
     });
 }
+
+// ##############
+// Browser scoring tests.
+// Проверка записи результатов браузерной партии.
+// ##############
+
+function createResignedController(playerCount = 3) {
+    const controller = createPlayingController(playerCount);
+
+    controller.reviewResignation(true);
+
+    return controller;
+}
+
+test("Round result is empty before scoring", () => {
+    const controller = createController();
+
+    assert.equal(controller.getObservation().roundResult, null);
+});
+
+test("Browser cannot score an unfinished round", () => {
+    const controller = createPlayingController();
+    const before = controller.getObservation();
+
+    assert.throws(() => controller.score());
+    assert.deepEqual(controller.getObservation(), before);
+});
+
+test("Browser scoring records resignation points", () => {
+    const controller = createResignedController();
+    const before = controller.getObservation();
+
+    assert.equal(before.phase, GAME_PHASES.SCORING);
+    assert.equal(before.roundResult, null);
+
+    controller.score();
+
+    const after = controller.getObservation();
+
+    assert.equal(after.roundResult.resigned, true);
+    assert.equal(after.roundResult.contractDone, false);
+    assert.equal(after.roundResult.winnerId, null);
+
+    assert.equal(after.players[0].totalPoints, -100);
+    assert.equal(after.players[1].totalPoints, 50);
+    assert.equal(after.players[2].totalPoints, 50);
+
+    assert.ok(after.players.every(player => player.bolts === 0));
+});
+
+test("Browser cannot score the same round twice", () => {
+    const controller = createResignedController();
+
+    controller.score();
+
+    const before = controller.getObservation();
+
+    assert.throws(() => controller.score());
+    assert.deepEqual(controller.getObservation(), before);
+});
+
+test("Round result is an independent observation", () => {
+    const controller = createResignedController();
+
+    controller.score();
+
+    const observation = controller.getObservation();
+    const expected = structuredClone(observation.roundResult);
+
+    observation.roundResult.players[0].totalPoints = 9999;
+    observation.roundResult.players.pop();
+
+    assert.deepEqual(controller.getObservation().roundResult, expected);
+});
+
+test("Automation scores a completed round once", () => {
+    const controller = createResignedController();
+
+    assert.equal(getAutomaticAction(controller.getObservation()), "score");
+
+    runAutomaticAction(controller, "score");
+
+    assert.ok(controller.getObservation().roundResult);
+    assert.equal(getAutomaticAction(controller.getObservation()), null);
+    assert.throws(() => runAutomaticAction(controller, "score"));
+});
+
+test("Browser cannot start the next round before scoring", () => {
+    const controller = createResignedController();
+    const before = controller.getObservation();
+
+    assert.throws(() => controller.start());
+    assert.deepEqual(controller.getObservation(), before);
+});
+
+test("Next round preserves the accumulated score", () => {
+    const controller = createResignedController();
+
+    controller.score();
+
+    const before = controller.getObservation();
+
+    controller.start();
+
+    const after = controller.getObservation();
+
+    assert.equal(after.phase, GAME_PHASES.CUTTING);
+    assert.equal(after.roundNumber, before.roundNumber + 1);
+    assert.equal(after.dealerId, (before.dealerId + 1) % before.players.length);
+
+    assert.equal(after.roundResult, null);
+    assert.equal(after.contract, null);
+    assert.equal(after.bidding, null);
+    assert.equal(after.lastTrick, null);
+    assert.equal(after.deckCount, 24);
+
+    assert.deepEqual(after.players.map(player => player.totalPoints), before.players.map(player => player.totalPoints));
+
+    assert.ok(after.players.every(player => player.handSize === 0 && player.roundPoints === 0 && player.tricksWon === 0));
+});
+
+test("Scoring waits until the last trick is acknowledged", () => {
+    const controller = createPlayingController(2);
+
+    controller.reviewResignation(false);
+
+    for (let step = 0; step < 100; step++) {
+        const observation = controller.getObservation();
+
+        if (observation.phase === GAME_PHASES.SCORING)
+            break;
+
+        if (observation.lastTrick !== null)
+            controller.continueTrick();
+        else if (observation.currentPlayerId === observation.playerId)
+            controller.play(observation.actions.legalMoves[0]);
+        else
+            controller.playBot();
+    }
+
+    const before = controller.getObservation();
+
+    assert.equal(before.phase, GAME_PHASES.SCORING);
+    assert.ok(before.lastTrick);
+    assert.equal(before.roundResult, null);
+
+    assert.equal(getAutomaticAction(before), "continueTrick");
+    assert.throws(() => controller.score());
+    assert.deepEqual(controller.getObservation(), before);
+
+    runAutomaticAction(controller, "continueTrick");
+
+    assert.equal(getAutomaticAction(controller.getObservation()), "score");
+
+    runAutomaticAction(controller, "score");
+
+    assert.ok(controller.getObservation().roundResult);
+    assert.equal(getAutomaticAction(controller.getObservation()), null);
+});

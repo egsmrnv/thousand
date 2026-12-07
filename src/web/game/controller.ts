@@ -2,10 +2,9 @@ import { GAME_PHASES, createGame, createGameRules, startRound, cutDeck, dealRoun
 import type { CutResult, CardTransfer, Card, PlayedCard, TrickResult, PlayCardResult, RoundResult } from "thousand-game";
 
 import { createBotSession, createPlayerObservation } from "../../bots/index.ts";
-
-import type { GameConfiguration, GameRandomSources, GameController, TableObservation, BidChallengeResult } from "./types.ts";
-
 import type { BotStrategy } from "../../bots/index.ts";
+
+import type { GameConfiguration, GameRandomSources, GameController, TableObservation, BidChallengeResult, CompletedRound } from "./types.ts";
 
 // ##############
 // Random source.
@@ -82,6 +81,12 @@ export function createGameController(configuration: GameConfiguration, random: G
     let lastPlayPenalized = false;
 
     // ##############
+    // Completed round history.
+    // История завершённых раздач.
+    // ##############
+    const roundHistory: CompletedRound[] = [];
+
+    // ##############
     // Player observation.
     // Наблюдение за игровым состоянием.
     // ##############
@@ -136,16 +141,25 @@ export function createGameController(configuration: GameConfiguration, random: G
     }
 
     /**
-     * Copies the final round result for the browser client.
-     * Копирует итоговый результат раздачи для браузерного клиента.
+     * Copies the final round result.
+     * Копирует итоговый результат раздачи.
      */
-    function copyRoundResult(): RoundResult | null {
-        if (game.roundResult === null)
-            return null;
-
+    function copyRoundResult(result: RoundResult): RoundResult {
         return {
-            ...game.roundResult,
-            players: game.roundResult.players.map(player => ({ ...player }))
+            ...result,
+            players: result.players.map(player => ({ ...player }))
+        };
+    }
+
+    /**
+     * Copies completed round statistics.
+     * Копирует статистику завершённой раздачи.
+     */
+    function copyCompletedRound(round: CompletedRound): CompletedRound {
+        return {
+            ...round,
+            result: copyRoundResult(round.result),
+            players: round.players.map(player => ({ ...player }))
         };
     }
 
@@ -162,7 +176,8 @@ export function createGameController(configuration: GameConfiguration, random: G
             lastTrick: copyLastTrick(),
             lastMarriage: lastMarriage === null ? null : { ...lastMarriage, card: { ...lastMarriage.card } },
             lastPlayPenalized,
-            roundResult: copyRoundResult()
+            roundResult: game.roundResult === null ? null : copyRoundResult(game.roundResult),
+            roundHistory: roundHistory.map(copyCompletedRound)
         };
     }
 
@@ -596,7 +611,25 @@ export function createGameController(configuration: GameConfiguration, random: G
         if (lastTrick !== null)
             throw new Error("Completed trick is pending.");
 
-        scoreRound(game);
+        const contract = game.contract;
+
+        if (contract === null)
+            throw new Error("Round contract not found.");
+
+        const result = scoreRound(game);
+
+        // (!) Record history only after successful scoring.
+        // (!) Записываем историю только после успешного начисления очков.
+        roundHistory.push({
+            result: copyRoundResult(result),
+            contractPlayerId: contract.playerId,
+            contractAmount: contract.amount,
+            players: game.players.map(player => ({
+                playerId: player.id,
+                roundPoints: player.roundPoints,
+                tricksWon: player.tricksWon
+            }))
+        });
     }
 
     // ##############

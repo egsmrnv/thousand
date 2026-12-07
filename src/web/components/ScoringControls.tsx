@@ -118,7 +118,7 @@ type ScoringControlsProps = {
     readonly observation: TableObservation;
     readonly players: readonly TablePlayer[];
 
-    readonly onNextRound: () => void;
+    readonly onNextRound?: () => void;
 };
 
 // ##############
@@ -162,7 +162,7 @@ export function ScoringControls({ observation, players, onNextRound }: ScoringCo
                 </div>
             )}
 
-            {phase === GAME_PHASES.SCORING && (<button type="button" className="next-round-button" onClick={onNextRound}>Следующая раздача</button>)}
+            {phase === GAME_PHASES.SCORING && onNextRound !== undefined && (<button type="button" className="next-round-button" onClick={onNextRound}>Следующая раздача</button>)}
         </section>
     );
 }

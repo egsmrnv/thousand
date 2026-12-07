@@ -18,6 +18,8 @@ import { ContractControls } from "../components/ContractControls.tsx";
 import { TrickControls } from "../components/TrickControls.tsx";
 import { ScoringControls } from "../components/ScoringControls.tsx";
 
+import { GameResults } from "./GameResults.tsx";
+
 // ##############
 // Card selection state.
 // Состояние выбора карты.
@@ -40,6 +42,7 @@ type GameScreenProps = {
     readonly onDesignChange: (design: Design) => void;
 
     readonly onExit: () => void;
+    readonly onReplay: () => void;
 };
 
 // ##############
@@ -47,7 +50,7 @@ type GameScreenProps = {
 // Игровой экран.
 // ##############
 
-export function GameScreen({ configuration, design, onDesignChange, onExit }: GameScreenProps): ReactElement {
+export function GameScreen({ configuration, design, onDesignChange, onExit, onReplay }: GameScreenProps): ReactElement {
     const game = useGame(configuration);
     const { observation, error, automaticAction } = game;
     const [cutCount, setCutCount] = useState(12);
@@ -131,6 +134,14 @@ export function GameScreen({ configuration, design, onDesignChange, onExit }: Ga
                 return null;
         }
     }
+
+    // ##############
+    // Completed game.
+    // Завершённая партия.
+    // ##############
+
+    if (observation.phase === GAME_PHASES.FINISHED)
+        return (<GameResults observation={observation} players={players} design={design} onDesignChange={onDesignChange} onReplay={onReplay} onExit={onExit}/>);
 
     return (
         <GameTable observation={observation} getBotId={game.getBotId} design={design} onDesignChange={onDesignChange} selectedCardId={selectedCardId} onSelectCard={selectCard}>

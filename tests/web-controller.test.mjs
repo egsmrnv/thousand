@@ -7,6 +7,9 @@ import { createGameController } from "../src/web/game/controller.ts";
 
 import { getAutomaticAction, getAutomaticDelay, runAutomaticAction } from "../src/web/game/automation.ts";
 
+import { getGameStatistics } from "../src/web/game/results-model.ts";
+import { getTablePlayers } from "../src/web/game/table-model.ts";
+
 // ##############
 // Browser game controller tests.
 // Проверка браузерного контроллера.
@@ -1510,4 +1513,222 @@ test("Scoring waits until the last trick is acknowledged", () => {
 
     assert.ok(controller.getObservation().roundResult);
     assert.equal(getAutomaticAction(controller.getObservation()), null);
+});
+
+// ##############
+// Browser game history tests.
+// Проверка истории браузерной партии.
+// ##############
+
+test("New game has empty round history", () => {
+    const controller = createController();
+
+    assert.deepEqual(controller.getObservation().roundHistory, []);
+});
+
+test("Scoring records a completed round", () => {
+    const controller = createResignedController();
+
+    controller.score();
+
+    const observation = controller.getObservation();
+
+    assert.equal(observation.roundHistory.length, 1);
+
+    const round = observation.roundHistory[0];
+
+    assert.deepEqual(round.result, observation.roundResult);
+    assert.equal(round.contractPlayerId, observation.contract.playerId);
+    assert.equal(round.contractAmount, observation.contract.amount);
+
+    assert.equal(round.result.resigned, true);
+    assert.equal(round.players.length, 3);
+    assert.ok(round.players.every(player => player.tricksWon === 0));
+});
+
+test("Repeated scoring does not duplicate round history", () => {
+    const controller = createResignedController();
+
+    controller.score();
+
+    assert.throws(() => controller.score());
+    assert.equal(controller.getObservation().roundHistory.length, 1);
+});
+
+test("Round history survives the next round", () => {
+    const controller = createResignedController();
+
+    controller.score();
+
+    const before = controller.getObservation();
+
+    controller.start();
+
+    const after = controller.getObservation();
+
+    assert.equal(after.roundResult, null);
+    assert.deepEqual(after.roundHistory, before.roundHistory);
+    assert.equal(after.roundNumber, 2);
+});
+
+test("Round history is an independent observation", () => {
+    const controller = createResignedController();
+
+    controller.score();
+
+    const observation = controller.getObservation();
+    const expected = structuredClone(observation.roundHistory);
+
+    observation.roundHistory[0].result.players[0].totalPoints = 9999;
+    observation.roundHistory[0].players[0].tricksWon = 999;
+    observation.roundHistory.pop();
+
+    assert.deepEqual(controller.getObservation().roundHistory, expected);
+});
+
+test("New game does not inherit previous round history", () => {
+    const first = createResignedController();
+
+    first.score();
+
+    const second = createController();
+
+    assert.equal(first.getObservation().roundHistory.length, 1);
+    assert.equal(second.getObservation().roundHistory.length, 0);
+    assert.ok(second.getObservation().players.every(player => player.totalPoints === 0));
+});
+
+test("Browser history accumulates completed rounds", () => {
+    const controller = createResignedController();
+
+    controller.score();
+
+    const first = controller.getObservation();
+
+    controller.start();
+
+    for (let step = 0; step < 200; step++) {
+        const observation = controller.getObservation();
+
+        if (observation.roundResult !== null)
+            break;
+
+        const action = getAutomaticAction(observation);
+
+        if (action !== null)
+        {
+            runAutomaticAction(controller, action);
+            continue;
+        }
+
+        switch (observation.phase) {
+            case GAME_PHASES.CUTTING:
+                controller.cut(1);
+                break;
+
+            case GAME_PHASES.DEALING:
+                controller.reviewHand(false);
+                break;
+
+            case GAME_PHASES.BIDDING:
+                controller.pass();
+                break;
+
+            case GAME_PHASES.EXCHANGING:
+                if (observation.actions.talonChoices.length > 0)
+                    controller.take(observation.actions.talonChoices[0]);
+                else
+                    controller.exchange(observation.actions.exchangeRecipients.map((recipientId, index) => ({ recipientId, card: observation.hand[index] })));
+                break;
+
+            case GAME_PHASES.CONTRACT:
+                controller.order(observation.actions.minContract);
+                break;
+
+            case GAME_PHASES.PLAYING:
+                if (observation.resignationPlayerId === observation.playerId)
+                    controller.reviewResignation(false);
+                else
+                    controller.play(observation.actions.legalMoves[0]);
+                break;
+
+            default:
+                throw new Error("Unexpected game phase.");
+        }
+    }
+
+    const after = controller.getObservation();
+
+    assert.ok(after.roundResult);
+    assert.equal(after.roundHistory.length, 2);
+    assert.deepEqual(after.roundHistory[0], first.roundHistory[0]);
+    assert.equal(after.roundHistory[1].result.roundNumber, 2);
+
+    const players = getTablePlayers(after, controller.getBotId);
+    const statistics = getGameStatistics(players, after.roundHistory, after.winnerId);
+
+    assert.equal(statistics.reduce((sum, player) => sum + player.contracts, 0), 2);
+    assert.equal(statistics.reduce((sum, player) => sum + player.contractsResigned, 0), 1);
+    assert.equal(statistics.reduce((sum, player) => sum + player.tricksWon, 0), 8);
+
+    for (const player of statistics) {
+        assert.equal(player.contracts, player.contractsDone + player.contractsFailed + player.contractsResigned);
+    }
+});
+
+// ##############
+// Game statistics tests.
+// Проверка итоговой статистики.
+// ##############
+
+test("Game statistics are empty before the first round", () => {
+    const controller = createController();
+    const observation = controller.getObservation();
+
+    const players = getTablePlayers(observation, controller.getBotId);
+    const statistics = getGameStatistics(players, observation.roundHistory, observation.winnerId);
+
+    assert.equal(statistics.length, players.length);
+
+    for (const stats of statistics) {
+        assert.equal(stats.roundsPlayed, 0);
+        assert.equal(stats.roundPoints, 0);
+        assert.equal(stats.tricksWon, 0);
+        assert.equal(stats.contracts, 0);
+    }
+});
+
+test("Game statistics count resignation separately", () => {
+    const controller = createResignedController();
+
+    controller.score();
+
+    const observation = controller.getObservation();
+    const players = getTablePlayers(observation, controller.getBotId);
+    const statistics = getGameStatistics(players, observation.roundHistory, observation.winnerId);
+
+    const human = statistics.find(stats => stats.player.isHuman);
+
+    assert.ok(human);
+    assert.equal(human.contracts, 1);
+    assert.equal(human.contractsDone, 0);
+    assert.equal(human.contractsFailed, 0);
+    assert.equal(human.contractsResigned, 1);
+    assert.equal(human.roundsPlayed, 0);
+    assert.equal(human.tricksWon, 0);
+    assert.equal(human.player.totalPoints, -100);
+});
+
+test("Game statistics prioritize the engine winner", () => {
+    const controller = createController();
+    const observation = controller.getObservation();
+
+    const players = getTablePlayers(observation, controller.getBotId).map(player => ({
+        ...player,
+        totalPoints: player.playerId === 0 ? 1000 : 1050
+    }));
+
+    const statistics = getGameStatistics(players, [], 0);
+
+    assert.equal(statistics[0].player.playerId, 0);
 });

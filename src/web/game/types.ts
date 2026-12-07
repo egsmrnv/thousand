@@ -35,6 +35,26 @@ export type BidChallengeResult = {
 };
 
 // ##############
+// Completed round statistics.
+// Статистика завершённой раздачи.
+// ##############
+
+export type RoundPlayerStatistics = {
+    readonly playerId: number;
+    readonly roundPoints: number;
+    readonly tricksWon: number;
+};
+
+export type CompletedRound = {
+    readonly result: RoundResult;
+
+    readonly contractPlayerId: number;
+    readonly contractAmount: number;
+
+    readonly players: readonly RoundPlayerStatistics[];
+};
+
+// ##############
 // Browser table observation.
 // Наблюдение браузерного стола.
 // ##############
@@ -56,6 +76,7 @@ export type TableObservation = PlayerObservation & {
     readonly lastPlayPenalized: boolean;
 
     readonly roundResult: RoundResult | null;
+    readonly roundHistory: readonly CompletedRound[];
 };
 
 // ##############

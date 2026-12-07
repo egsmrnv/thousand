@@ -30,6 +30,7 @@ export function App(): ReactElement {
     const [screen, setScreen] = useState<AppScreen>({ kind: "menu" });
     const [design, setDesign] = useState(readDesign);
     const [setup, setSetup] = useState<GameSetup>(() => ({ playerCount: 3, rules: createGameRules() }));
+    const [gameVersion, setGameVersion] = useState(0);
 
     // ##############
     // Design preferences.
@@ -62,6 +63,14 @@ export function App(): ReactElement {
         setScreen({ kind: "game", configuration: { playerCount: setup.playerCount, rules: { ...setup.rules }, opponents: [...opponents] } });
     }
 
+    /**
+     * Creates a new game session with the same configuration.
+     * Создаёт новую игровую сессию с прежней конфигурацией.
+     */
+    function replayGame(): void {
+        setGameVersion(current => current + 1);
+    }
+
     // ##############
     // Screen rendering.
     // Отображение экранов.
@@ -78,6 +87,6 @@ export function App(): ReactElement {
             return (<OpponentSelection setup={setup} design={design} onDesignChange={updateDesign} onContinue={openGame} onBack={openConfiguration}/>);
 
         case "game":
-            return (<GameScreen configuration={screen.configuration} design={design} onDesignChange={updateDesign} onExit={openMenu}/>);
+            return (<GameScreen key={gameVersion} configuration={screen.configuration} design={design} onDesignChange={updateDesign} onExit={openMenu} onReplay={replayGame}/>);
     }
 }

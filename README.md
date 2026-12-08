@@ -103,8 +103,8 @@ as part of v0.3.0.
 | v0.1.0 | Game Engine | TypeScript engine, game rules, tests and simulations | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.1.0) |
 | v0.2.0 | Console Edition | CLI, Hot Seat multiplayer, English and Russian localization | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.2.0) |
 | v0.3.0 | Computer Opponents | Computer players, decision algorithms, strategies and difficulty levels | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.3.0) |
-| v0.4.0 | Browser Edition | React-based browser client and interactive game interface | In development |
-| v0.5.0 | Visual Design | Custom SVG playing cards, visual identity and animations | Table and deck themes prototyped |
+| v0.4.0 | Browser Edition | React-based browser client and interactive game interface | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.4.0) |
+| v0.5.0 | Visual Design | Custom SVG playing cards, visual identity and animations | In development |
 | v0.6.0 | Multiplayer | Game server, online rooms and state synchronization | Planned |
 | v0.9.0 | Beta | Comprehensive testing, optimization and bug fixes | Planned |
 | v1.0.0 | Release | First stable public release | Planned |
@@ -259,8 +259,8 @@ npm run simulate -- 1 10
 | v0.1.0 | Game Engine | Движок на TypeScript, игровые правила, тесты и симуляции | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.1.0) |
 | v0.2.0 | Console Edition | CLI, локальная игра Hot Seat, русский и английский языки | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.2.0) |
 | v0.3.0 | Computer Opponents | Компьютерные соперники, алгоритмы принятия решений, стратегии и уровни сложности | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.3.0) |
-| v0.4.0 | Browser Edition | Браузерный клиент на React и интерактивный игровой интерфейс | В разработке |
-| v0.5.0 | Visual Design | Собственные SVG-карты, визуальный стиль и анимации | Прототип тем стола и колоды |
+| v0.4.0 | Browser Edition | Браузерный клиент на React и интерактивный игровой интерфейс | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.4.0) |
+| v0.5.0 | Visual Design | Собственные SVG-карты, визуальный стиль и анимации | В разработке |
 | v0.6.0 | Multiplayer | Игровой сервер, сетевые комнаты и синхронизация состояния | Запланировано |
 | v0.9.0 | Beta | Комплексное тестирование, оптимизация и исправление ошибок | Запланировано |
 | v1.0.0 | Release | Первая стабильная публичная версия | Запланировано |

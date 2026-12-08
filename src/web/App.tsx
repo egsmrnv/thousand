@@ -25,6 +25,40 @@ import { translate } from "./i18n.ts";
 
 type AppScreen = | { readonly kind: "menu" } | { readonly kind: "configuration" } | { readonly kind: "opponents" } | { readonly kind: "game"; readonly configuration: GameConfiguration; };
 
+function handleShortcut(event: KeyboardEvent): void {
+    if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+        return;
+
+    const main = document.querySelector("main");
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    if (main === null || target?.closest("input, select, textarea, [contenteditable]"))
+        return;
+
+    let shortcut: string;
+    switch (event.code) {
+        case "KeyQ": shortcut = "Q"; break;
+        case "KeyS": shortcut = "S"; break;
+        case "KeyH": shortcut = "H"; break;
+        case "KeyM":
+            if (!target?.closest(".card-actions")) return;
+            shortcut = "M";
+            break;
+        default:
+            if (event.key !== "Enter" || target?.closest("button, a[href], summary")) return;
+            shortcut = "Enter";
+    }
+
+    const button = main.querySelector<HTMLButtonElement>(`button[aria-keyshortcuts="${shortcut}"]:not(:disabled)`);
+    const openPopover = main.querySelector(":popover-open");
+    if (button === null || (openPopover !== null && button.popoverTargetElement !== openPopover))
+        return;
+
+    event.preventDefault();
+    if (button.popoverTargetElement !== null)
+        button.focus();
+    button.click();
+}
+
 // ##############
 // Browser application.
 // Браузерное приложение.
@@ -49,6 +83,11 @@ export function App(): ReactElement {
     useEffect(() => {
         document.querySelector<HTMLElement>("main h1")?.focus();
     }, [screen.kind]);
+
+    useEffect(() => {
+        document.addEventListener("keydown", handleShortcut);
+        return () => document.removeEventListener("keydown", handleShortcut);
+    }, []);
 
     // ##############
     // Design preferences.

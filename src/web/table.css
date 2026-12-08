@@ -30,7 +30,8 @@ button { cursor: pointer; }
     --warning-surface: #ffead3;
     --table-text: #f3f3ed;
     --table-red: #bd2d3a;
-    --table-accent: #d1eddf;
+    --table-accent: color-mix(in srgb, var(--pigment) 29%, #f4faf6);
+    --table-accent-ink: #18241e;
     position: relative;
     min-height: 100dvh;
     isolation: isolate;
@@ -48,6 +49,8 @@ button { cursor: pointer; }
     --track: color-mix(in srgb, var(--pigment) 8%, #181818);
     --active: color-mix(in srgb, var(--pigment) 28%, #313131);
     --table-red: #ff8790;
+    --table-accent: color-mix(in srgb, var(--pigment) 34%, #202221);
+    --table-accent-ink: var(--ink);
     --warning: #ffd1a5;
     --warning-surface: #4a2919;
 }
@@ -110,8 +113,8 @@ button { cursor: pointer; }
 
 .table-toolbar button:hover,
 .game-controls button:hover:not(:disabled),
-.center-actions button:hover,
-.card-actions button:hover {
+.center-actions button:hover:not(.primary-table-action),
+.card-actions button:hover:not(.primary-table-action) {
     background: var(--active);
 }
 
@@ -175,9 +178,24 @@ button { cursor: pointer; }
 .card-actions .primary-table-action {
     padding-inline: clamp(12px, 3vw, 24px);
     background: var(--table-accent);
-    color: #1c382e;
+    color: var(--table-accent-ink);
     font-weight: 700;
+    transition: background-color 160ms ease-out, box-shadow 160ms ease-out;
 }
+
+.primary-table-action:focus-visible {
+    box-shadow: 0 0 0 1px var(--highlight), 0 0 16px color-mix(in srgb, var(--highlight) 52%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .primary-table-action:hover {
+        background: color-mix(in srgb, var(--table-accent) 94%, black);
+        box-shadow: 0 0 0 1px var(--highlight), 0 0 16px color-mix(in srgb, var(--highlight) 52%, transparent);
+    }
+}
+
+.key-hint { font: inherit; font-size: .78em; white-space: nowrap; }
+.action-key-hint { display: block; font-size: .75rem; line-height: 1.1; font-weight: 500; }
 
 .game-controls {
     display: grid;
@@ -309,7 +327,7 @@ button { cursor: pointer; }
 }
 @media (prefers-reduced-motion: reduce) {
     .player-hand { --raised: none; }
-    .hand-slot .playing-card { transition: none; }
+    .hand-slot .playing-card, .center-actions .primary-table-action, .card-actions .primary-table-action { transition: none; }
 }
 .settings-trigger, .design-settings header button {
     display: grid;
@@ -350,6 +368,8 @@ button { cursor: pointer; }
 .design-settings header button:hover { background: var(--track); }
 .design-choice { margin: 16px 0 0; padding: 0; border: none; min-width: 0; }
 .design-choice legend { margin-bottom: 5px; padding: 0; font-size: 14px; font-weight: 600; }
+.design-toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 12px; font-size: 14px; cursor: pointer; }
+.design-toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .segments { display: flex; padding: 3px; background: var(--track); border-radius: 9px; }
 .segments label { flex: 1 1 0; position: relative; text-align: center; font-size: 14px; cursor: pointer; }
 .segments input { position: absolute; opacity: 0; }
@@ -787,7 +807,7 @@ button:focus-visible, select:focus-visible, .design-choice input:focus-visible +
     font-size: 20px;
 }
 
-.trump-label, .trump-suit {
+.suit-heading, .suit-label {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -795,9 +815,10 @@ button:focus-visible, select:focus-visible, .design-choice input:focus-visible +
 }
 
 .trump-summary, .marriage-result, .trick-result { color: var(--ink); }
-.trump-suit { color: var(--ink); }
-.trump-suit[data-red="true"] { color: var(--table-red); }
-.trump-suit .icon { width: 1.2em; height: 1.2em; }
+.suit-heading { flex-wrap: wrap; }
+.suit-label { color: var(--ink); }
+.suit-label[data-red="true"] { color: var(--table-red); }
+.suit-label .icon { width: 1.2em; height: 1.2em; }
 
 /* Legal cards. */
 /* Допустимые карты. */

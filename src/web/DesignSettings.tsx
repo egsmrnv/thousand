@@ -20,10 +20,11 @@ export interface Design {
     style: CardStyle;
     botSpeed: BotSpeed;
     language: Language;
+    showKeyHints: boolean;
 }
 
 const storageKey = "thousand.table.design";
-const defaultDesign: Design = { felt: "green", theme: "light", deck: "auto", style: "outline", botSpeed: "normal", language: DEFAULT_LANGUAGE };
+const defaultDesign: Design = { felt: "green", theme: "light", deck: "auto", style: "outline", botSpeed: "normal", language: DEFAULT_LANGUAGE, showKeyHints: true };
 
 export function readDesign(): Design {
     try {
@@ -35,7 +36,8 @@ export function readDesign(): Design {
             deck: value?.deck === "light" || value?.deck === "dark" ? value.deck : "auto",
             style: value?.style === "filled" ? "filled" : "outline",
             botSpeed: value?.botSpeed === "slow" || value?.botSpeed === "fast" ? value.botSpeed : "normal",
-            language: value?.language === "en" ? "en" : DEFAULT_LANGUAGE
+            language: value?.language === "en" ? "en" : DEFAULT_LANGUAGE,
+            showKeyHints: value?.showKeyHints !== false
         };
     } catch {
         return defaultDesign;
@@ -72,7 +74,7 @@ export function DesignSettings({ design, onChange }: { design: Design; onChange:
     const { t } = useTranslation();
 
     return <>
-        <button type="button" className="settings-trigger" popoverTarget="design-settings" aria-label={t("gameSettings")} title={t("gameSettings")}>
+        <button type="button" className="settings-trigger" popoverTarget="design-settings" aria-label={t("gameSettings")} aria-keyshortcuts="S" title={t("gameSettings")}>
             <Icon name="settings"/>
         </button>
         <section popover="auto" id="design-settings" className="design-settings" aria-labelledby="design-title">
@@ -98,6 +100,11 @@ export function DesignSettings({ design, onChange }: { design: Design; onChange:
             <Choice<CardStyle> label={t("suitStyle")} value={design.style} options={[["outline", t("outline")], ["filled", t("filled")]]} onChange={style => onChange({ ...design, style })}/>
 
             <Choice<BotSpeed> label={t("gameSpeed")} value={design.botSpeed} options={[["slow", "0.5×"], ["normal", "1×"], ["fast", "2×"]]} onChange={botSpeed => onChange({ ...design, botSpeed })}/>
+
+            <label className="design-toggle">
+                <input type="checkbox" checked={design.showKeyHints} onChange={event => onChange({ ...design, showKeyHints: event.target.checked })}/>
+                {t("showKeyHints")}
+            </label>
         </section>
     </>;
 }

@@ -208,7 +208,7 @@ export function GameScreen({ configuration, design, onDesignChange, onExit, onRe
 
     const toolbar = (
         <>
-            <button type="button" onClick={exitGame}>{t("exit")}</button>
+            <button type="button" aria-keyshortcuts="Q" onClick={exitGame}>{t("exit")}{design.showKeyHints && <> <kbd className="key-hint" aria-hidden="true">(Q)</kbd></>}</button>
             <div className="table-phase">{t("roundNumber", { number: observation.roundNumber })} · {phaseName}{observation.phase === GAME_PHASES.PLAYING && observation.contract !== null && (<> · {t("contract")} {observation.contract.amount}</>)}</div>
             {handInteraction.dangerZone && (<strong className="danger-zone-label"><span aria-hidden="true">⚠</span> {t("dangerActive")}</strong>)}
         </>
@@ -229,7 +229,7 @@ export function GameScreen({ configuration, design, onDesignChange, onExit, onRe
 
     const centerActions = (
         <div className="center-actions">
-            {observation.phase === GAME_PHASES.WAITING && (<button type="button" className="primary-table-action" onClick={game.start}>{t("startGame")}</button>)}
+            {observation.phase === GAME_PHASES.WAITING && (<button type="button" className="primary-table-action" aria-keyshortcuts="Enter" onClick={game.start}>{t("startGame")}{design.showKeyHints && <kbd className="key-hint action-key-hint" aria-hidden="true">Enter</kbd>}</button>)}
 
             {maxCutCount !== null && (
                 <>
@@ -263,8 +263,8 @@ export function GameScreen({ configuration, design, onDesignChange, onExit, onRe
 
     const cardActions = canPlaySelected && (
         <div className="card-actions">
-            <button type="button" className="primary-table-action" onClick={() => confirmCard(false)}>{t("playCard")}</button>
-            {canDeclareSelected && (<button type="button" onClick={() => confirmCard(true)}>{t("declareMarriage")}</button>)}
+            <button type="button" className="primary-table-action" aria-keyshortcuts="Enter" onClick={() => confirmCard(false)}>{t("playCard")}{design.showKeyHints && <kbd className="key-hint action-key-hint" aria-hidden="true">Enter</kbd>}</button>
+            {canDeclareSelected && (<button type="button" aria-keyshortcuts="M" onClick={() => confirmCard(true)}>{t("declareMarriage")}{design.showKeyHints && <> <kbd className="key-hint" aria-hidden="true">(M)</kbd></>}</button>)}
         </div>
     );
 

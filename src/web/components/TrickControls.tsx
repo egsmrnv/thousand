@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 
 import { GAME_PHASES, RANKS, MARRIAGE_ACE_POINTS, getMarriagePoints } from "thousand-game";
+import type { Suit } from "thousand-game";
 import { Icon } from "../PlayingCard.tsx";
 import type { CardStyle } from "../PlayingCard.tsx";
 
@@ -28,8 +29,15 @@ type TrickControlsProps = {
 // Управление розыгрышем.
 // ##############
 
+function SuitLabel({ suit, style }: { suit: Suit; style: CardStyle }): ReactElement {
+    const { language } = useTranslation();
+    const visualSuit = toVisualSuit(suit, language);
+
+    return (<span className="suit-label" data-red={visualSuit.red === true}>{"icon" in visualSuit.mark && (<Icon name={visualSuit.mark.icon} style={style}/>)}{visualSuit.name}</span>);
+}
+
 export function TrickControls({ observation, players, style }: TrickControlsProps): ReactElement | null {
-    const { language, t } = useTranslation();
+    const { t } = useTranslation();
 
     const { trump, lastTrick, lastMarriage, lastPlayPenalized } = observation;
 
@@ -43,16 +51,14 @@ export function TrickControls({ observation, players, style }: TrickControlsProp
     if (observation.phase !== GAME_PHASES.PLAYING && lastTrick === null)
         return null;
 
-    const suit = trump.suit === null ? null : toVisualSuit(trump.suit, language);
-
     const marriagePoints = lastMarriage === null ? null : lastMarriage.card.rank === RANKS.ACE ? MARRIAGE_ACE_POINTS : getMarriagePoints(lastMarriage.card.suit);
 
     return (
         <section className="trick-controls" aria-label={t("trickPlay")}>
             <div className="trump-summary">
-                {suit === null ? (<span>{t("noTrump")}</span>) : (
+                {trump.suit === null ? (<span>{t("noTrump")}</span>) : (
                     <>
-                        <strong className="trump-label">{t("trumpLabel")} <span className="trump-suit" data-red={suit.red === true}>{"icon" in suit.mark && (<Icon name={suit.mark.icon} style={style}/>)}{suit.name}</span></strong>
+                        <strong className="suit-heading">{t("trumpLabel")} <SuitLabel suit={trump.suit} style={style}/></strong>
                         <small>{t("trumpOwner", { name: trump.playerId === null ? "" : getPlayerName(trump.playerId) })}</small>
                     </>
                 )}
@@ -60,7 +66,7 @@ export function TrickControls({ observation, players, style }: TrickControlsProp
 
             {lastMarriage !== null && (
                 <div className="marriage-result" role="status">
-                    <strong>{lastMarriage.card.rank === RANKS.ACE ? t("aceMarriage") : t("suitMarriage", { suit: toVisualSuit(lastMarriage.card.suit, language).name })}</strong>
+                    <strong className="suit-heading">{lastMarriage.card.rank === RANKS.ACE ? t("aceMarriage") : <>{t("marriageLabel")} <SuitLabel suit={lastMarriage.card.suit} style={style}/></>}</strong>
                     <span>{getPlayerName(lastMarriage.playerId)} · +{marriagePoints}</span>
                 </div>
             )}

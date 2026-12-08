@@ -30,7 +30,8 @@ async function option(page, name) {
 async function openSession({count, width, height, language, touch = false, danger, bananas, style, theme, speed}) {
     const ctx = await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch});
     await ctx.addInitScript(({language, style, theme, speed, count}) => {
-        localStorage.setItem("thousand.table.design",JSON.stringify({language,style,theme,botSpeed:speed}));
+        if (localStorage.getItem("thousand.table.design") === null)
+            localStorage.setItem("thousand.table.design",JSON.stringify({language,style,theme,botSpeed:speed}));
         let seed = 832301 + count;
         const next = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0);
         Math.random = () => next() / 2 ** 32;
@@ -40,7 +41,6 @@ async function openSession({count, width, height, language, touch = false, dange
     const errors = [];
     page.on("pageerror", err=>errors.push(err.message));
     page.on("console", msg=> {if(msg.type()==="error" || msg.type()==="warning") errors.push(msg.text());});
-    page.on("dialog", dialog=>dialog.accept());
     await page.clock.install();
     await page.goto(base);
     await page.getByRole("heading",{name:"Thousand",exact:true}).waitFor();
@@ -70,11 +70,65 @@ async function openSession({count, width, height, language, touch = false, dange
     assert.equal(await page.locator(".seat-bottom").count(),1);
     assert.equal(await page.locator(".danger-zone-label").count(),danger?1:0);
     await fit(page,"table waiting",width);
-    await press(page.getByRole("button",{name:/Управление с клавиатуры|Keyboard controls/}));
+    const menu = page.getByRole("button",{name:ru?"В меню":"Menu",exact:true});
+    assert.equal(await start.locator("kbd").textContent(),"Enter");
+    assert.equal(await menu.locator("kbd").textContent(),"(Q)");
+    await start.focus();
+    await page.keyboard.press("h");
     assert(await page.locator("#keyboard-help:popover-open").isVisible());
+    assert.match(await page.locator("#keyboard-help").innerText(), /Q.*S.*H/);
+    await page.keyboard.press("q");
+    assert(await start.isVisible());
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#keyboard-help:popover-open").count(),0);
+    await page.keyboard.press("s");
+    assert(await page.locator("#design-settings:popover-open").isVisible());
+    const hints = page.getByRole("checkbox",{name:/Показывать подсказки клавиш|Show keyboard hints/});
+    assert(await hints.isChecked());
+    await press(hints,"Space");
+    assert.equal(await start.locator("kbd").count(),0);
+    assert.equal(await menu.locator("kbd").count(),0);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("h");
+    assert(await page.locator("#keyboard-help:popover-open").isVisible());
+    await page.keyboard.press("Escape");
+
+    const settingsPage = await ctx.newPage();
+    await settingsPage.goto(base);
+    await settingsPage.getByRole("heading",{name:"Thousand",exact:true}).waitFor();
+    await settingsPage.keyboard.press("s");
+    assert.equal(await settingsPage.getByRole("checkbox",{name:/Показывать подсказки клавиш|Show keyboard hints/}).isChecked(),false);
+    await settingsPage.close();
+
+    const startBackground = () => start.evaluate(el=>getComputedStyle(el).backgroundColor);
+    const greenBackground = await startBackground();
+    await page.keyboard.press("s");
+    await press(hints,"Space");
+    await option(page,ru?"Синий":"Blue");
+    await page.clock.runFor(200);
+    assert.notEqual(await startBackground(),greenBackground);
+    await option(page,ru?"Зелёный":"Green");
+    await page.keyboard.press("Escape");
+    await page.clock.runFor(200);
+    assert.equal(await start.locator("kbd").textContent(),"Enter");
+    if (!touch) {
+        await start.hover();
+        await page.clock.runFor(200);
+        assert.notEqual(await startBackground(),greenBackground);
+        assert.notEqual(await start.evaluate(el=>getComputedStyle(el).boxShadow),"none");
+        await page.mouse.move(0,0);
+    }
     await press(start);
+    assert.equal(await start.count(),0);
+    await menu.focus();
+    let exitConfirmed = false;
+    page.once("dialog", async dialog => {
+        exitConfirmed = dialog.type() === "confirm";
+        await dialog.dismiss();
+    });
+    await page.keyboard.press("q");
+    assert(exitConfirmed);
+    assert(await menu.isVisible());
     return {page,ctx,errors,ru};
 }
 
@@ -99,6 +153,7 @@ async function run(config) {
         let maxHandSize = 0;
         const checkedPhases = new Set();
         let checkedTrump = false;
+        let checkedMarriage = false;
         let observedCardAction = false;
         let preferencesVerified = false;
         let finished = false;
@@ -112,6 +167,8 @@ async function run(config) {
                 await press(page.getByRole("button",{name:/^(Play again|Играть снова)$/}));
                 assert.equal(await page.locator(".player-seat").count(),count);
                 assert(await page.getByRole("button",{name:/^(Start game|Начать партию)$/}).isVisible());
+                await page.keyboard.press("q");
+                assert(await page.getByRole("heading",{name:"Thousand",exact:true}).isVisible());
                 break;
             }
             assert.equal(await page.locator(".game-error").count(), 0);
@@ -121,12 +178,20 @@ async function run(config) {
                 await fit(page, phase, width);
             }
 
-            const trump = page.locator(".trump-suit");
+            const trump = page.locator(".trump-summary .suit-label");
             if (!checkedTrump && await trump.count()) {
                 const icon = await trump.locator("use").getAttribute("href");
                 assert(icon.endsWith("#" + config.style + "-heart") || new RegExp("#" + config.style + "-(diamonds|clubs|spade)$").test(icon));
                 assert(await trump.innerText());
                 checkedTrump = true;
+            }
+            const announcedSuit = page.locator(".marriage-result .suit-label");
+            if (!checkedMarriage && await announcedSuit.count()) {
+                assert.equal(await announcedSuit.locator("use").getAttribute("href"), await trump.locator("use").getAttribute("href"));
+                assert.equal(await announcedSuit.innerText(), await trump.innerText());
+                assert.equal(await announcedSuit.evaluate(el=>getComputedStyle(el).color), await trump.evaluate(el=>getComputedStyle(el).color));
+                await page.screenshot({path:`${root}/marriage-${count}-${width}.png`});
+                checkedMarriage = true;
             }
             const handSize = await page.locator(".hand-slot").count();
             maxHandSize = Math.max(maxHandSize, handSize);
@@ -160,6 +225,7 @@ async function run(config) {
                     const chosen=page.locator(".hand-slot[aria-pressed=true]");
                     const button=page.locator(".card-actions button").first();
                     assert(await button.isVisible());
+                    assert.equal(await button.locator("kbd").textContent(),"Enter");
                     const bounds = await button.boundingBox();
                     const face = await chosen.locator(".playing-card").boundingBox();
                     assert(bounds.y+bounds.height <= face.y+1, JSON.stringify({bounds,face}));
@@ -189,6 +255,7 @@ async function run(config) {
                 } else {
                     await press(focusCard,"ArrowUp");
                     const marriage=page.getByRole("button",{name:/^(Declare marriage|Объявить марьяж)$/});
+                    if (await marriage.count()) assert.equal(await marriage.locator("kbd").textContent(),"(M)");
                     await page.keyboard.press(await marriage.count() ? "m" : "Enter");
                 }
                 actions++;
@@ -246,6 +313,7 @@ async function run(config) {
         assert.equal(errors.length,0,errors.join("\n"));
         assert(observedCardAction);
         assert(preferencesVerified);
+        assert(checkedMarriage);
         if (mode === "full") {
             assert(finished);
             if (count === 2) assert.equal(maxHandSize, 12);

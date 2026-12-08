@@ -55,7 +55,7 @@ export function GameTable({ observation, players, tableRef, handInteraction, des
             <header className="table-toolbar">
                 {toolbar}
                 <div className="table-tools">
-                    <button type="button" popoverTarget="keyboard-help" aria-label={t("keyboardHelp")} title={t("keyboardHelp")}>?</button>
+                    <button type="button" popoverTarget="keyboard-help" aria-label={t("keyboardHelp")} aria-keyshortcuts="H" title={t("keyboardHelp")}>?</button>
                     <DesignSettings design={design} onChange={onDesignChange}/>
                 </div>
             </header>
@@ -66,6 +66,7 @@ export function GameTable({ observation, players, tableRef, handInteraction, des
                 </header>
                 <p>{t("keyboardNavigation")}</p>
                 <p>{t("keyboardHand")}</p>
+                <p>{t("keyboardShortcuts")}</p>
                 <p>{t("keyboardEscape")}</p>
             </section>
             <div className="layout table-layout" data-results={observation.roundResult !== null} data-theme={design.deck === "auto" ? design.theme : design.deck} data-player-count={players.length}>

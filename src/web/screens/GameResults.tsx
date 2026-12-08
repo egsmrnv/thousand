@@ -163,7 +163,7 @@ export function GameResults({ headingRef, observation, players, design, onDesign
                 {/* Game navigation. / Навигация. */}
 
                 <footer className="setup-actions">
-                    <button type="button" className="setup-button" onClick={onExit}>{t("returnToMenu")}</button>
+                    <button type="button" className="setup-button" aria-keyshortcuts="Q" onClick={onExit}>{t("returnToMenu")}{design.showKeyHints && <> <kbd className="key-hint" aria-hidden="true">(Q)</kbd></>}</button>
                     <button type="button" className="setup-button primary" onClick={onReplay}>{t("replay")}</button>
                 </footer>
 

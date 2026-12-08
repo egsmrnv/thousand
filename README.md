@@ -31,7 +31,7 @@ The table adapts to portrait and landscape screens. Turn, hand-review and talon 
 
 Use Tab and Shift+Tab to reach controls and Enter or Space to activate them. In your hand, use ←/→ to move focus, ↑ to select, ↓ or Escape to clear the selection, Enter to play a selected card, and M to declare an available marriage. Open **Keyboard controls** on the table for a quick reference.
 
-The Russian and English interfaces share the same session. Language, speed and design settings can change during a game. Light and dark table themes, felt colors, independent deck themes and outline or filled suits are stored in the browser.
+The Russian and English interfaces share the same session. Language, speed and design settings can change during a game. Table and deck themes, felt color, suit style and keyboard hint visibility are stored in the browser. You can hide button hints and keep using the shortcuts.
 
 The [development card studio](./tools/card-studio) runs separately with `npm run web:studio`. It previews 24-, 36- and 52-card decks and custom ranks and suits using the shared [PlayingCard component](./src/web/PlayingCard.tsx) and [local icons and font](./src/web/public/assets). Only the table ships with `npm run build:web`.
 
@@ -186,7 +186,7 @@ npm run cli
 
 Tab и Shift+Tab перемещают фокус, Enter и пробел активируют кнопки. В руке ←/→ перемещают фокус, ↑ выбирает карту, ↓ или Esc снимает выбор, Enter подтверждает ход, M объявляет доступный марьяж. Памятка **Управление с клавиатуры** открывается на столе.
 
-Русский и английский языки, скорость и оформление можно переключать во время партии. Светлая и тёмная темы, цвет сукна, независимая тема колоды и стиль мастей сохраняются в браузере.
+Русский и английский языки, скорость и оформление можно переключать во время партии. Темы стола и колоды, цвет сукна, стиль мастей и видимость подсказок клавиш сохраняются в браузере. Подписи на кнопках можно скрыть и продолжать пользоваться сочетаниями.
 
 [Технический конструктор карт](./tools/card-studio) запускается отдельно командой `npm run web:studio`. В нём можно посмотреть колоды на 24, 36 и 52 карты и ввести свой ранг и масть. Конструктор использует общий [компонент PlayingCard](./src/web/PlayingCard.tsx) и [локальные иконки и шрифт](./src/web/public/assets). Команда `npm run build:web` собирает только игровой стол.
 

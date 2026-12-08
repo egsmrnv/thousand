@@ -26,17 +26,26 @@ import { translate } from "./i18n.ts";
 type AppScreen = | { readonly kind: "menu" } | { readonly kind: "configuration" } | { readonly kind: "opponents" } | { readonly kind: "game"; readonly configuration: GameConfiguration; };
 
 function handleShortcut(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+    if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
         return;
 
     const main = document.querySelector("main");
     const target = event.target instanceof HTMLElement ? event.target : null;
-    if (main === null || target?.closest("input, select, textarea, [contenteditable]"))
+    if (event.repeat)
+    {
+        if (event.key === "Enter" && target?.closest("button"))
+            event.preventDefault();
+
+        return;
+    }
+
+    if (main === null || target?.closest("input:not([type=radio], [type=checkbox]), select:not(.cut-controls select), textarea, [contenteditable]"))
         return;
 
     let shortcut: string;
     switch (event.code) {
         case "KeyQ": shortcut = "Q"; break;
+        case "KeyR": shortcut = "R"; break;
         case "KeyS": shortcut = "S"; break;
         case "KeyH": shortcut = "H"; break;
         case "KeyM":
@@ -81,7 +90,8 @@ export function App(): ReactElement {
     }, [design.language]);
 
     useEffect(() => {
-        document.querySelector<HTMLElement>("main h1")?.focus();
+        const selector = screen.kind === "menu" ? ".menu-actions .menu-button" : "main h1";
+        document.querySelector<HTMLElement>(selector)?.focus();
     }, [screen.kind]);
 
     useEffect(() => {

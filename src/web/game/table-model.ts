@@ -77,7 +77,6 @@ export function getHandInteraction(observation: TableObservation) {
     const dangerZone = observation.rules.enablePenalties && observation.rules.enableDangerZone;
 
     return {
-        canSelect: !isPlaying || canPlay,
         canPlay,
         dangerZone,
         legalCardIds: canPlay && !dangerZone ? new Set(observation.actions.legalMoves.map(getCardId)) : null,

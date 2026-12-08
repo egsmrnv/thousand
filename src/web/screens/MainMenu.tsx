@@ -35,19 +35,19 @@ export function MainMenu({ design, onDesignChange, onNewGame }: MainMenuProps): 
                     <PlayingCard rank="Q" suit={suits.heart} style={design.style}/>
                 </div>
                 <header className="menu-title">
-                    <h1 tabIndex={-1}>Thousand</h1>
+                    <h1>Thousand</h1>
                     <p>{t("cardGame")}</p>
                 </header>
 
                 <nav className="menu-actions" aria-label={t("gameMenu")}>
                     <button type="button" className="menu-button" onClick={onNewGame}>{t("newGame")}</button>
+                    <DesignSettings design={design} onChange={onDesignChange} showLabel/>
                     <p>{t("localGame")}</p>
                 </nav>
             </section>
             <footer className="menu-footer">
                 Browser Edition · egsmrnv
             </footer>
-            <DesignSettings design={design}onChange={onDesignChange}/>
         </main>
     );
 }

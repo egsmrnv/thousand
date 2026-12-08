@@ -162,7 +162,7 @@ button { cursor: pointer; }
     color: var(--table-text);
 }
 
-.center-actions {
+.center-actions, .cut-controls {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -316,14 +316,15 @@ button { cursor: pointer; }
     --halo: inset 0 1px 1px var(--bevel), 0 0 0 1px var(--highlight),
         0 0 16px color-mix(in srgb, var(--highlight) 52%, transparent), 0 9px 14px #0005;
 }
-.hand-slot:is([aria-pressed="true"], :focus-visible) { --lift: var(--raised); z-index: 1; }
+.hand-zone[data-playing="false"] .hand-slot { --brightness: .72; }
+.hand-slot:is([aria-pressed="true"], :focus-visible):not(:disabled) { --lift: var(--raised); z-index: 1; }
 .hand-slot[aria-pressed="true"] { z-index: 2; }
 .hand-slot:is([aria-pressed="true"], :focus-visible) .playing-card { box-shadow: var(--halo); }
 .player-hand:has(.hand-slot:is([aria-pressed="true"], :focus-visible)) .hand-slot:not([aria-pressed="true"], :focus-visible) { --brightness: .78; }
 @media (hover: hover) and (pointer: fine) {
-    .hand-slot:hover { --lift: var(--raised); z-index: 1; }
-    .hand-slot:hover .playing-card { box-shadow: var(--halo); }
-    .player-hand:has(.hand-slot:hover) .hand-slot:not(:hover, [aria-pressed="true"], :focus-visible) { --brightness: .78; }
+    .hand-slot:hover:not(:disabled) { --lift: var(--raised); z-index: 1; }
+    .hand-slot:hover:not(:disabled) .playing-card { box-shadow: var(--halo); }
+    .player-hand:has(.hand-slot:hover:not(:disabled)) .hand-slot:not(:hover, [aria-pressed="true"], :focus-visible) { --brightness: .78; }
 }
 @media (prefers-reduced-motion: reduce) {
     .player-hand { --raised: none; }
@@ -829,16 +830,6 @@ button:focus-visible, select:focus-visible, .design-choice input:focus-visible +
 
 .hand-slot:disabled {
     cursor: default;
-}
-
-.hand-slot:disabled:hover {
-    --lift: none;
-    --brightness: 1;
-    z-index: auto;
-}
-
-.hand-slot:disabled:hover .playing-card {
-    box-shadow: none;
 }
 
 /* ############## */

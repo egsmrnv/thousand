@@ -10,6 +10,7 @@ import type { TablePlayer } from "../game/table-model.ts";
 import { toCardFace } from "../game/card-adapter.ts";
 
 import { useTranslation } from "../locale-context.ts";
+import { KeyHint } from "./KeyHint.tsx";
 
 // ##############
 // Exchange controls properties.
@@ -19,6 +20,7 @@ import { useTranslation } from "../locale-context.ts";
 type ExchangeControlsProps = {
     readonly observation: TableObservation;
     readonly players: readonly TablePlayer[];
+    readonly showKeyHints: boolean;
 
     readonly onTake: (index: 0 | 1) => void;
     readonly onRedeal: () => void;
@@ -30,7 +32,7 @@ type ExchangeControlsProps = {
 // Управление прикупом и обменом.
 // ##############
 
-export function ExchangeControls({ observation, players, onTake, onRedeal, onExchange }: ExchangeControlsProps): ReactElement | null {
+export function ExchangeControls({ observation, players, showKeyHints, onTake, onRedeal, onExchange }: ExchangeControlsProps): ReactElement | null {
     const { language, t } = useTranslation();
     const [selected, setSelected] = useState<ReadonlyMap<number, number>>(() => new Map());
     const { actions, hand, bidding, selectedTalonIndex, visibleTalon } = observation;
@@ -75,7 +77,7 @@ export function ExchangeControls({ observation, players, onTake, onRedeal, onExc
             <strong>{t("biddingWinner", { name: winner?.name ?? t("opponent") })} · {bidding.currentBid}</strong>
             {isHuman && (
                 <>
-                    {actions.talonChoices.map(index => (<button type="button" key={index} onClick={() => onTake(index)}>{observation.players.length === 2 ? `${t("takeTalon")} ${index + 1}` : t("takeTalon")}</button>))}
+                    {actions.talonChoices.map(index => (<button type="button" key={index} aria-keyshortcuts={actions.talonChoices.length === 1 ? "Enter" : undefined} onClick={() => onTake(index)}>{observation.players.length === 2 ? `${t("takeTalon")} ${index + 1}` : t("takeTalon")}{showKeyHints && <KeyHint keyName="Enter"/>}</button>))}
 
                     {selectedTalonIndex !== null && (
                         <>

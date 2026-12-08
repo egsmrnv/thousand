@@ -1813,7 +1813,8 @@ test("Hand interactions use the observed legal moves, and DangerZone still requi
     assert.equal(available.canPlay, true);
     assert.deepEqual([...available.legalCardIds], [getCardId(card)]);
     assert.deepEqual([...available.marriageCardIds], [getCardId(card)]);
-    assert.equal(getHandInteraction({ ...playing, currentPlayerId: 1 }).canSelect, false);
+    assert.equal(getHandInteraction({ ...playing, currentPlayerId: 1 }).canPlay, false);
+    assert.equal(getHandInteraction({ ...playing, phase: GAME_PHASES.BIDDING }).canPlay, false);
     assert.equal(getHandInteraction({ ...playing, resignationPlayerId: observation.playerId }).canPlay, false);
     assert.equal(getHandInteraction({ ...playing, lastTrick: { cards: [{ playerId: observation.playerId, card }], remainingTalon: [], winnerId: observation.playerId, points: 11 } }).canPlay, false);
 

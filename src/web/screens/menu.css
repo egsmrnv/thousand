@@ -113,6 +113,18 @@
     background: var(--active);
 }
 
+.menu-actions .settings-trigger {
+    position: static;
+    width: auto;
+    height: auto;
+    color: var(--ink);
+    background: var(--track);
+}
+
+.menu-actions .settings-trigger:hover {
+    background: var(--active);
+}
+
 .menu-actions p {
     margin: 0;
 

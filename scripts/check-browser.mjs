@@ -27,6 +27,16 @@ async function option(page, name) {
     await press(page.getByRole("radio", {name, exact:true}), "Space");
 }
 
+async function confirmKeyboardExit(page, accept) {
+    let confirmed = false;
+    page.once("dialog", async dialog => {
+        confirmed = dialog.type() === "confirm";
+        await (accept ? dialog.accept() : dialog.dismiss());
+    });
+    await page.keyboard.press("q");
+    assert(confirmed);
+}
+
 async function openSession({count, width, height, language, touch = false, danger, bananas, style, theme, speed}) {
     const ctx = await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch});
     await ctx.addInitScript(({language, style, theme, speed, count}) => {
@@ -48,22 +58,48 @@ async function openSession({count, width, height, language, touch = false, dange
     assert.equal(await page.locator("html").getAttribute("lang"), language);
     await fit(page,"menu",width);
     const ru = language === "ru";
+    const newGame = page.getByRole("button",{name:ru?"Новая партия":"New game",exact:true});
+    await newGame.waitFor();
+    assert.equal(await newGame.evaluate(el=>el === document.activeElement),true);
+    const menuSettings = page.getByRole("button",{name:ru?"Настройки игры":"Game settings",exact:true});
+    assert.equal(await menuSettings.innerText(),ru?"Настройки игры":"Game settings");
     await page.keyboard.press("Tab");
-    assert.match(await page.locator(":focus").innerText(), /^(New game|Новая партия)$/);
+    assert.equal(await menuSettings.evaluate(el=>el === document.activeElement),true);
     await page.keyboard.press("Enter");
+    assert(await page.locator("#design-settings:popover-open").isVisible());
+    await page.keyboard.press("Escape");
+    await press(newGame);
     assert(await page.getByRole("radio",{name:"4",exact:true}).isChecked());
     await option(page,String(count));
     const distribution = await page.locator(".table-distribution").innerText();
     assert.match(distribution, count===2 ? /10.*\n.*2/s : /7.*\n.*3/s);
     assert.equal(distribution.includes(ru ? "Сдающий" : "Dealer"), count===4);
-    if (danger) await press(page.locator(".rule-option[data-warning=true] input"),"Space");
+    const dangerRule = page.locator(".rule-option[data-warning=true] input");
+    const defaultDanger = await dangerRule.isChecked();
+    await press(dangerRule,"Space");
+    assert.notEqual(await dangerRule.isChecked(),defaultDanger);
+    await page.keyboard.press("r");
+    assert.equal(await dangerRule.isChecked(),defaultDanger);
+    if (danger) await press(dangerRule,"Space");
     if (bananas) await press(page.getByRole("checkbox",{name:/Бананы|Bananas/}),"Space");
     await fit(page,"setup",width);
     if (mode === "smoke" && count === 4 && width===320) await page.screenshot({path:`${root}/setup-mobile.png`});
-    await press(page.getByRole("button",{name:ru?"Далее":"Next",exact:true}));
-    await press(page.getByRole("button",{name:ru?"Случайно":"Random",exact:true}),"Space");
+    const next = page.getByRole("button",{name:ru?"Далее":"Next",exact:true});
+    assert.equal(await next.locator("kbd").textContent(),"(Enter)");
+    await page.keyboard.press("Enter");
+    const random = page.getByRole("button",{name:ru?"Случайно":"Random",exact:true});
+    assert.equal(await random.locator("kbd").textContent(),"(R)");
+    const traitColors = await page.locator(".opponent-traits [data-level]").evaluateAll(traits=>new Set(traits.map(el=>getComputedStyle(el).color)).size);
+    assert.equal(traitColors,3);
+    await page.keyboard.press("q");
+    assert(await next.isVisible());
+    await page.keyboard.press("Enter");
+    const create = page.getByRole("button",{name:ru?"Создать партию":"Create game",exact:true});
+    assert.equal(await create.isEnabled(),false);
+    await page.keyboard.press("r");
+    assert(await create.isEnabled());
     await fit(page,"opponents",width);
-    await press(page.getByRole("button",{name:ru?"Создать партию":"Create game",exact:true}));
+    await page.keyboard.press("Enter");
     const start = page.getByRole("button",{name:ru?"Начать партию":"Start game",exact:true});
     assert(await start.evaluate(el=>el.closest(".table-middle")!==null));
     assert.equal(await page.locator(".player-seat").count(),count);
@@ -73,6 +109,8 @@ async function openSession({count, width, height, language, touch = false, dange
     const menu = page.getByRole("button",{name:ru?"В меню":"Menu",exact:true});
     assert.equal(await start.locator("kbd").textContent(),"Enter");
     assert.equal(await menu.locator("kbd").textContent(),"(Q)");
+    await confirmKeyboardExit(page,false);
+    assert(await start.isVisible());
     await start.focus();
     await page.keyboard.press("h");
     assert(await page.locator("#keyboard-help:popover-open").isVisible());
@@ -121,13 +159,7 @@ async function openSession({count, width, height, language, touch = false, dange
     await press(start);
     assert.equal(await start.count(),0);
     await menu.focus();
-    let exitConfirmed = false;
-    page.once("dialog", async dialog => {
-        exitConfirmed = dialog.type() === "confirm";
-        await dialog.dismiss();
-    });
-    await page.keyboard.press("q");
-    assert(exitConfirmed);
+    await confirmKeyboardExit(page,false);
     assert(await menu.isVisible());
     return {page,ctx,errors,ru};
 }
@@ -156,6 +188,8 @@ async function run(config) {
         let checkedMarriage = false;
         let observedCardAction = false;
         let preferencesVerified = false;
+        let checkedCut = false;
+        let checkedContract = false;
         let finished = false;
         const maxSteps = mode === "full" ? 3600 : 140;
         for (let i = 0; i < maxSteps; i++) {
@@ -163,16 +197,19 @@ async function run(config) {
                 finished=true;
                 await fit(page,"final results",width);
                 assert(await page.locator(".results-screen h1").isVisible());
+                await confirmKeyboardExit(page,false);
+                assert(await page.locator(".results-screen h1").isVisible());
                 await page.screenshot({path:`${root}/results-${count}.png`});
                 await press(page.getByRole("button",{name:/^(Play again|Играть снова)$/}));
                 assert.equal(await page.locator(".player-seat").count(),count);
                 assert(await page.getByRole("button",{name:/^(Start game|Начать партию)$/}).isVisible());
-                await page.keyboard.press("q");
+                await confirmKeyboardExit(page,true);
                 assert(await page.getByRole("heading",{name:"Thousand",exact:true}).isVisible());
                 break;
             }
             assert.equal(await page.locator(".game-error").count(), 0);
-            const phase = await page.locator(".table-phase").textContent();
+            const phase = await page.locator(".table-phase").evaluateAll(phases=>phases[0]?.textContent ?? null);
+            if (phase === null) continue;
             if (!checkedPhases.has(phase)) {
                 checkedPhases.add(phase);
                 await fit(page, phase, width);
@@ -203,6 +240,7 @@ async function run(config) {
             const review = page.getByRole("button",{name:choices.review});
             if (await review.count()) {
                 assert(await review.evaluate(el=>el.closest(".center-actions")!==null));
+                assert.equal(await review.locator("kbd").textContent(),"(Enter)");
                 if (count===4 && width===320 && completed===0) {
                     await page.screenshot({path:`${root}/review-mobile.png`});
                 }
@@ -265,8 +303,11 @@ async function run(config) {
                 const before=await page.locator(".table-phase").textContent();
                 const hand = await page.locator(".hand-slot");
                 const handSize = await hand.count();
-                await press(hand.first(), "ArrowUp");
-                assert.equal(await page.locator(".hand-slot[aria-pressed=true]").count(), 1);
+                assert.equal(await page.locator(".hand-slot:disabled[tabindex='-1']").count(), handSize);
+                assert.notEqual(await hand.first().locator(".playing-card").evaluate(el=>getComputedStyle(el).filter), "brightness(1)");
+                await review.focus();
+                await page.keyboard.press("ArrowUp");
+                assert.equal(await page.locator(".hand-slot[aria-pressed=true]").count(), 0);
                 if (config.bananas)
                     assert.match(await page.locator(".banana-status").innerText(), /3/);
                 await press(page.getByRole("button",{name:/^(Game settings|Настройки игры)$/}));
@@ -275,16 +316,51 @@ async function run(config) {
                 await option(page,ru?"English":"Русский");
                 await page.keyboard.press("Escape");
                 assert.equal(await hand.count(), handSize);
-                assert.equal(await page.locator(".hand-slot[aria-pressed=true]").count(), 1);
+                assert.equal(await page.locator(".hand-slot[aria-pressed=true]").count(), 0);
                 assert.equal((await page.locator(".table-phase").textContent()).match(/\d+/)[0],before.match(/\d+/)[0]);
                 assert(await review.count());
                 await page.setViewportSize({width:height,height:width});
                 await fit(page,"rotated review",height);
                 assert.equal(await hand.count(), handSize);
-                assert.equal(await page.locator(".hand-slot[aria-pressed=true]").count(), 1);
+                assert.equal(await page.locator(".hand-slot:disabled").count(), handSize);
                 await page.setViewportSize({width,height});
                 preferencesVerified=true;
             }
+            const cut = page.getByRole("button",{name:choices.cut});
+            if (!checkedCut && await cut.count()) {
+                const cutCount = page.locator(".cut-controls select");
+                const initial = Number(await cutCount.inputValue());
+                assert.equal(await cut.locator("kbd").textContent(),"Enter");
+                await cutCount.focus();
+                await confirmKeyboardExit(page,false);
+                await press(cutCount,"ArrowUp");
+                assert.equal(Number(await cutCount.inputValue()),initial + 1);
+                await page.keyboard.press("ArrowDown");
+                assert.equal(Number(await cutCount.inputValue()),initial);
+                await page.keyboard.press("Enter");
+                assert(await cut.count() === 0 || await page.locator(".revealed-card").isVisible());
+                checkedCut = true;
+                actions++;
+                continue;
+            }
+            const order = page.getByRole("button",{name:choices.order});
+            if (!checkedContract && await order.count()) {
+                const amount = page.locator(".contract-stepper strong");
+                const initial = Number(await amount.textContent());
+                const canIncrease = await page.locator(".contract-stepper button").last().isEnabled();
+                assert.equal(await order.locator("kbd").textContent(),"Enter");
+                await press(order,"ArrowUp");
+                assert.equal(Number(await amount.textContent()),canIncrease ? initial + 5 : initial);
+                await page.keyboard.press("ArrowDown");
+                assert.equal(Number(await amount.textContent()),initial);
+                await page.keyboard.press("Enter");
+                assert.equal(await order.count(),0);
+                checkedContract = true;
+                actions++;
+                continue;
+            }
+            const take = page.getByRole("button",{name:choices.take});
+            if (await take.count()) assert.equal(await take.locator("kbd").textContent(),"(Enter)");
             let moved=false;
             const selects=page.locator(".exchange-recipient select");
             const give=page.getByRole("button",{name:choices.give});
@@ -313,9 +389,11 @@ async function run(config) {
         assert.equal(errors.length,0,errors.join("\n"));
         assert(observedCardAction);
         assert(preferencesVerified);
-        assert(checkedMarriage);
         if (mode === "full") {
             assert(finished);
+            assert(checkedCut);
+            assert(checkedContract);
+            assert(checkedMarriage);
             if (count === 2) assert.equal(maxHandSize, 12);
         }
         console.log(JSON.stringify({count, width, height, completed, actions, maxHandSize, touch}));

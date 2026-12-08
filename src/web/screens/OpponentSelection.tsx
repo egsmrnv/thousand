@@ -7,6 +7,7 @@ import type { BotId } from "../../bots/index.ts";
 
 import { DesignSettings } from "../DesignSettings.tsx";
 import type { Design } from "../DesignSettings.tsx";
+import { KeyHint } from "../components/KeyHint.tsx";
 import type { GameSetup } from "../game/types.ts";
 
 import { useTranslation } from "../locale-context.ts";
@@ -101,7 +102,7 @@ export function OpponentSelection({ setup, design, onDesignChange, onContinue, o
                 <header className="setup-header"><h1 tabIndex={-1}>{t("opponents")}</h1><p>{t("selectOpponents")}</p></header>
                 <div className="opponent-selection-header">
                     <span aria-live="polite">{t("selected", { count: selected.length, total: requiredCount })}</span>
-                    <button type="button" className="setup-button" onClick={randomize}>{t("random")}</button>
+                    <button type="button" className="setup-button" aria-keyshortcuts="R" onClick={randomize}>{t("random")}{design.showKeyHints && <KeyHint keyName="R"/>}</button>
                 </div>
                 <div className="opponent-grid">
                     {BOT_IDS.map(botId => {
@@ -113,17 +114,17 @@ export function OpponentSelection({ setup, design, onDesignChange, onContinue, o
                                 <span className="opponent-symbol">{profile.symbol}</span>
                                 <strong className="opponent-name">{profile.name[language]}</strong>
                                 <div className="opponent-traits">
-                                    <small>{t("difficulty")}: {t(DIFFICULTY_LABELS[profile.difficulty])}</small>
-                                    <small>{t("risk")}: {t(RISK_LABELS[profile.risk])}</small>
-                                    <small>{t("bluff")}: {t(BLUFF_LABELS[profile.bluff])}</small>
+                                    <small>{t("difficulty")}: <span data-level={profile.difficulty}>{t(DIFFICULTY_LABELS[profile.difficulty])}</span></small>
+                                    <small>{t("risk")}: <span data-level={profile.risk}>{t(RISK_LABELS[profile.risk])}</span></small>
+                                    <small>{t("bluff")}: <span data-level={profile.bluff}>{t(BLUFF_LABELS[profile.bluff])}</span></small>
                                 </div>
                             </button>
                         );
                     })}
                 </div>
                 <footer className="setup-actions">
-                    <button type="button" className="setup-button" onClick={onBack}>{t("back")}</button>
-                    <button type="button" className="setup-button primary" disabled={!isReady} onClick={confirmSelection}>{t("createGame")}</button>
+                    <button type="button" className="setup-button" aria-keyshortcuts="Q" onClick={onBack}>{t("back")}{design.showKeyHints && <KeyHint keyName="Q"/>}</button>
+                    <button type="button" className="setup-button primary" aria-keyshortcuts="Enter" disabled={!isReady} onClick={confirmSelection}>{t("createGame")}{design.showKeyHints && <KeyHint keyName="Enter"/>}</button>
                 </footer>
             </section>
             <DesignSettings design={design}onChange={onDesignChange}/>

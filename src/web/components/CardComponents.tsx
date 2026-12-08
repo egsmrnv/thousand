@@ -84,8 +84,6 @@ type PlayerHandProps = {
 
     readonly selectedCardId: number | null;
     readonly legalCardIds: ReadonlySet<number> | null;
-    readonly canSelect: boolean;
-
     readonly canPlay: boolean;
     readonly onSelect: (card: Card, keepSelected?: boolean) => void;
     readonly onConfirm: (declareMarriage: boolean) => void;
@@ -97,11 +95,11 @@ type PlayerHandProps = {
 // Рука игрока.
 // ##############
 
-export function PlayerHand({ cards, style, selectedCardId, legalCardIds, canSelect, canPlay, onSelect, onConfirm, children }: PlayerHandProps): ReactElement | null {
+export function PlayerHand({ cards, style, selectedCardId, legalCardIds, canPlay, onSelect, onConfirm, children }: PlayerHandProps): ReactElement | null {
     const { language, t } = useTranslation();
     const [focusedCardId, setFocusedCardId] = useState<number | null>(null);
     const selectedIndex = cards.findIndex(card => getCardId(card) === selectedCardId);
-    const selectableCards = canSelect ? cards.filter(card => legalCardIds?.has(getCardId(card)) ?? true) : [];
+    const selectableCards = canPlay ? cards.filter(card => legalCardIds?.has(getCardId(card)) ?? true) : [];
     const focusedCard = selectableCards.find(card => getCardId(card) === focusedCardId) ?? selectableCards[0];
     const tabCardId = focusedCard === undefined ? null : getCardId(focusedCard);
 
@@ -154,7 +152,7 @@ export function PlayerHand({ cards, style, selectedCardId, legalCardIds, canSele
                         const isLegal = legalCardIds === null || legalCardIds.has(cardId);
 
                         return (
-                            <button type="button" className="hand-slot" key={cardId} aria-label={`${face.rank} · ${face.suit.name}`} aria-pressed={selectedCardId === cardId} data-legal={isLegal} disabled={!canSelect || !isLegal} tabIndex={cardId === tabCardId ? 0 : -1} onFocus={() => setFocusedCardId(cardId)} onKeyDown={event => handleCardKey(event, card)} onClick={() => onSelect(card)}>
+                            <button type="button" className="hand-slot" key={cardId} aria-label={`${face.rank} · ${face.suit.name}`} aria-pressed={selectedCardId === cardId} data-legal={isLegal} disabled={!canPlay || !isLegal} tabIndex={cardId === tabCardId ? 0 : -1} onFocus={() => setFocusedCardId(cardId)} onKeyDown={event => handleCardKey(event, card)} onClick={() => onSelect(card)}>
                                 <PlayingCard {...face} style={style} compact/>
                             </button>
                         );

@@ -49,6 +49,7 @@ export const MESSAGES = {
     exit: { ru: "В меню", en: "Menu" },
     returnToMenu: { ru: "В главное меню", en: "Main menu" },
     confirmExit: { ru: "Покинуть партию? Прогресс будет потерян.", en: "Leave the game? Your progress will be lost." },
+    confirmReturnToMenu: { ru: "Вернуться в главное меню?", en: "Return to the main menu?" },
     startGame: { ru: "Начать партию", en: "Start game" },
     replay: { ru: "Играть снова", en: "Play again" },
 
@@ -195,7 +196,8 @@ export const MESSAGES = {
     keyboardHelp: { ru: "Управление с клавиатуры", en: "Keyboard controls" },
     keyboardNavigation: { ru: "Tab и Shift+Tab — переход между элементами. Enter и пробел активируют кнопки. В списках и переключателях работают стрелки.", en: "Tab and Shift+Tab move between controls. Enter and Space activate buttons. Arrow keys work in lists and radio groups." },
     keyboardHand: { ru: "В руке ← и → перемещают фокус. ↑ выбирает карту, ↓ и Esc снимают выбор. Enter подтверждает выбранную карту, M объявляет доступный марьяж.", en: "In your hand, ← and → move focus. ↑ selects a card, ↓ and Esc clear the selection. Enter plays the selected card and M declares an available marriage." },
-    keyboardShortcuts: { ru: "Enter начинает партию. Q возвращает в меню, S открывает настройки, H открывает справку.", en: "Enter starts the game. Q returns to the menu, S opens settings, and H opens this help." },
+    keyboardShortcuts: { ru: "Enter подтверждает действие с подсказкой на кнопке. При снятии колоды и заказе ↑ увеличивает число, ↓ уменьшает.", en: "Enter confirms the action shown on the button. When cutting or setting a contract, ↑ increases the amount and ↓ decreases it." },
+    keyboardMenu: { ru: "Q возвращает в меню после подтверждения, S открывает настройки, H открывает справку. При создании партии Q возвращает назад, R сбрасывает правила или выбирает случайных соперников.", en: "Q returns to the menu after confirmation, S opens settings, and H opens this help. During setup, Q goes back and R resets rules or picks random opponents." },
     keyboardEscape: { ru: "Esc закрывает настройки или эту справку.", en: "Esc closes settings or this help." },
     dangerActive: { ru: "DangerZone включён", en: "DangerZone active" },
     noTrump: { ru: "Козыря нет", en: "No trump" },

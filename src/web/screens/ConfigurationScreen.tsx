@@ -5,6 +5,7 @@ import type { GameRules } from "thousand-game";
 
 import { DesignSettings } from "../DesignSettings.tsx";
 import type { Design } from "../DesignSettings.tsx";
+import { KeyHint } from "../components/KeyHint.tsx";
 import { TABLE_DISTRIBUTION } from "../game/types.ts";
 import type { GameSetup } from "../game/types.ts";
 
@@ -102,11 +103,11 @@ export function ConfigurationScreen({ setup, design, onDesignChange, onChange, o
                     })}
                 </fieldset>
 
-                <button type="button" className="setup-button" onClick={resetRules}>{t("resetRules")}</button>
+                <button type="button" className="setup-button" aria-keyshortcuts="R" onClick={resetRules}>{t("resetRules")}{design.showKeyHints && <KeyHint keyName="R"/>}</button>
 
                 <footer className="setup-actions">
-                    <button type="button" className="setup-button" onClick={onBack}>{t("back")}</button>
-                    <button type="button" className="setup-button primary" onClick={onContinue}>{t("next")}</button>
+                    <button type="button" className="setup-button" aria-keyshortcuts="Q" onClick={onBack}>{t("back")}{design.showKeyHints && <KeyHint keyName="Q"/>}</button>
+                    <button type="button" className="setup-button primary" aria-keyshortcuts="Enter" onClick={onContinue}>{t("next")}{design.showKeyHints && <KeyHint keyName="Enter"/>}</button>
                 </footer>
 
             </section>

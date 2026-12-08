@@ -29,7 +29,7 @@ Run `npm ci` and `npm run web`, then open the local URL printed in the terminal.
 
 The table adapts to portrait and landscape screens. Turn, hand-review and talon actions appear next to the relevant cards. For a trick, select a card and confirm it above your hand. A warning label identifies active DangerZone.
 
-Use Tab and Shift+Tab to reach controls and Enter or Space to activate them. In your hand, use ←/→ to move focus, ↑ to select, ↓ or Escape to clear the selection, Enter to play a selected card, and M to declare an available marriage. Open **Keyboard controls** on the table for a quick reference.
+Use Tab and Shift+Tab to reach controls and Enter or Space to activate them. During setup, Q goes back and R resets rules or picks random opponents. Use ↑/↓ to adjust the cut or contract and Enter to confirm. On your turn, ←/→ move through your hand, ↑ selects a card, ↓ or Escape clears the selection, Enter plays it, and M declares an available marriage. Press H at the table for the full shortcut list.
 
 The Russian and English interfaces share the same session. Language, speed and design settings can change during a game. Table and deck themes, felt color, suit style and keyboard hint visibility are stored in the browser. You can hide button hints and keep using the shortcuts.
 
@@ -184,7 +184,7 @@ npm run cli
 
 Стол поддерживает портретную и альбомную ориентации. Действия начала партии, проверки руки и получения прикупа находятся в центре. Чтобы сыграть карту, выберите её и подтвердите ход кнопкой над рукой. Активный DangerZone отмечен предупреждающей плашкой.
 
-Tab и Shift+Tab перемещают фокус, Enter и пробел активируют кнопки. В руке ←/→ перемещают фокус, ↑ выбирает карту, ↓ или Esc снимает выбор, Enter подтверждает ход, M объявляет доступный марьяж. Памятка **Управление с клавиатуры** открывается на столе.
+Tab и Shift+Tab перемещают фокус, Enter и пробел активируют кнопки. При создании партии Q возвращает назад, R сбрасывает правила или выбирает случайных соперников. При снятии и заказе ↑/↓ меняют число, Enter подтверждает. Во время своего хода ←/→ перемещают фокус в руке, ↑ выбирает карту, ↓ или Esc снимает выбор, Enter подтверждает ход, M объявляет доступный марьяж. Клавиша H открывает памятку на столе.
 
 Русский и английский языки, скорость и оформление можно переключать во время партии. Темы стола и колоды, цвет сукна, стиль мастей и видимость подсказок клавиш сохраняются в браузере. Подписи на кнопках можно скрыть и продолжать пользоваться сочетаниями.
 

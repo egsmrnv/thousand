@@ -70,12 +70,12 @@ function Choice<T extends string>({ label, value, options, onChange }: ChoicePro
     </fieldset>;
 }
 
-export function DesignSettings({ design, onChange }: { design: Design; onChange: (design: Design) => void }): ReactElement {
+export function DesignSettings({ design, onChange, showLabel = false }: { design: Design; onChange: (design: Design) => void; showLabel?: boolean }): ReactElement {
     const { t } = useTranslation();
 
     return <>
-        <button type="button" className="settings-trigger" popoverTarget="design-settings" aria-label={t("gameSettings")} aria-keyshortcuts="S" title={t("gameSettings")}>
-            <Icon name="settings"/>
+        <button type="button" className={showLabel ? "settings-trigger menu-button" : "settings-trigger"} popoverTarget="design-settings" aria-label={t("gameSettings")} aria-keyshortcuts="S" title={t("gameSettings")}>
+            {showLabel ? t("gameSettings") : <Icon name="settings"/>}
         </button>
         <section popover="auto" id="design-settings" className="design-settings" aria-labelledby="design-title">
             <header>

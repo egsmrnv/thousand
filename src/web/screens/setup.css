@@ -238,8 +238,12 @@
 
 .opponent-traits small {
     font-size: 11px;
-    opacity: .75;
+    color: color-mix(in srgb, var(--ink) 75%, var(--track));
 }
+
+.opponent-traits [data-level="0"] { color: #19654b; }
+[data-table-theme="dark"] .opponent-traits [data-level="0"] { color: #86d9af; }
+.opponent-traits [data-level="2"] { color: var(--table-red); }
 
 @media (max-width: 480px) {
     .opponent-grid {

@@ -67,6 +67,7 @@ export function GameTable({ observation, players, tableRef, handInteraction, des
                 <p>{t("keyboardNavigation")}</p>
                 <p>{t("keyboardHand")}</p>
                 <p>{t("keyboardShortcuts")}</p>
+                <p>{t("keyboardMenu")}</p>
                 <p>{t("keyboardEscape")}</p>
             </section>
             <div className="layout table-layout" data-results={observation.roundResult !== null} data-theme={design.deck === "auto" ? design.theme : design.deck} data-player-count={players.length}>
@@ -77,7 +78,7 @@ export function GameTable({ observation, players, tableRef, handInteraction, des
                     <TableCards observation={observation} players={players} style={design.style}/>
                     {secondaryActions}
                 </div>
-                <PlayerHand cards={observation.hand} style={design.style} selectedCardId={selectedCardId} legalCardIds={handInteraction.legalCardIds} canSelect={handInteraction.canSelect} canPlay={handInteraction.canPlay} onSelect={onSelectCard} onConfirm={onConfirmCard}>{cardActions}</PlayerHand>
+                <PlayerHand cards={observation.hand} style={design.style} selectedCardId={selectedCardId} legalCardIds={handInteraction.legalCardIds} canPlay={handInteraction.canPlay} onSelect={onSelectCard} onConfirm={onConfirmCard}>{cardActions}</PlayerHand>
             </div>
             {roundResults}
         </main>

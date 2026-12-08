@@ -130,6 +130,7 @@ export type GameController = {
 // Настройки будущей партии.
 // ##############
 
+export const PLAYER_COUNTS = [2, 3, 4] as const;
 export const DEFAULT_PLAYER_COUNT = 4;
 
 export const TABLE_DISTRIBUTION = {

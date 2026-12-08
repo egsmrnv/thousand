@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import type { ReactElement } from "react";
 
-import { createGameRules } from "thousand-game";
 import type { BotId } from "../bots/index.ts";
 
 import { MainMenu } from "./screens/MainMenu.tsx";
@@ -9,13 +8,11 @@ import { ConfigurationScreen } from "./screens/ConfigurationScreen.tsx";
 import { OpponentSelection } from "./screens/OpponentSelection.tsx";
 import { GameScreen } from "./screens/GameScreen.tsx";
 
-import { readDesign, storeDesign } from "./DesignSettings.tsx";
-import type { Design } from "./DesignSettings.tsx";
-
-import { DEFAULT_PLAYER_COUNT } from "./game/types.ts";
 import type { GameConfiguration, GameSetup } from "./game/types.ts";
 
-import { LanguageContext } from "./locale-context.ts";
+import { PreferencesContext } from "./preferences/context.ts";
+import { readPreferences, storePreferences } from "./preferences/storage.ts";
+import type { UserPreferences } from "./preferences/types.ts";
 import { translate } from "./i18n.ts";
 
 // ##############
@@ -63,7 +60,7 @@ function handleShortcut(event: KeyboardEvent): void {
         return;
 
     event.preventDefault();
-    if (button.popoverTargetElement !== null)
+    if (button.popoverTargetElement !== null && openPopover === null)
         button.focus();
     button.click();
 }
@@ -75,9 +72,10 @@ function handleShortcut(event: KeyboardEvent): void {
 
 export function App(): ReactElement {
     const [screen, setScreen] = useState<AppScreen>({ kind: "menu" });
-    const [design, setDesign] = useState(readDesign);
-    const [setup, setSetup] = useState<GameSetup>(() => ({ playerCount: DEFAULT_PLAYER_COUNT, rules: createGameRules() }));
+    const [preferences, setPreferences] = useState(readPreferences);
+    const [setup, setSetup] = useState<GameSetup>(() => createSetup(preferences));
     const [gameVersion, setGameVersion] = useState(0);
+    const { general: { language }, accessibility: { reducedMotion } } = preferences;
 
     // ##############
     // Document localization.
@@ -85,12 +83,16 @@ export function App(): ReactElement {
     // ##############
 
     useEffect(() => {
-        document.documentElement.lang = design.language;
-        document.title = translate(design.language, "pageTitle");
-    }, [design.language]);
+        document.documentElement.lang = language;
+        document.title = translate(language, "pageTitle");
+    }, [language]);
 
     useEffect(() => {
-        const selector = screen.kind === "menu" ? ".menu-actions .menu-button" : "main h1";
+        document.documentElement.toggleAttribute("data-reduced-motion", reducedMotion);
+    }, [reducedMotion]);
+
+    useEffect(() => {
+        const selector = screen.kind === "menu" ? ".start-menu-button" : "main h1";
         document.querySelector<HTMLElement>(selector)?.focus();
     }, [screen.kind]);
 
@@ -100,14 +102,13 @@ export function App(): ReactElement {
     }, []);
 
     // ##############
-    // Design preferences.
-    // Настройки оформления.
+    // User preferences.
+    // Пользовательские настройки.
     // ##############
 
-    function updateDesign(next: Design): void {
-        setDesign(next);
-        storeDesign(next);
-    }
+    useEffect(() => {
+        storePreferences(preferences);
+    }, [preferences]);
 
     // ##############
     // Application navigation.
@@ -120,6 +121,11 @@ export function App(): ReactElement {
 
     function openConfiguration(): void {
         setScreen({ kind: "configuration" });
+    }
+
+    function openNewGame(): void {
+        setSetup(createSetup(preferences));
+        openConfiguration();
     }
 
     function openOpponents(): void {
@@ -146,22 +152,26 @@ export function App(): ReactElement {
     function renderScreen(): ReactElement {
         switch (screen.kind) {
             case "menu":
-                return (<MainMenu design={design} onDesignChange={updateDesign} onNewGame={openConfiguration}/>);
+                return (<MainMenu onNewGame={openNewGame}/>);
 
             case "configuration":
-                return (<ConfigurationScreen setup={setup} design={design} onDesignChange={updateDesign} onChange={setSetup} onContinue={openOpponents} onBack={openMenu}/>);
+                return (<ConfigurationScreen setup={setup} onChange={setSetup} onContinue={openOpponents} onBack={openMenu}/>);
 
             case "opponents":
-                return (<OpponentSelection setup={setup} design={design} onDesignChange={updateDesign} onContinue={openGame} onBack={openConfiguration}/>);
+                return (<OpponentSelection setup={setup} onContinue={openGame} onBack={openConfiguration}/>);
 
             case "game":
-                return (<GameScreen key={gameVersion} configuration={screen.configuration} design={design} onDesignChange={updateDesign} onExit={openMenu} onReplay={replayGame}/>);
+                return (<GameScreen key={gameVersion} configuration={screen.configuration} onExit={openMenu} onReplay={replayGame}/>);
         }
     }
 
     return (
-        <LanguageContext.Provider value={design.language}>
+        <PreferencesContext.Provider value={{ preferences, onChange: setPreferences }}>
             {renderScreen()}
-        </LanguageContext.Provider>
+        </PreferencesContext.Provider>
     );
+}
+
+function createSetup({ gameplay }: UserPreferences): GameSetup {
+    return { playerCount: gameplay.defaultPlayerCount, rules: { ...gameplay.preferredRules } };
 }

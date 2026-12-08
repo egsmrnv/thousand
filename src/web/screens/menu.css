@@ -106,7 +106,7 @@
     border: 1px solid var(--seam);
     border-radius: 12px;
 
-    transition: background 160ms ease-out;
+    transition: background var(--motion-duration) ease-out;
 }
 
 .menu-button:hover {
@@ -158,10 +158,4 @@
 .main-menu[data-table-theme="light"][data-felt="neutral"]
 :is(.menu-title, .menu-actions p, .menu-footer) {
     color: var(--ink);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .menu-button {
-        transition: none;
-    }
 }

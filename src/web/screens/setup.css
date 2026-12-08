@@ -269,4 +269,4 @@
 
 .table-distribution li { display: flex; gap: 8px; align-items: baseline; }
 .table-distribution li span { min-width: 3.2em; color: var(--accent); white-space: nowrap; }
-.setup-panel .segments span, .design-settings .segments span { min-height: 44px; display: grid; place-items: center; }
+.setup-panel .segments span { min-height: 44px; display: grid; place-items: center; }

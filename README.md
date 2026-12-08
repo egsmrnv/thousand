@@ -29,9 +29,9 @@ Run `npm ci` and `npm run web`, then open the local URL printed in the terminal.
 
 The table adapts to portrait and landscape screens. Turn, hand-review and talon actions appear next to the relevant cards. For a trick, select a card and confirm it above your hand. A warning label identifies active DangerZone.
 
-Use Tab and Shift+Tab to reach controls and Enter or Space to activate them. During setup, Q goes back and R resets rules or picks random opponents. Use ↑/↓ to adjust the cut or contract and Enter to confirm. On your turn, ←/→ move through your hand, ↑ selects a card, ↓ or Escape clears the selection, Enter plays it, and M declares an available marriage. Press H at the table for the full shortcut list.
+Press Enter on **Start game** or S to open **Settings**. The **Keyboard** section lists the shortcuts for setup, the table and the hand. H opens it from the table.
 
-The Russian and English interfaces share the same session. Language, speed and design settings can change during a game. Table and deck themes, felt color, suit style and keyboard hint visibility are stored in the browser. You can hide button hints and keep using the shortcuts.
+The browser saves appearance, language, speed and accessibility settings, along with the default player count and rules for new games. Language, appearance, speed and accessibility can change during play. Reset one category or all preferences. The shortcuts and their labels can be controlled separately.
 
 The [development card studio](./tools/card-studio) runs separately with `npm run web:studio`. It previews 24-, 36- and 52-card decks and custom ranks and suits using the shared [PlayingCard component](./src/web/PlayingCard.tsx) and [local icons and font](./src/web/public/assets). Only the table ships with `npm run build:web`.
 
@@ -184,9 +184,9 @@ npm run cli
 
 Стол поддерживает портретную и альбомную ориентации. Действия начала партии, проверки руки и получения прикупа находятся в центре. Чтобы сыграть карту, выберите её и подтвердите ход кнопкой над рукой. Активный DangerZone отмечен предупреждающей плашкой.
 
-Tab и Shift+Tab перемещают фокус, Enter и пробел активируют кнопки. При создании партии Q возвращает назад, R сбрасывает правила или выбирает случайных соперников. При снятии и заказе ↑/↓ меняют число, Enter подтверждает. Во время своего хода ←/→ перемещают фокус в руке, ↑ выбирает карту, ↓ или Esc снимает выбор, Enter подтверждает ход, M объявляет доступный марьяж. Клавиша H открывает памятку на столе.
+В главном меню Enter запускает создание партии, S открывает **Настройки**. В разделе **Клавиатура** перечислены сочетания для меню, стола и руки. За столом этот раздел открывается по H.
 
-Русский и английский языки, скорость и оформление можно переключать во время партии. Темы стола и колоды, цвет сукна, стиль мастей и видимость подсказок клавиш сохраняются в браузере. Подписи на кнопках можно скрыть и продолжать пользоваться сочетаниями.
+Браузер сохраняет оформление, язык, скорость, настройки доступности, число игроков по умолчанию и правила для новых партий. Язык, оформление, скорость и доступность можно менять во время игры. Есть сброс отдельного раздела и всех настроек. Буквенные сочетания и подписи на кнопках можно отключить отдельно.
 
 [Технический конструктор карт](./tools/card-studio) запускается отдельно командой `npm run web:studio`. В нём можно посмотреть колоды на 24, 36 и 52 карты и ввести свой ранг и масть. Конструктор использует общий [компонент PlayingCard](./src/web/PlayingCard.tsx) и [локальные иконки и шрифт](./src/web/public/assets). Команда `npm run build:web` собирает только игровой стол.
 

@@ -10,6 +10,7 @@ import type { CardStyle } from "../PlayingCard.tsx";
 import { toCardFace } from "../game/card-adapter.ts";
 
 import { useTranslation } from "../locale-context.ts";
+import { usePreferences } from "../preferences/context.ts";
 
 // ##############
 // Card back.
@@ -97,6 +98,7 @@ type PlayerHandProps = {
 
 export function PlayerHand({ cards, style, selectedCardId, legalCardIds, canPlay, onSelect, onConfirm, children }: PlayerHandProps): ReactElement | null {
     const { language, t } = useTranslation();
+    const { preferences: { accessibility } } = usePreferences();
     const [focusedCardId, setFocusedCardId] = useState<number | null>(null);
     const selectedIndex = cards.findIndex(card => getCardId(card) === selectedCardId);
     const selectableCards = canPlay ? cards.filter(card => legalCardIds?.has(getCardId(card)) ?? true) : [];
@@ -133,7 +135,7 @@ export function PlayerHand({ cards, style, selectedCardId, legalCardIds, canPlay
             if (!event.repeat)
                 onConfirm(false);
         }
-        else if ((event.code === "KeyM" || event.key.toLowerCase() === "m") && canPlay && selectedCardId !== null)
+        else if (accessibility.enableLetterShortcuts && (event.code === "KeyM" || event.key.toLowerCase() === "m") && canPlay && selectedCardId !== null)
         {
             event.preventDefault();
 

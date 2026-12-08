@@ -17,7 +17,6 @@ import { KeyHint } from "./KeyHint.tsx";
 type ContractControlsProps = {
     readonly observation: TableObservation;
     readonly players: readonly TablePlayer[];
-    readonly showKeyHints: boolean;
 
     readonly onOrder: (amount: number) => void;
     readonly onResignation: (resign: boolean) => void;
@@ -28,7 +27,7 @@ type ContractControlsProps = {
 // Выбор окончательного заказа.
 // ##############
 
-function ContractAmount({ min, max, showKeyHints, onOrder }: { readonly min: number; readonly max: number; readonly showKeyHints: boolean; readonly onOrder: (amount: number) => void; }): ReactElement {
+function ContractAmount({ min, max, onOrder }: { readonly min: number; readonly max: number; readonly onOrder: (amount: number) => void; }): ReactElement {
     const { t } = useTranslation();
     const [amount, setAmount] = useState(min);
 
@@ -63,7 +62,7 @@ function ContractAmount({ min, max, showKeyHints, onOrder }: { readonly min: num
                 <button type="button" aria-label={t("increaseContract")} aria-keyshortcuts="ArrowUp" disabled={amount >= max} onClick={() => changeAmount(BID_STEP)}>+</button>
             </div>
 
-            <button type="button" aria-keyshortcuts="Enter" onClick={() => onOrder(amount)}>{t("orderAmount", { amount })}{showKeyHints && <KeyHint keyName="Enter" stacked/>}</button>
+            <button type="button" aria-keyshortcuts="Enter" onClick={() => onOrder(amount)}>{t("orderAmount", { amount })}<KeyHint keyName="Enter" stacked/></button>
         </div>
     );
 }
@@ -73,7 +72,7 @@ function ContractAmount({ min, max, showKeyHints, onOrder }: { readonly min: num
 // Управление заказом и росписью.
 // ##############
 
-export function ContractControls({ observation, players, showKeyHints, onOrder, onResignation }: ContractControlsProps): ReactElement | null {
+export function ContractControls({ observation, players, onOrder, onResignation }: ContractControlsProps): ReactElement | null {
     const { t } = useTranslation();
     const { bidding, contract, actions, resignationPlayerId } = observation;
 
@@ -97,7 +96,7 @@ export function ContractControls({ observation, players, showKeyHints, onOrder, 
             <section className="contract-controls" aria-label={t("finalContract")}>
                 <strong>{t("contractor")}: {bidder?.name}</strong>
                 <span>{t("winningBid", { amount: bidding.currentBid })}</span>
-                {isHuman && min !== null && max !== null && (<ContractAmount min={min} max={max} showKeyHints={showKeyHints} onOrder={onOrder}/>)}
+                {isHuman && min !== null && max !== null && (<ContractAmount min={min} max={max} onOrder={onOrder}/>)}
             </section>
         );
     }

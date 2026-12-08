@@ -27,6 +27,10 @@ async function option(page, name) {
     await press(page.getByRole("radio", {name, exact:true}), "Space");
 }
 
+async function selectCategory(page, name) {
+    await press(page.locator(".preferences-categories").getByRole("button", {name, exact:true}));
+}
+
 async function confirmKeyboardExit(page, accept) {
     let confirmed = false;
     page.once("dialog", async dialog => {
@@ -35,6 +39,90 @@ async function confirmKeyboardExit(page, accept) {
     });
     await page.keyboard.press("q");
     assert(confirmed);
+}
+
+async function checkPreferences() {
+    const page = await browser.newPage({viewport:{width:320,height:680}, reducedMotion:"no-preference"});
+    const errors = [];
+    page.on("pageerror", error=>errors.push(error.message));
+    try {
+        await page.goto(base);
+        const settings = page.getByRole("button",{name:"Настройки",exact:true});
+        const start = page.getByRole("button",{name:"Начать игру",exact:true});
+        const panel = page.locator("#user-preferences:popover-open");
+        await settings.waitFor();
+        await page.keyboard.press("s");
+        await panel.waitFor();
+        await option(page,"Синий");
+        await selectCategory(page,"Игровой процесс");
+        await option(page,"2");
+        await press(panel.getByText("Правила новых партий",{exact:true}));
+        await press(panel.locator(".rule-option[data-warning=true] input"),"Space");
+        await selectCategory(page,"Доступность");
+        await press(panel.getByRole("checkbox",{name:"Уменьшить анимацию"}),"Space");
+        await press(panel.getByRole("checkbox",{name:"Буквенные горячие клавиши"}),"Space");
+        await page.keyboard.press("Escape");
+        await start.focus();
+        await page.keyboard.press("s");
+        assert.equal(await panel.count(),0);
+        assert.equal(await settings.locator("kbd").count(),0);
+        assert.equal(await start.evaluate(el=>getComputedStyle(el).transitionDuration),"0s");
+        await page.reload();
+        await settings.waitFor();
+        assert.equal(await page.locator(".main-menu").getAttribute("data-felt"),"blue");
+        assert.equal(await settings.locator("kbd").count(),0);
+        await settings.click();
+        await selectCategory(page,"Доступность");
+        await panel.getByRole("button",{name:"Сбросить раздел",exact:true}).click();
+        assert.equal(await page.locator("html[data-reduced-motion]").count(),0);
+        await page.keyboard.press("Escape");
+        await press(start);
+        assert(await page.getByRole("radio",{name:"2",exact:true}).isChecked());
+        const danger = page.locator(".rule-option[data-warning=true] input");
+        assert(await danger.isChecked());
+        await option(page,"3");
+        await page.keyboard.press("r");
+        assert.equal(await danger.isChecked(),false);
+        await page.keyboard.press("q");
+        await press(start);
+        assert(await page.getByRole("radio",{name:"2",exact:true}).isChecked());
+        assert(await danger.isChecked());
+        await page.keyboard.press("q");
+        await page.keyboard.press("s");
+        await selectCategory(page,"Клавиатура");
+        const bounds = await panel.boundingBox();
+        assert(bounds.x >= 0 && bounds.x + bounds.width <= 320 && bounds.y + bounds.height <= 680);
+        await page.screenshot({path:`${root}/preferences-mobile.png`});
+        await panel.getByRole("button",{name:"Сбросить все настройки",exact:true}).click();
+        await page.keyboard.press("Escape");
+        assert.equal(await page.locator(".main-menu").getAttribute("data-felt"),"green");
+        await press(start);
+        assert(await page.getByRole("radio",{name:"4",exact:true}).isChecked());
+        assert.equal(await danger.isChecked(),false);
+        await page.emulateMedia({reducedMotion:"reduce"});
+        assert.equal(await page.locator("main").evaluate(el=>parseFloat(getComputedStyle(el).getPropertyValue("--motion-duration"))),0);
+        assert.deepEqual(errors,[]);
+    } finally {
+        await page.close();
+    }
+
+    const blocked = await browser.newPage();
+    try {
+        await blocked.addInitScript(() => {
+            Object.defineProperty(window,"localStorage",{get() { throw new DOMException("Storage denied","SecurityError"); }});
+        });
+        await blocked.goto(base);
+        await blocked.getByRole("button",{name:"Настройки",exact:true}).click();
+        await selectCategory(blocked,"Общие");
+        await option(blocked,"English");
+        assert.equal(await blocked.locator("html").getAttribute("lang"),"en");
+        await blocked.reload();
+        await blocked.getByRole("button",{name:"Начать игру",exact:true}).waitFor();
+        assert.equal(await blocked.locator("html").getAttribute("lang"),"ru");
+    } finally {
+        await blocked.close();
+    }
+    console.log("Preferences, keyboard guide and storage fallback OK");
 }
 
 async function openSession({count, width, height, language, touch = false, danger, bananas, style, theme, speed}) {
@@ -54,19 +142,21 @@ async function openSession({count, width, height, language, touch = false, dange
     await page.clock.install();
     await page.goto(base);
     await page.getByRole("heading",{name:"Thousand",exact:true}).waitFor();
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("thousand.preferences"))?.version === 1);
     assert.match(await page.title(), /Thousand/);
     assert.equal(await page.locator("html").getAttribute("lang"), language);
     await fit(page,"menu",width);
     const ru = language === "ru";
-    const newGame = page.getByRole("button",{name:ru?"Новая партия":"New game",exact:true});
+    const newGame = page.getByRole("button",{name:ru?"Начать игру":"Start game",exact:true});
     await newGame.waitFor();
     assert.equal(await newGame.evaluate(el=>el === document.activeElement),true);
-    const menuSettings = page.getByRole("button",{name:ru?"Настройки игры":"Game settings",exact:true});
-    assert.equal(await menuSettings.innerText(),ru?"Настройки игры":"Game settings");
+    const menuSettings = page.getByRole("button",{name:ru?"Настройки":"Settings",exact:true});
+    assert.equal(await newGame.locator("kbd").textContent(),"Enter");
+    assert.equal(await menuSettings.locator("kbd").textContent(),"(S)");
     await page.keyboard.press("Tab");
     assert.equal(await menuSettings.evaluate(el=>el === document.activeElement),true);
     await page.keyboard.press("Enter");
-    assert(await page.locator("#design-settings:popover-open").isVisible());
+    assert(await page.locator("#user-preferences:popover-open").isVisible());
     await page.keyboard.press("Escape");
     await press(newGame);
     assert(await page.getByRole("radio",{name:"4",exact:true}).isChecked());
@@ -113,14 +203,23 @@ async function openSession({count, width, height, language, touch = false, dange
     assert(await start.isVisible());
     await start.focus();
     await page.keyboard.press("h");
-    assert(await page.locator("#keyboard-help:popover-open").isVisible());
-    assert.match(await page.locator("#keyboard-help").innerText(), /Q.*S.*H/);
+    assert(await page.locator("#user-preferences:popover-open").isVisible());
+    assert(await page.locator(".keyboard-guide").isVisible());
+    assert.match(await page.locator(".keyboard-guide").innerText(), /Q[\s\S]*S \/ H/);
+    const keyboardCategory = page.locator(".preferences-categories").getByRole("button",{name:ru?"Клавиатура":"Keyboard",exact:true});
+    await page.waitForFunction(() => document.activeElement.matches(".preferences-categories button[aria-pressed=true]"));
+    assert.equal(await keyboardCategory.evaluate(el=>el === document.activeElement),true);
+    await selectCategory(page,ru?"Общие":"General");
+    await page.getByRole("radio",{name:ru?"Русский":"English",exact:true}).focus();
+    await page.keyboard.press("h");
+    assert.equal(await keyboardCategory.evaluate(el=>el === document.activeElement),true);
     await page.keyboard.press("q");
     assert(await start.isVisible());
     await page.keyboard.press("Escape");
-    assert.equal(await page.locator("#keyboard-help:popover-open").count(),0);
+    assert.equal(await page.locator("#user-preferences:popover-open").count(),0);
     await page.keyboard.press("s");
-    assert(await page.locator("#design-settings:popover-open").isVisible());
+    assert(await page.locator("#user-preferences:popover-open").isVisible());
+    await selectCategory(page,ru?"Доступность":"Accessibility");
     const hints = page.getByRole("checkbox",{name:/Показывать подсказки клавиш|Show keyboard hints/});
     assert(await hints.isChecked());
     await press(hints,"Space");
@@ -128,20 +227,23 @@ async function openSession({count, width, height, language, touch = false, dange
     assert.equal(await menu.locator("kbd").count(),0);
     await page.keyboard.press("Escape");
     await page.keyboard.press("h");
-    assert(await page.locator("#keyboard-help:popover-open").isVisible());
+    assert(await page.locator("#user-preferences:popover-open").isVisible());
     await page.keyboard.press("Escape");
 
     const settingsPage = await ctx.newPage();
     await settingsPage.goto(base);
     await settingsPage.getByRole("heading",{name:"Thousand",exact:true}).waitFor();
     await settingsPage.keyboard.press("s");
+    await selectCategory(settingsPage,ru?"Доступность":"Accessibility");
     assert.equal(await settingsPage.getByRole("checkbox",{name:/Показывать подсказки клавиш|Show keyboard hints/}).isChecked(),false);
     await settingsPage.close();
 
     const startBackground = () => start.evaluate(el=>getComputedStyle(el).backgroundColor);
     const greenBackground = await startBackground();
     await page.keyboard.press("s");
+    await selectCategory(page,ru?"Доступность":"Accessibility");
     await press(hints,"Space");
+    await selectCategory(page,ru?"Оформление":"Appearance");
     await option(page,ru?"Синий":"Blue");
     await page.clock.runFor(200);
     assert.notEqual(await startBackground(),greenBackground);
@@ -311,11 +413,18 @@ async function run(config) {
                 if (config.bananas)
                     assert.match(await page.locator(".banana-status").innerText(), /3/);
                 await press(page.getByRole("button",{name:/^(Game settings|Настройки игры)$/}));
-                assert(await page.locator("#design-settings:popover-open").isVisible());
+                assert(await page.locator("#user-preferences:popover-open").isVisible());
+                await selectCategory(page,ru?"Игровой процесс":"Gameplay");
                 for (const speed of ["0.5×","1×","2×"]) await option(page,speed);
+                await option(page,count === 2 ? "4" : "2");
+                await selectCategory(page,ru?"Оформление":"Appearance");
+                await option(page,ru?"Синий":"Blue");
+                await selectCategory(page,ru?"Общие":"General");
                 await option(page,ru?"English":"Русский");
                 await page.keyboard.press("Escape");
                 assert.equal(await hand.count(), handSize);
+                assert.equal(await page.locator(".player-seat").count(),count);
+                assert.equal(await page.locator("main").getAttribute("data-felt"),"blue");
                 assert.equal(await page.locator(".hand-slot[aria-pressed=true]").count(), 0);
                 assert.equal((await page.locator(".table-phase").textContent()).match(/\d+/)[0],before.match(/\d+/)[0]);
                 assert(await review.count());
@@ -408,6 +517,7 @@ try {
         await run({count:3,width:768,height:1024,language:"ru",speed:"fast",theme:"dark",style:"filled",danger:false,bananas:true});
         await run({count:4,width:1366,height:768,language:"en",speed:"fast",theme:"dark",style:"outline",danger:false,bananas:true});
     } else {
+        await checkPreferences();
         await run({count:4,width:320,height:600,language:"ru",speed:"slow",theme:"light",style:"outline",danger:true,bananas:true,touch:true});
         await run({count:3,width:844,height:390,language:"en",speed:"normal",theme:"dark",style:"filled",danger:false,bananas:false});
         const studio=await browser.newPage({viewport:{width:390,height:844}});

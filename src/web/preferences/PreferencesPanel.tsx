@@ -1,0 +1,164 @@
+import { useRef, useState } from "react";
+import type { ReactElement } from "react";
+
+import { Icon } from "../PlayingCard.tsx";
+import { KeyHint } from "../components/KeyHint.tsx";
+import { RuleOptions } from "../components/RuleOptions.tsx";
+import { PLAYER_COUNTS } from "../game/types.ts";
+import { useTranslation } from "../locale-context.ts";
+
+import { usePreferences } from "./context.ts";
+import { DEFAULT_PREFERENCES } from "./defaults.ts";
+import { FELT_OPTIONS } from "./types.ts";
+import type { UserPreferences } from "./types.ts";
+
+const CATEGORY_LABELS = {
+    appearance: "preferencesAppearance",
+    gameplay: "preferencesGameplay",
+    general: "preferencesGeneral",
+    accessibility: "preferencesAccessibility",
+    keyboard: "preferencesKeyboard",
+    audio: "preferencesAudio"
+} as const;
+
+type Category = keyof typeof CATEGORY_LABELS;
+const CATEGORIES = Object.keys(CATEGORY_LABELS) as Category[];
+
+interface ChoiceProps<T extends string | number> {
+    readonly name: string;
+    readonly label: string;
+    readonly value: T;
+    readonly options: ReadonlyArray<readonly [T, string]>;
+    readonly onChange: (value: T) => void;
+}
+
+function Choice<T extends string | number>({ name, label, value, options, onChange }: ChoiceProps<T>): ReactElement {
+    return (
+        <fieldset className="preferences-choice">
+            <legend>{label}</legend>
+            <div className="segments">{options.map(([id, text]) => (
+                <label key={id}>
+                    <input type="radio" name={name} checked={value === id} onChange={() => onChange(id)}/>
+                    <span>{text}</span>
+                </label>
+            ))}</div>
+        </fieldset>
+    );
+}
+
+const KEYBOARD_ACTIONS = [
+    ["Tab / Shift+Tab", "keyboardTab"],
+    ["Enter / Space", "keyboardActivate"],
+    ["Enter", "keyboardEnter"],
+    ["Q", "keyboardBack"],
+    ["R", "keyboardRandom"],
+    ["S / H", "keyboardPanels"],
+    ["↑ / ↓", "keyboardAmounts"],
+    ["← / →", "keyboardHandFocus"],
+    ["↑ / ↓", "keyboardHandSelect"],
+    ["M", "keyboardMarriage"],
+    ["Esc", "keyboardEscape"]
+] as const;
+
+function KeyboardGuide(): ReactElement {
+    const { t } = useTranslation();
+
+    return (
+        <dl className="keyboard-guide">{KEYBOARD_ACTIONS.map(([keys, description]) => (
+            <div key={description}>
+                <dt><kbd>{keys}</kbd></dt>
+                <dd>{t(description)}</dd>
+            </div>
+        ))}</dl>
+    );
+}
+
+export function PreferencesPanel({ showLabel = false, showKeyboardButton = false }: { readonly showLabel?: boolean; readonly showKeyboardButton?: boolean }): ReactElement {
+    const { preferences, onChange } = usePreferences();
+    const { t } = useTranslation();
+    const [category, setCategory] = useState<Category>("appearance");
+    const keyboardCategory = useRef<HTMLButtonElement>(null);
+    const { appearance, gameplay, general, accessibility } = preferences;
+    const triggerLabel = t(showLabel ? "settings" : "gameSettings");
+
+    function update<K extends keyof UserPreferences>(key: K, next: UserPreferences[K]): void {
+        onChange({ ...preferences, [key]: next });
+    }
+
+    function openKeyboardGuide(): void {
+        setCategory("keyboard");
+        keyboardCategory.current?.focus();
+    }
+
+    function renderCategory(): ReactElement {
+        switch (category) {
+            case "appearance":
+                return (
+                    <>
+                        <Choice name="table-theme" label={t("tableTheme")} value={appearance.theme} options={[["light", t("day")], ["dark", t("night")]]} onChange={theme => update("appearance", { ...appearance, theme })}/>
+                        <fieldset className="preferences-choice">
+                            <legend>{t("feltColor")}</legend>
+                            <div className="swatches">{FELT_OPTIONS.map(([id, name]) => (
+                                <label key={id} data-felt={id} title={t(name)}>
+                                    <input type="radio" name="felt" aria-label={t(name)} checked={appearance.felt === id} onChange={() => update("appearance", { ...appearance, felt: id })}/>
+                                    <span aria-hidden="true"/>
+                                </label>
+                            ))}</div>
+                        </fieldset>
+                        <Choice name="deck-theme" label={t("deckTheme")} value={appearance.deck} options={[["auto", t("automaticTheme")], ["light", t("day")], ["dark", t("night")]]} onChange={deck => update("appearance", { ...appearance, deck })}/>
+                        <Choice name="suit-style" label={t("suitStyle")} value={appearance.style} options={[["outline", t("outline")], ["filled", t("filled")]]} onChange={style => update("appearance", { ...appearance, style })}/>
+                    </>
+                );
+            case "gameplay":
+                return (
+                    <>
+                        <Choice name="bot-speed" label={t("gameSpeed")} value={gameplay.botSpeed} options={[["slow", "0.5×"], ["normal", "1×"], ["fast", "2×"]]} onChange={botSpeed => update("gameplay", { ...gameplay, botSpeed })}/>
+                        <Choice name="default-player-count" label={t("defaultPlayerCount")} value={gameplay.defaultPlayerCount} options={PLAYER_COUNTS.map(count => [count, String(count)] as const)} onChange={defaultPlayerCount => update("gameplay", { ...gameplay, defaultPlayerCount })}/>
+                        <details className="preferred-rules">
+                            <summary>{t("preferredRules")}</summary>
+                            <RuleOptions rules={gameplay.preferredRules} label={t("preferredRules")} showLegend={false} onChange={preferredRules => update("gameplay", { ...gameplay, preferredRules })}/>
+                        </details>
+                    </>
+                );
+            case "general":
+                return (<Choice name="language" label={t("language")} value={general.language} options={[["ru", "Русский"], ["en", "English"]]} onChange={language => update("general", { language })}/>);
+            case "accessibility":
+                return (
+                    <>
+                        <label className="preferences-toggle"><input type="checkbox" checked={accessibility.reducedMotion} onChange={event => update("accessibility", { ...accessibility, reducedMotion: event.target.checked })}/>{t("reduceMotion")}</label>
+                        <label className="preferences-toggle"><input type="checkbox" checked={accessibility.enableLetterShortcuts} onChange={event => update("accessibility", { ...accessibility, enableLetterShortcuts: event.target.checked })}/>{t("enableLetterShortcuts")}</label>
+                        <label className="preferences-toggle"><input type="checkbox" checked={accessibility.showKeyHints} onChange={event => update("accessibility", { ...accessibility, showKeyHints: event.target.checked })}/>{t("showKeyHints")}</label>
+                    </>
+                );
+            case "keyboard":
+                return (<KeyboardGuide/>);
+            case "audio":
+                return (<p>{t("audioPlanned")}</p>);
+        }
+    }
+
+    return (
+        <>
+            {showKeyboardButton && (<button type="button" className="keyboard-trigger" popoverTarget="user-preferences" popoverTargetAction="show" aria-label={t("keyboardHelp")} aria-keyshortcuts={accessibility.enableLetterShortcuts ? "H" : undefined} title={t("keyboardHelp")} onClick={openKeyboardGuide}>?</button>)}
+            <button type="button" className={showLabel ? "settings-trigger menu-button" : "settings-trigger"} popoverTarget="user-preferences" aria-label={triggerLabel} aria-keyshortcuts={accessibility.enableLetterShortcuts ? "S" : undefined} title={triggerLabel}>
+                {showLabel ? <span>{triggerLabel}<KeyHint keyName="S"/></span> : <Icon name="settings"/>}
+            </button>
+            <section popover="auto" id="user-preferences" className="preferences-panel" aria-labelledby="preferences-title" onToggle={event => { if (event.newState === "open" && category === "keyboard") keyboardCategory.current?.focus(); }}>
+                <header>
+                    <h2 id="preferences-title">{t("settings")}</h2>
+                    <button type="button" popoverTarget="user-preferences" popoverTargetAction="hide" aria-label={t("closeSettings")}><Icon name="x"/></button>
+                </header>
+                <div className="preferences-categories" role="group" aria-label={t("preferencesCategories")}>
+                    {CATEGORIES.map(id => (<button type="button" key={id} ref={id === "keyboard" ? keyboardCategory : undefined} aria-pressed={category === id} onClick={() => setCategory(id)}>{t(CATEGORY_LABELS[id])}</button>))}
+                </div>
+                <section className="preferences-category" aria-label={t(CATEGORY_LABELS[category])}>
+                    {renderCategory()}
+                </section>
+                <footer className="preferences-reset">
+                    {category !== "keyboard" && category !== "audio" && (<button type="button" onClick={() => update(category, DEFAULT_PREFERENCES[category])}>{t("resetPreferenceCategory")}</button>)}
+                    <button type="button" onClick={() => onChange(DEFAULT_PREFERENCES)}>{t("resetAllPreferences")}</button>
+                </footer>
+            </section>
+        </>
+    );
+}

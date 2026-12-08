@@ -5,8 +5,8 @@ import { BOT_IDS, getBotProfile, pickBotIds } from "../../bots/index.ts";
 
 import type { BotId } from "../../bots/index.ts";
 
-import { DesignSettings } from "../DesignSettings.tsx";
-import type { Design } from "../DesignSettings.tsx";
+import { PreferencesPanel } from "../preferences/PreferencesPanel.tsx";
+import { usePreferences } from "../preferences/context.ts";
 import { KeyHint } from "../components/KeyHint.tsx";
 import type { GameSetup } from "../game/types.ts";
 
@@ -33,9 +33,6 @@ const BLUFF_LABELS = ["bluffNever", "bluffOccasional", "bluffFrequent"] as const
 type OpponentSelectionProps = {
     readonly setup: GameSetup;
 
-    readonly design: Design;
-    readonly onDesignChange: (design: Design) => void;
-
     readonly onContinue: (opponents: readonly BotId[]) => void;
     readonly onBack: () => void;
 };
@@ -58,8 +55,9 @@ function identityRandom(): number {
 // Выбор компьютерных соперников.
 // ##############
 
-export function OpponentSelection({ setup, design, onDesignChange, onContinue, onBack }: OpponentSelectionProps): ReactElement {
+export function OpponentSelection({ setup, onContinue, onBack }: OpponentSelectionProps): ReactElement {
     const { language, t } = useTranslation();
+    const { preferences: { appearance, accessibility } } = usePreferences();
     const [selected, setSelected] = useState<BotId[]>([]);
 
     const requiredCount = setup.playerCount - 1;
@@ -97,12 +95,12 @@ export function OpponentSelection({ setup, design, onDesignChange, onContinue, o
     }
 
     return (
-        <main className="game-table setup-screen" data-table-theme={design.theme} data-felt={design.felt}>
+        <main className="game-table setup-screen" data-table-theme={appearance.theme} data-felt={appearance.felt}>
             <section className="setup-panel">
                 <header className="setup-header"><h1 tabIndex={-1}>{t("opponents")}</h1><p>{t("selectOpponents")}</p></header>
                 <div className="opponent-selection-header">
                     <span aria-live="polite">{t("selected", { count: selected.length, total: requiredCount })}</span>
-                    <button type="button" className="setup-button" aria-keyshortcuts="R" onClick={randomize}>{t("random")}{design.showKeyHints && <KeyHint keyName="R"/>}</button>
+                    <button type="button" className="setup-button" aria-keyshortcuts={accessibility.enableLetterShortcuts ? "R" : undefined} onClick={randomize}>{t("random")}<KeyHint keyName="R"/></button>
                 </div>
                 <div className="opponent-grid">
                     {BOT_IDS.map(botId => {
@@ -123,11 +121,11 @@ export function OpponentSelection({ setup, design, onDesignChange, onContinue, o
                     })}
                 </div>
                 <footer className="setup-actions">
-                    <button type="button" className="setup-button" aria-keyshortcuts="Q" onClick={onBack}>{t("back")}{design.showKeyHints && <KeyHint keyName="Q"/>}</button>
-                    <button type="button" className="setup-button primary" aria-keyshortcuts="Enter" disabled={!isReady} onClick={confirmSelection}>{t("createGame")}{design.showKeyHints && <KeyHint keyName="Enter"/>}</button>
+                    <button type="button" className="setup-button" aria-keyshortcuts={accessibility.enableLetterShortcuts ? "Q" : undefined} onClick={onBack}>{t("back")}<KeyHint keyName="Q"/></button>
+                    <button type="button" className="setup-button primary" aria-keyshortcuts="Enter" disabled={!isReady} onClick={confirmSelection}>{t("createGame")}<KeyHint keyName="Enter"/></button>
                 </footer>
             </section>
-            <DesignSettings design={design}onChange={onDesignChange}/>
+            <PreferencesPanel/>
         </main>
     );
 }

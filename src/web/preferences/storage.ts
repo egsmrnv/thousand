@@ -1,0 +1,96 @@
+import { PLAYER_COUNTS } from "../game/types.ts";
+import { DEFAULT_PREFERENCES } from "./defaults.ts";
+import { FELT_OPTIONS } from "./types.ts";
+import type { UserPreferences } from "./types.ts";
+
+const STORAGE_KEY = "thousand.preferences";
+const LEGACY_STORAGE_KEY = "thousand.table.design";
+const STORAGE_VERSION = 1;
+
+type PreferencesStorage = Pick<Storage, "getItem" | "setItem">;
+
+function record(value: unknown): Record<string, unknown> | undefined {
+    if (typeof value === "object" && value !== null && !Array.isArray(value))
+        return value as Record<string, unknown>;
+}
+
+function parseRecord(value: string | null): Record<string, unknown> | undefined {
+    try {
+        return value === null ? undefined : record(JSON.parse(value));
+    } catch {
+        return undefined;
+    }
+}
+
+function choice<T>(value: unknown, options: readonly T[], fallback: T): T {
+    return options.find(option => option === value) ?? fallback;
+}
+
+function boolean(value: unknown, fallback: boolean): boolean {
+    return typeof value === "boolean" ? value : fallback;
+}
+
+function validatePreferences(value: Record<string, unknown>): UserPreferences {
+    const appearance = record(value.appearance);
+    const gameplay = record(value.gameplay);
+    const general = record(value.general);
+    const accessibility = record(value.accessibility);
+    const defaults = DEFAULT_PREFERENCES;
+
+    const storedRules = record(gameplay?.preferredRules);
+    const preferredRules = { ...defaults.gameplay.preferredRules };
+    for (const key of Object.keys(preferredRules) as (keyof typeof preferredRules)[])
+        preferredRules[key] = boolean(storedRules?.[key], preferredRules[key] === true);
+
+    return {
+        appearance: {
+            felt: FELT_OPTIONS.find(([felt]) => felt === appearance?.felt)?.[0] ?? defaults.appearance.felt,
+            theme: choice(appearance?.theme, ["light", "dark"], defaults.appearance.theme),
+            deck: choice(appearance?.deck, ["auto", "light", "dark"], defaults.appearance.deck),
+            style: choice(appearance?.style, ["outline", "filled"], defaults.appearance.style)
+        },
+        gameplay: {
+            botSpeed: choice(gameplay?.botSpeed, ["slow", "normal", "fast"], defaults.gameplay.botSpeed),
+            defaultPlayerCount: choice(gameplay?.defaultPlayerCount, PLAYER_COUNTS, defaults.gameplay.defaultPlayerCount),
+            preferredRules
+        },
+        general: { language: choice(general?.language, ["ru", "en"], defaults.general.language) },
+        accessibility: {
+            reducedMotion: boolean(accessibility?.reducedMotion, defaults.accessibility.reducedMotion),
+            enableLetterShortcuts: boolean(accessibility?.enableLetterShortcuts, defaults.accessibility.enableLetterShortcuts),
+            showKeyHints: boolean(accessibility?.showKeyHints, defaults.accessibility.showKeyHints)
+        }
+    };
+}
+
+export function readPreferences(storage?: PreferencesStorage): UserPreferences {
+    try {
+        const source = storage ?? localStorage;
+        const saved = parseRecord(source.getItem(STORAGE_KEY));
+        const preferences = record(saved?.preferences);
+        if (saved?.version === STORAGE_VERSION && preferences !== undefined)
+            return validatePreferences(preferences);
+
+        const legacy = parseRecord(source.getItem(LEGACY_STORAGE_KEY));
+        if (legacy !== undefined)
+            return validatePreferences({ appearance: legacy, gameplay: legacy, general: legacy, accessibility: legacy });
+    } catch {
+        // Browser storage can be unavailable. / Хранилище браузера может быть недоступно.
+    }
+
+    return DEFAULT_PREFERENCES;
+}
+
+export function storePreferences(preferences: UserPreferences, storage?: PreferencesStorage): void {
+    try {
+        const target = storage ?? localStorage;
+        const saved = parseRecord(target.getItem(STORAGE_KEY));
+        // Preserve data written by a newer client. / Сохраняем данные более новой версии клиента.
+        if (typeof saved?.version === "number" && saved.version > STORAGE_VERSION)
+            return;
+
+        target.setItem(STORAGE_KEY, JSON.stringify({ version: STORAGE_VERSION, preferences }));
+    } catch {
+        // Keep preferences in memory. / Настройки продолжают действовать в этой сессии.
+    }
+}

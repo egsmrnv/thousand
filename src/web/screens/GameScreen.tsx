@@ -8,7 +8,7 @@ import { GameTable } from "../GameTable.tsx";
 import { useGame } from "../game/useGame.ts";
 
 import type { GameConfiguration, TableObservation } from "../game/types.ts";
-import type { Design } from "../DesignSettings.tsx";
+import { usePreferences } from "../preferences/context.ts";
 
 import { getHandInteraction, getTablePlayers } from "../game/table-model.ts";
 
@@ -42,9 +42,6 @@ type CardSelection = {
 type GameScreenProps = {
     readonly configuration: GameConfiguration;
 
-    readonly design: Design;
-    readonly onDesignChange: (design: Design) => void;
-
     readonly onExit: () => void;
     readonly onReplay: () => void;
 };
@@ -54,10 +51,11 @@ type GameScreenProps = {
 // Игровой экран.
 // ##############
 
-export function GameScreen({ configuration, design, onDesignChange, onExit, onReplay }: GameScreenProps): ReactElement {
+export function GameScreen({ configuration, onExit, onReplay }: GameScreenProps): ReactElement {
     const { language, t } = useTranslation();
 
-    const game = useGame(configuration, design.botSpeed);
+    const { preferences: { appearance, gameplay, accessibility } } = usePreferences();
+    const game = useGame(configuration, gameplay.botSpeed);
     const { observation, error, automaticAction } = game;
     const [cutCount, setCutCount] = useState(12);
     const [selection, setSelection] = useState<CardSelection | null>(null);
@@ -227,11 +225,11 @@ export function GameScreen({ configuration, design, onDesignChange, onExit, onRe
     // ##############
 
     if (observation.phase === GAME_PHASES.FINISHED)
-        return (<GameResults headingRef={resultsRef} observation={observation} players={players} design={design} onDesignChange={onDesignChange} onReplay={onReplay} onExit={exitGame}/>);
+        return (<GameResults headingRef={resultsRef} observation={observation} players={players} onReplay={onReplay} onExit={exitGame}/>);
 
     const toolbar = (
         <>
-            <button type="button" aria-keyshortcuts="Q" onClick={exitGame}>{t("exit")}{design.showKeyHints && <KeyHint keyName="Q"/>}</button>
+            <button type="button" aria-keyshortcuts={accessibility.enableLetterShortcuts ? "Q" : undefined} onClick={exitGame}>{t("exit")}<KeyHint keyName="Q"/></button>
             <div className="table-phase">{t("roundNumber", { number: observation.roundNumber })} · {phaseName}{observation.phase === GAME_PHASES.PLAYING && observation.contract !== null && (<> · {t("contract")} {observation.contract.amount}</>)}</div>
             {handInteraction.dangerZone && (<strong className="danger-zone-label"><span aria-hidden="true">⚠</span> {t("dangerActive")}</strong>)}
         </>
@@ -239,7 +237,7 @@ export function GameScreen({ configuration, design, onDesignChange, onExit, onRe
 
     const centerStatus = (
         <>
-            <TrickControls observation={observation} players={players} style={design.style}/>
+            <TrickControls observation={observation} players={players} style={appearance.style}/>
             {automaticAction !== null && (
                 <div className="automatic-status" role="status">
                     <span className="thinking-indicator" aria-hidden="true"><i/><i/><i/></span>
@@ -252,21 +250,21 @@ export function GameScreen({ configuration, design, onDesignChange, onExit, onRe
 
     const centerActions = (
         <div className="center-actions">
-            {observation.phase === GAME_PHASES.WAITING && (<button type="button" className="primary-table-action" aria-keyshortcuts="Enter" onClick={game.start}>{t("startGame")}{design.showKeyHints && <KeyHint keyName="Enter" stacked/>}</button>)}
+            {observation.phase === GAME_PHASES.WAITING && (<button type="button" className="primary-table-action" aria-keyshortcuts="Enter" onClick={game.start}>{t("startGame")}<KeyHint keyName="Enter" stacked/></button>)}
 
             {maxCutCount !== null && (
                 <div className="cut-controls" onKeyDown={handleCutKey}>
                     <select aria-label={t("cutCount")} aria-keyshortcuts="ArrowUp ArrowDown Enter" value={Math.min(cutCount, maxCutCount)} onChange={event => setCutCount(Number(event.target.value))}>
                         {Array.from({ length: maxCutCount }, (_, index) => index + 1).map(count => (<option key={count} value={count}>{count}</option>))}
                     </select>
-                    <button type="button" className="primary-table-action" aria-keyshortcuts="Enter" onClick={() => game.cut(Math.min(cutCount, maxCutCount))}>{t("cutDeck")}{design.showKeyHints && <KeyHint keyName="Enter" stacked/>}</button>
+                    <button type="button" className="primary-table-action" aria-keyshortcuts="Enter" onClick={() => game.cut(Math.min(cutCount, maxCutCount))}>{t("cutDeck")}<KeyHint keyName="Enter" stacked/></button>
                 </div>
             )}
 
             {isHumanReviewing && (
                 <>
                     <span className="review-caption">{t("reviewHand")}</span>
-                    <button type="button" className="primary-table-action" aria-keyshortcuts="Enter" onClick={() => game.reviewHand(false)}>{t("continue")}{design.showKeyHints && <KeyHint keyName="Enter"/>}</button>
+                    <button type="button" className="primary-table-action" aria-keyshortcuts="Enter" onClick={() => game.reviewHand(false)}>{t("continue")}<KeyHint keyName="Enter"/></button>
                     {observation.actions.canRequestRedeal && (<button type="button" onClick={() => game.reviewHand(true)}>{t("redeal")}</button>)}
                     {observation.rules.allowRedeal && observation.rules.enableBananas && (<span className="banana-status"><span aria-hidden="true">🍌</span> {t("bananasRemaining")} · {humanPlayer?.bananasRemaining ?? 0}</span>)}
                 </>
@@ -278,16 +276,16 @@ export function GameScreen({ configuration, design, onDesignChange, onExit, onRe
         <div className="game-controls">
             <BiddingControls observation={observation} players={players} onRaise={game.raise} onPass={game.pass} onChallenge={game.challenge}/>
 
-            {observation.phase === GAME_PHASES.EXCHANGING && (<ExchangeControls observation={observation} players={players} showKeyHints={design.showKeyHints} onTake={game.take} onRedeal={game.redealTalon} onExchange={game.exchange}/>)}
+            {observation.phase === GAME_PHASES.EXCHANGING && (<ExchangeControls observation={observation} players={players} onTake={game.take} onRedeal={game.redealTalon} onExchange={game.exchange}/>)}
 
-            {(observation.phase === GAME_PHASES.CONTRACT || observation.resignationPlayerId === observation.playerId || (observation.contract?.resigned && observation.roundResult === null)) && (<ContractControls observation={observation} players={players} showKeyHints={design.showKeyHints} onOrder={game.order} onResignation={game.reviewResignation}/>)}
+            {(observation.phase === GAME_PHASES.CONTRACT || observation.resignationPlayerId === observation.playerId || (observation.contract?.resigned && observation.roundResult === null)) && (<ContractControls observation={observation} players={players} onOrder={game.order} onResignation={game.reviewResignation}/>)}
         </div>
     );
 
     const cardActions = canPlaySelected && (
         <div className="card-actions">
-            <button type="button" className="primary-table-action" aria-keyshortcuts="Enter" onClick={() => confirmCard(false)}>{t("playCard")}{design.showKeyHints && <KeyHint keyName="Enter" stacked/>}</button>
-            {canDeclareSelected && (<button type="button" aria-keyshortcuts="M" onClick={() => confirmCard(true)}>{t("declareMarriage")}{design.showKeyHints && <KeyHint keyName="M"/>}</button>)}
+            <button type="button" className="primary-table-action" aria-keyshortcuts="Enter" onClick={() => confirmCard(false)}>{t("playCard")}<KeyHint keyName="Enter" stacked/></button>
+            {canDeclareSelected && (<button type="button" aria-keyshortcuts={accessibility.enableLetterShortcuts ? "M" : undefined} onClick={() => confirmCard(true)}>{t("declareMarriage")}<KeyHint keyName="M"/></button>)}
         </div>
     );
 
@@ -297,5 +295,5 @@ export function GameScreen({ configuration, design, onDesignChange, onExit, onRe
         </div>
     );
 
-    return (<GameTable observation={observation} players={players} tableRef={tableRef} handInteraction={handInteraction} design={design} onDesignChange={onDesignChange} selectedCardId={selectedCardId} onSelectCard={selectCard} onConfirmCard={confirmCard} onKeyDown={handleTableKey} toolbar={toolbar} centerStatus={centerStatus} centerActions={centerActions} secondaryActions={secondaryActions} cardActions={cardActions} roundResults={roundResults}/>);
+    return (<GameTable observation={observation} players={players} tableRef={tableRef} handInteraction={handInteraction} selectedCardId={selectedCardId} onSelectCard={selectCard} onConfirmCard={confirmCard} onKeyDown={handleTableKey} toolbar={toolbar} centerStatus={centerStatus} centerActions={centerActions} secondaryActions={secondaryActions} cardActions={cardActions} roundResults={roundResults}/>);
 }

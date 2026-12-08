@@ -1,8 +1,8 @@
 import type { MouseEvent, ReactElement, Ref } from "react";
 import { KeyHint } from "../components/KeyHint.tsx";
 
-import { DesignSettings } from "../DesignSettings.tsx";
-import type { Design } from "../DesignSettings.tsx";
+import { PreferencesPanel } from "../preferences/PreferencesPanel.tsx";
+import { usePreferences } from "../preferences/context.ts";
 
 import { ScoringControls } from "../components/ScoringControls.tsx";
 
@@ -26,9 +26,6 @@ type GameResultsProps = {
     readonly observation: TableObservation;
     readonly players: readonly TablePlayer[];
 
-    readonly design: Design;
-    readonly onDesignChange: (design: Design) => void;
-
     readonly onReplay: () => void;
     readonly onExit: (event: MouseEvent<HTMLButtonElement>) => void;
 };
@@ -38,8 +35,9 @@ type GameResultsProps = {
 // Результаты партии.
 // ##############
 
-export function GameResults({ headingRef, observation, players, design, onDesignChange, onReplay, onExit }: GameResultsProps): ReactElement {
+export function GameResults({ headingRef, observation, players, onReplay, onExit }: GameResultsProps): ReactElement {
     const { t } = useTranslation();
+    const { preferences: { appearance, accessibility } } = usePreferences();
     const { winnerId, roundHistory } = observation;
 
     const winner = players.find(player => player.playerId === winnerId);
@@ -49,7 +47,7 @@ export function GameResults({ headingRef, observation, players, design, onDesign
         throw new Error("Game winner not found.");
 
     return (
-        <main className="game-table setup-screen results-screen" data-table-theme={design.theme} data-felt={design.felt}>
+        <main className="game-table setup-screen results-screen" data-table-theme={appearance.theme} data-felt={appearance.felt}>
             <section className="setup-panel results-panel">
 
                 {/* Game winner. / Победитель партии. */}
@@ -164,13 +162,13 @@ export function GameResults({ headingRef, observation, players, design, onDesign
                 {/* Game navigation. / Навигация. */}
 
                 <footer className="setup-actions">
-                    <button type="button" className="setup-button" aria-keyshortcuts="Q" onClick={onExit}>{t("returnToMenu")}{design.showKeyHints && <KeyHint keyName="Q"/>}</button>
+                    <button type="button" className="setup-button" aria-keyshortcuts={accessibility.enableLetterShortcuts ? "Q" : undefined} onClick={onExit}>{t("returnToMenu")}<KeyHint keyName="Q"/></button>
                     <button type="button" className="setup-button primary" onClick={onReplay}>{t("replay")}</button>
                 </footer>
 
             </section>
 
-            <DesignSettings design={design} onChange={onDesignChange}/>
+            <PreferencesPanel/>
         </main>
     );
 }

@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { DEFAULT_PREFERENCES } from "../src/web/preferences/defaults.ts";
+import { readPreferences, storePreferences } from "../src/web/preferences/storage.ts";
+
+const key = "thousand.preferences";
+const legacyKey = "thousand.table.design";
+
+function makeStorage(entries = []) {
+    const values = new Map(entries);
+    return {
+        getItem: name => values.get(name) ?? null,
+        setItem: (name, value) => values.set(name, value)
+    };
+}
+
+test("Preferences migrate every saved design value and keep new defaults", () => {
+    const legacy = { felt: "violet", theme: "dark", deck: "light", style: "filled", botSpeed: "fast", language: "en", showKeyHints: false };
+    const storage = makeStorage([[legacyKey, JSON.stringify(legacy)], [key, "{"]]);
+    const preferences = readPreferences(storage);
+
+    assert.deepEqual(preferences, {
+        appearance: { felt: "violet", theme: "dark", deck: "light", style: "filled" },
+        gameplay: { ...DEFAULT_PREFERENCES.gameplay, botSpeed: "fast" },
+        general: { language: "en" },
+        accessibility: { ...DEFAULT_PREFERENCES.accessibility, showKeyHints: false }
+    });
+    storePreferences(preferences, storage);
+    assert.deepEqual(JSON.parse(storage.getItem(key)), { version: 1, preferences });
+    assert.deepEqual(readPreferences(storage), preferences);
+});
+
+test("Preferences restore invalid fields and preserve independent valid values", () => {
+    const preferences = {
+        appearance: { felt: "invalid", theme: "dark", deck: 123, style: ["filled"] },
+        gameplay: { botSpeed: "slow", defaultPlayerCount: "2", preferredRules: { enableBananas: true, enableDangerZone: "true", mustTrump: false, unrelated: false } },
+        general: null,
+        accessibility: { reducedMotion: true, enableLetterShortcuts: null, showKeyHints: false }
+    };
+    const storage = makeStorage([[key, JSON.stringify({ version: 1, preferences })]]);
+    const restored = readPreferences(storage);
+
+    assert.deepEqual(restored, {
+        appearance: { ...DEFAULT_PREFERENCES.appearance, theme: "dark" },
+        gameplay: { ...DEFAULT_PREFERENCES.gameplay, botSpeed: "slow", preferredRules: { ...DEFAULT_PREFERENCES.gameplay.preferredRules, enableBananas: true, mustTrump: false } },
+        general: DEFAULT_PREFERENCES.general,
+        accessibility: { reducedMotion: true, enableLetterShortcuts: true, showKeyHints: false }
+    });
+});
+
+test("Versioned preferences take precedence over old design, including defaults saved by reset", () => {
+    const storage = makeStorage([[legacyKey, JSON.stringify({ theme: "dark" })]]);
+    storePreferences(DEFAULT_PREFERENCES, storage);
+    assert.deepEqual(readPreferences(storage), DEFAULT_PREFERENCES);
+});
+
+test("Preferences do not overwrite settings created by a newer version", () => {
+    const newer = JSON.stringify({ version: 2, preferences: { extra: true } });
+    const storage = makeStorage([[key, newer]]);
+    assert.deepEqual(readPreferences(storage), DEFAULT_PREFERENCES);
+    storePreferences(DEFAULT_PREFERENCES, storage);
+    assert.equal(storage.getItem(key), newer);
+});
+
+test("Preferences use defaults when storage is blocked or contains no usable record", () => {
+    const blocked = {
+        getItem() { throw new Error("Blocked"); },
+        setItem() { throw new Error("Blocked"); }
+    };
+    const corrupt = makeStorage([[key, "[]"], [legacyKey, "broken"]]);
+    assert.deepEqual(readPreferences(blocked), DEFAULT_PREFERENCES);
+    assert.deepEqual(readPreferences(corrupt), DEFAULT_PREFERENCES);
+    assert.doesNotThrow(() => storePreferences(DEFAULT_PREFERENCES, blocked));
+});
+
+test("Writing preferences tolerates exhausted storage", () => {
+    const storage = {
+        getItem: () => null,
+        setItem() { throw new Error("Quota exceeded"); }
+    };
+    assert.doesNotThrow(() => storePreferences(DEFAULT_PREFERENCES, storage));
+});

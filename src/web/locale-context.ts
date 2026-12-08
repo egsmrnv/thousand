@@ -1,21 +1,18 @@
-import { createContext, useContext } from "react";
-
-import { DEFAULT_LANGUAGE, translate } from "./i18n.ts";
-import type { Language, MessageKey } from "./i18n.ts";
+import { translate } from "./i18n.ts";
+import type { MessageKey } from "./i18n.ts";
+import { usePreferences } from "./preferences/context.ts";
 
 // ##############
 // Browser language context.
 // Контекст языка браузерного клиента.
 // ##############
 
-export const LanguageContext = createContext<Language>(DEFAULT_LANGUAGE);
-
 /**
  * Returns the active language and translation function.
  * Возвращает активный язык и функцию перевода.
  */
 export function useTranslation() {
-    const language = useContext(LanguageContext);
+    const { preferences: { general: { language } } } = usePreferences();
 
     return {
         language,

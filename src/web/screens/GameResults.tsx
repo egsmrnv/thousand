@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import type { ReactElement, Ref } from "react";
 
 import { DesignSettings } from "../DesignSettings.tsx";
 import type { Design } from "../DesignSettings.tsx";
@@ -21,6 +21,7 @@ import "./results.css";
 // ##############
 
 type GameResultsProps = {
+    readonly headingRef: Ref<HTMLHeadingElement>;
     readonly observation: TableObservation;
     readonly players: readonly TablePlayer[];
 
@@ -36,7 +37,7 @@ type GameResultsProps = {
 // Результаты партии.
 // ##############
 
-export function GameResults({ observation, players, design, onDesignChange, onReplay, onExit }: GameResultsProps): ReactElement {
+export function GameResults({ headingRef, observation, players, design, onDesignChange, onReplay, onExit }: GameResultsProps): ReactElement {
     const { t } = useTranslation();
     const { winnerId, roundHistory } = observation;
 
@@ -56,7 +57,7 @@ export function GameResults({ observation, players, design, onDesignChange, onRe
                     <div className="winner-avatar" aria-hidden="true">{winner.symbol}</div>
 
                     <small>{t("gameOver")}</small>
-                    <h1>{winner.isHuman ? t("youWon") : t("winnerName", { name: winner.name })}</h1>
+                    <h1 ref={headingRef} tabIndex={-1}>{winner.isHuman ? t("youWon") : t("winnerName", { name: winner.name })}</h1>
                     <strong className="winner-score">{winner.totalPoints}</strong>
                     <span>{t("completedRounds", { count: roundHistory.length })}</span>
                 </header>
@@ -125,7 +126,7 @@ export function GameResults({ observation, players, design, onDesignChange, onRe
                 <section className="results-section">
                     <h2>{t("roundHistory")}</h2>
 
-                    <div className="results-table-scroll">
+                    <div className="results-table-scroll" tabIndex={0} role="region" aria-label={t("roundHistory")}>
                         <table className="results-table">
                             <thead>
                                 <tr>

@@ -25,9 +25,14 @@ button { cursor: pointer; }
     --ink: color-mix(in srgb, var(--pigment) 32%, #141616);
     --track: color-mix(in srgb, var(--pigment) 12%, #efeeeb);
     --active: color-mix(in srgb, var(--pigment) 9%, white);
-    --gutter: clamp(12px, 2.2vmin, 26px);
+    --gutter: clamp(6px, 2.2vmin, 26px);
+    --warning: #933f09;
+    --warning-surface: #ffead3;
+    --table-text: #f3f3ed;
+    --table-red: #bd2d3a;
+    --table-accent: #d1eddf;
     position: relative;
-    min-height: 100svh;
+    min-height: 100dvh;
     isolation: isolate;
     color: var(--ink);
     background: radial-gradient(ellipse at 42% 36%, var(--felt-light), var(--felt-mid) 53%, var(--felt-edge));
@@ -42,6 +47,9 @@ button { cursor: pointer; }
     --ink: #f3f3ed;
     --track: color-mix(in srgb, var(--pigment) 8%, #181818);
     --active: color-mix(in srgb, var(--pigment) 28%, #313131);
+    --table-red: #ff8790;
+    --warning: #ffd1a5;
+    --warning-surface: #4a2919;
 }
 .game-table[data-felt="neutral"][data-table-theme="light"] {
     --felt-light: #eeede9;
@@ -49,6 +57,8 @@ button { cursor: pointer; }
     --felt-edge: #cccdca;
     --seam: #51514f40;
     --highlight: #767572;
+    --table-text: var(--ink);
+    --table-accent: #f6f5f0;
 }
 .game-table[data-table-theme="light"] .swatches [data-felt="neutral"] { --pigment: #e5e4df; }
 .game-table[data-table-theme="dark"] .swatches [data-felt="neutral"] { --pigment: #323234; }
@@ -59,7 +69,139 @@ button { cursor: pointer; }
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.77' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' d='M0 0h160v160H0z'/%3E%3C/svg%3E");
 }
 .game-table::after { inset: var(--gutter); border: 1px solid var(--seam); border-radius: clamp(18px, 3vw, 44px); }
-.layout { position: relative; height: 100svh; min-height: 300px; width: min(100%, 1500px); margin: auto; }
+/* ############## */
+/* Responsive table and toolbar. */
+/* Адаптивный стол и панель инструментов. */
+/* ############## */
+
+.play-screen {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(4px, 1.4dvh, 14px);
+    padding: max(var(--gutter), env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right)) max(var(--gutter), env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left));
+}
+
+.table-toolbar {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    width: min(100%, 1400px);
+    margin-inline: auto;
+    color: var(--table-text);
+}
+
+.table-toolbar button,
+.game-controls button,
+.game-controls select,
+.center-actions button,
+.center-actions select,
+.card-actions button {
+    min-height: 44px;
+    padding: 6px 12px;
+    color: var(--ink);
+    background: var(--track);
+    border: 1px solid transparent;
+    border-radius: 9px;
+    font: inherit;
+}
+
+.table-toolbar button:hover,
+.game-controls button:hover:not(:disabled),
+.center-actions button:hover,
+.card-actions button:hover {
+    background: var(--active);
+}
+
+.table-toolbar .settings-trigger {
+    position: static;
+    color: var(--ink);
+    background: var(--track);
+}
+
+.table-phase { flex: 1 1 min(140px, 35%); font-size: clamp(12px, 2.5vw, 15px); }
+.table-toolbar .danger-zone-label { order: 1; }
+
+.table-tools {
+    display: flex;
+    gap: 6px;
+    margin-inline-start: auto;
+}
+
+.table-tools button { min-width: 44px; }
+.table-tools > button { border-radius: 50%; font-weight: 700; }
+
+.layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3.6fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(min-content, 1fr) auto auto;
+    gap: clamp(4px, 1.2dvh, 14px) clamp(4px, 1vw, 16px);
+    align-items: center;
+    flex: 1;
+    width: min(100%, 1400px);
+    margin-inline: auto;
+}
+
+.layout[data-results="true"] { flex: 0 1 auto; }
+.layout[data-results="true"] .table-middle { min-block-size: 0; }
+
+.table-middle {
+    grid-area: 2 / 2;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: clamp(4px, 1.3dvh, 14px);
+    min-block-size: clamp(95px, 19dvh, 210px);
+    min-width: 0;
+    text-align: center;
+    color: var(--table-text);
+}
+
+.center-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px 8px;
+}
+
+.center-actions:empty, .table-center:empty, .game-controls:empty { display: none; }
+
+.review-caption, .banana-status { flex-basis: 100%; font-size: .875rem; }
+
+.center-actions .primary-table-action,
+.card-actions .primary-table-action {
+    padding-inline: clamp(12px, 3vw, 24px);
+    background: var(--table-accent);
+    color: #1c382e;
+    font-weight: 700;
+}
+
+.game-controls {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: min(100%, 700px);
+    padding: clamp(6px, 1.4vw, 12px);
+    color: var(--ink);
+    background: var(--panel);
+    border-radius: 12px;
+    font-size: clamp(13px, 2vw, 15px);
+}
+
+.game-controls select { max-width: 100%; }
+.game-error { color: var(--warning); background: var(--warning-surface); border-radius: 8px; padding: 6px 10px; }
+
+.round-controls {
+    align-self: center;
+    width: min(100%, 880px);
+    max-width: 100%;
+    text-align: center;
+}
+
 .card-back {
     display: block;
     aspect-ratio: 5 / 7;
@@ -70,46 +212,71 @@ button { cursor: pointer; }
 .layout :is(.playing-card, .card-back) {
     box-shadow: inset 0 1px 1px var(--bevel), 0 1px 1px var(--edge), 0 3px 5px #071b1742, 0 10px 15px -7px #071b175c;
 }
-.hidden-hand {
-    position: absolute;
-    top: 19%;
-    --width: min(7.3vw, 10.3svh, 95px);
-    width: var(--width);
-    aspect-ratio: 5 / 7;
-}
-.hidden-hand.left { left: 25%; transform: translate(-50%, -50%) rotate(12deg); }
-.hidden-hand.right { left: 75%; transform: translate(-50%, -50%) rotate(-12deg); }
+/* Opponent hands stay within their seats. */
+/* Закрытые руки остаются в пределах мест игроков. */
+.hidden-hand { position: relative; aspect-ratio: 5 / 7; }
 .hidden-hand .card-back {
     position: absolute;
     inset: 0;
-    transform: translateX(calc(var(--offset) * 26%)) rotate(calc(var(--offset) * 4deg));
+    transform: translateX(calc(var(--offset) * 12%)) rotate(calc(var(--offset) * 2deg));
     transform-origin: 50% 90%;
-}
-.player-hand {
-    position: absolute;
-    left: 50%;
-    top: 81%;
-    transform: translate(-50%, -50%);
-    display: flex;
-    justify-content: center;
-    --gap: clamp(3px, .75vw, 12px);
-    width: min(87vw, 91svh, 790px);
-    gap: var(--gap);
-}
-.player-hand::before {
-    content: "";
-    position: absolute;
-    inset: 65% 14% -35%;
-    z-index: -1;
-    pointer-events: none;
-    background: radial-gradient(ellipse, color-mix(in srgb, var(--highlight) 24%, transparent), transparent 72%);
 }
 
 /* The slot stays under the pointer while its card lifts. */
 /* Область наведения остаётся на месте, пока карта поднимается. */
+.hand-zone {
+    grid-area: 3 / 1 / 4 / -1;
+    min-width: 0;
+    container-type: inline-size;
+    --hand-gap: clamp(3px, .7vw, 10px);
+    --card-width: min(clamp(44px, 13vw, 106px), max(44px, 16dvh));
+}
+
+.hand-rail {
+    display: flex;
+    flex-direction: column;
+    --step: min(calc(var(--card-width) + var(--hand-gap)), calc((100cqw - var(--card-width)) / max(1, var(--card-count) - 1)));
+    --rail-width: calc(var(--card-width) + (var(--card-count) - 1) * var(--step));
+    width: var(--rail-width);
+    max-width: 100%;
+    margin-inline: auto;
+}
+
+.hand-action-row {
+    position: relative;
+    order: -1;
+    width: min(100cqw, max(var(--rail-width), 290px));
+    margin-inline: auto;
+    margin-inline-start: calc((var(--rail-width) - min(100cqw, max(var(--rail-width), 290px))) / 2);
+    --action-width: min(100%, 290px);
+    --anchor: calc(50% - var(--rail-width) / 2 + var(--card-width) / 2 + var(--selected-index) * var(--step));
+}
+
+.hand-zone[data-playing="true"] .hand-action-row { min-height: 67px; }
+
+.card-actions {
+    position: absolute;
+    z-index: 2;
+    inset-block-end: 22px;
+    inset-inline-start: clamp(0px, calc(var(--anchor) - var(--action-width) / 2), calc(100% - var(--action-width)));
+    display: flex;
+    justify-content: center;
+    width: var(--action-width);
+    gap: 4px;
+    pointer-events: none;
+}
+
+.card-actions button {
+    pointer-events: auto;
+    font-size: clamp(12px, 2.4vw, 15px);
+}
+
+.player-hand { display: flex; padding-block-start: 5px; }
+
 .hand-slot {
     position: relative;
-    width: calc((100% - 6 * var(--gap)) / 7);
+    flex: 0 0 min(var(--card-width), var(--step));
+    min-width: 0;
     padding: 0;
     border: 0;
     border-radius: 8% / 5.72%;
@@ -117,17 +284,22 @@ button { cursor: pointer; }
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
 }
+
+.hand-slot:last-child { flex-basis: var(--card-width); }
+.hand-slot .playing-card { width: var(--card-width); pointer-events: none; }
+
 .hand-slot .playing-card {
     transform: var(--lift, none);
     filter: brightness(var(--brightness, 1));
     transition: transform 160ms ease-out, box-shadow 160ms ease-out, filter 160ms ease-out;
 }
 .player-hand {
-    --raised: translateY(-8%) scale(1.055);
+    --raised: translateY(-11%) scale(1.055);
     --halo: inset 0 1px 1px var(--bevel), 0 0 0 1px var(--highlight),
         0 0 16px color-mix(in srgb, var(--highlight) 52%, transparent), 0 9px 14px #0005;
 }
 .hand-slot:is([aria-pressed="true"], :focus-visible) { --lift: var(--raised); z-index: 1; }
+.hand-slot[aria-pressed="true"] { z-index: 2; }
 .hand-slot:is([aria-pressed="true"], :focus-visible) .playing-card { box-shadow: var(--halo); }
 .player-hand:has(.hand-slot:is([aria-pressed="true"], :focus-visible)) .hand-slot:not([aria-pressed="true"], :focus-visible) { --brightness: .78; }
 @media (hover: hover) and (pointer: fine) {
@@ -158,9 +330,12 @@ button { cursor: pointer; }
 .settings-trigger:hover { background: color-mix(in srgb, var(--pigment) 52%, #101010); }
 .design-settings {
     position: fixed;
-    inset: calc(var(--gutter) + 62px) calc(var(--gutter) + 12px) auto auto;
-    width: min(350px, calc(100vw - 34px));
-    max-height: calc(100dvh - var(--gutter) - 76px);
+    z-index: 3;
+    inset: max(calc(var(--gutter) + 58px), calc(env(safe-area-inset-top) + 50px)) max(var(--gutter), env(safe-area-inset-right)) auto auto;
+    width: min(350px, calc(100vw - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right))));
+    max-height: calc(100dvh - max(calc(var(--gutter) + 68px), calc(env(safe-area-inset-top) + 60px)) - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
     margin: 0;
     padding: 18px 20px 22px;
     border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
@@ -170,7 +345,7 @@ button { cursor: pointer; }
     box-shadow: 0 12px 36px #081e1945;
 }
 .design-settings header { display: flex; align-items: center; justify-content: space-between; }
-.design-settings h1 { font-size: 21px; margin: 0; letter-spacing: -.03em; }
+.design-settings h2 { font-size: 21px; margin: 0; letter-spacing: -.03em; }
 .design-settings header button { width: 36px; height: 36px; background: transparent; color: inherit; border: none; }
 .design-settings header button:hover { background: var(--track); }
 .design-choice { margin: 16px 0 0; padding: 0; border: none; min-width: 0; }
@@ -185,142 +360,31 @@ button { cursor: pointer; }
 .swatches input { position: absolute; opacity: 0; }
 .swatches span { width: 23px; height: 23px; background: var(--pigment); border: 1px solid #80808066; border-radius: 50%; }
 .swatches input:checked + span { outline: 2px solid var(--ink); outline-offset: 2px; }
-button:focus-visible, .design-choice input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
-@media (max-width: 600px) and (orientation: portrait) {
-    .hidden-hand { top: 23%; --width: 11vw; }
-    .player-hand { width: calc(100% - 2 * var(--gutter) - 14px); }
-    .settings-trigger { top: calc(var(--gutter) + 8px); right: calc(var(--gutter) + 8px); }
-}
-/* Temporary development controls. */
-/* Временное управление для разработки. */
-
-.game-controls {
-    position: absolute;
-    z-index: 2;
-    top: calc(var(--gutter) + 12px);
-    left: calc(var(--gutter) + 12px);
-
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-
-    max-width: calc(100% - 2 * var(--gutter) - 80px);
-    padding: 10px 14px;
-
-    background: var(--panel);
-    color: var(--ink);
-
-    border-radius: 12px;
-    font-size: 13px;
-}
-
-.game-controls button,
-.game-controls select {
-    font: inherit;
-    padding: 6px 12px;
-
-    color: var(--ink);
-    background: var(--track);
-
-    border: 0;
-    border-radius: 7px;
-}
-
-.game-controls button:hover {
-    background: var(--active);
-}
-
-.game-controls [role="alert"] {
-    color: #d95757;
-}
-/* Temporary multi-seat layout. */
-/* Временная раскладка мест за столом. */
-
-.hidden-hand.top {
-    left: 50%;
-    transform: translate(-50%, -50%);
-}
-
-.layout[data-player-count="4"] .hidden-hand.left {
-    left: 18%;
-    top: 28%;
-}
-
-.layout[data-player-count="4"] .hidden-hand.right {
-    left: 82%;
-    top: 28%;
-}
-
-.layout[data-player-count="4"] .hidden-hand {
-    --width: min(5.5vw, 8svh, 75px);
-}
-
-.hand-slot {
-    width: calc(
-        (100% - (var(--card-count, 7) - 1) * var(--gap))
-        / var(--card-count, 7)
-    );
-}
+button:focus-visible, select:focus-visible, .design-choice input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+.hand-slot:focus-visible { outline-color: var(--highlight); outline-offset: -2px; }
+.keyboard-help h2 { margin: 0; font-size: 18px; }
+.keyboard-help p { margin: 10px 0 0; }
 
 /* ############## */
 /* Player seats. */
 /* Места за игровым столом. */
 /* ############## */
 
-.table-layout {
-    min-height: 620px;
-}
-
 .player-seat {
-    position: absolute;
-
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
-
-    width: max-content;
-    max-width: 180px;
-
-    color: #f3f3ed;
-
-    transform: translate(-50%, -50%);
+    justify-self: center;
+    gap: 5px;
+    min-width: 0;
+    max-width: 100%;
+    color: var(--table-text);
 }
 
-.seat-top {
-    left: 50%;
-    top: 26%;
-}
-
-.seat-left {
-    left: 25%;
-    top: 26%;
-}
-
-.seat-right {
-    left: 75%;
-    top: 26%;
-}
-
-.seat-bottom {
-    left: 50%;
-    top: 93%;
-}
-
-.table-layout[data-player-count="4"] .seat-left {
-    left: 17%;
-    top: 36%;
-}
-
-.table-layout[data-player-count="4"] .seat-right {
-    left: 83%;
-    top: 36%;
-}
-
-.table-layout[data-player-count="4"] .seat-top {
-    top: 22%;
-}
+.seat-top { grid-area: 1 / 2; }
+.seat-left { grid-area: 2 / 1; }
+.seat-right { grid-area: 2 / 3; }
+.seat-bottom { grid-area: 4 / 1 / 5 / -1; }
 
 /* Player identity. */
 /* Информация об игроке. */
@@ -328,8 +392,10 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
 .seat-info {
     display: flex;
     align-items: center;
-    gap: 8px;
-
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 8px;
+    max-width: 100%;
     padding: 6px 9px;
 
     background: #0002;
@@ -370,8 +436,9 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
     display: flex;
     flex-direction: column;
     gap: 2px;
+    text-align: center;
 
-    font-size: 10px;
+    font-size: 11px;
     opacity: .8;
 }
 
@@ -380,8 +447,9 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
     gap: 10px;
 
     font-size: 10px;
-    white-space: nowrap;
-    opacity: .75;
+    flex-wrap: wrap;
+    justify-content: center;
+    opacity: .85;
 }
 
 /* Current and inactive players. */
@@ -405,51 +473,32 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
 /* Закрытые руки внутри мест игроков. */
 
 .player-seat .hidden-hand {
-    position: relative;
-    inset: auto;
-    transform: none;
-
-    --width: min(6vw, 8svh, 72px);
+    width: clamp(12px, min(4vw, 5dvh), 48px);
 }
 
-.game-table[data-table-theme="light"][data-felt="neutral"]
-.player-seat {
-    color: var(--ink);
+@media (max-width: 700px), (max-height: 500px) and (orientation: landscape) {
+    .layout {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-rows: auto minmax(min-content, 1fr) auto auto;
+    }
+
+    .seat-left { grid-row: 1; }
+    .seat-right { grid-row: 1; }
+    .table-middle { grid-column: 1 / -1; }
+    .seat-info { gap: 2px 5px; padding: 4px 6px; text-align: center; }
+    .seat-avatar { width: 26px; height: 26px; font-size: 16px; }
+    .seat-round { gap: 3px 6px; }
+    .seat-details strong { overflow-wrap: anywhere; }
+    .seat-score { font-size: 15px; }
 }
 
-@media (max-width: 600px) {
-    .player-seat {
-        max-width: 120px;
-    }
-
-    .seat-info {
-        gap: 5px;
-        padding: 5px;
-    }
-
-    .seat-avatar {
-        width: 28px;
-        height: 28px;
-        font-size: 18px;
-    }
-
-    .seat-status {
-        font-size: 9px;
-    }
-
-    .seat-round {
-        font-size: 9px;
-        gap: 5px;
-    }
-
-    .player-seat .hidden-hand {
-        --width: 9vw;
-    }
-
-    .table-layout[data-player-count="4"]
-    .player-seat .hidden-hand {
-        --width: 7vw;
-    }
+@media (max-height: 500px) and (orientation: landscape) {
+    .table-layout { row-gap: 4px; }
+    .seat-info { padding-block: 3px; }
+    .table-middle { min-block-size: 74px; }
+    .hand-zone { --card-width: clamp(44px, 16dvh, 72px); }
+    .seat-bottom { flex-direction: row; }
+    .hand-zone[data-playing="true"] .hand-action-row { min-height: 62px; }
 }
 
 /* ############## */
@@ -458,19 +507,12 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
 /* ############## */
 
 .table-center {
-    position: absolute;
-    left: 50%;
-    top: 53%;
-
-    transform: translate(-50%, -50%);
-
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 20px;
-
-    width: min(62%, 460px);
+    gap: clamp(5px, 1.5vw, 20px);
+    max-width: 100%;
 }
 
 .table-card-group {
@@ -483,8 +525,8 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
 .card-group-label {
     font-size: 11px;
     text-align: center;
-    color: #f3f3ed;
-    opacity: .8;
+    color: var(--table-text);
+    opacity: .9;
 }
 
 .game-table[data-table-theme="light"][data-felt="neutral"]
@@ -500,7 +542,7 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
 .deck-pile {
     position: relative;
 
-    width: min(15vw, 14svh, 125px);
+    width: clamp(34px, min(13vw, 14dvh), 110px);
     aspect-ratio: 5 / 7;
 }
 
@@ -514,7 +556,7 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
 }
 
 .revealed-card {
-    width: min(10vw, 10svh, 85px);
+    width: clamp(28px, min(9vw, 10dvh), 85px);
 }
 
 /* ############## */
@@ -529,7 +571,7 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
 }
 
 .talon-cards > * {
-    width: min(9vw, 9svh, 75px);
+    width: clamp(27px, min(10vw, 9dvh), 75px);
     flex-shrink: 0;
 }
 
@@ -550,7 +592,7 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
     align-items: center;
     gap: 5px;
 
-    width: min(12vw, 12svh, 105px);
+    width: clamp(34px, min(15vw, 13dvh), 105px);
 }
 
 /* ############## */
@@ -559,11 +601,6 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
 /* ############## */
 
 @media (max-width: 600px) {
-    .table-center {
-        width: 58%;
-        gap: 12px;
-    }
-
     .talon-cards {
         gap: 3px;
     }
@@ -750,26 +787,20 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
     font-size: 20px;
 }
 
-.trick-actions {
-    display: flex;
-    flex-wrap: wrap;
+.trump-label, .trump-suit {
+    display: inline-flex;
     align-items: center;
-    gap: 8px;
+    justify-content: center;
+    gap: 5px;
 }
 
-.trick-actions small {
-    width: 100%;
-}
+.trump-summary, .marriage-result, .trick-result { color: var(--ink); }
+.trump-suit { color: var(--ink); }
+.trump-suit[data-red="true"] { color: var(--table-red); }
+.trump-suit .icon { width: 1.2em; height: 1.2em; }
 
-.trick-controls button:disabled {
-    opacity: .4;
-    cursor: not-allowed;
-}
-
-/* ############## */
-/* Card availability. */
-/* Доступность карт. */
-/* ############## */
+/* Legal cards. */
+/* Допустимые карты. */
 
 .hand-slot[data-legal="false"] {
     opacity: .4;
@@ -806,26 +837,26 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
 /* Опасная зона. */
 /* ############## */
 
-.danger-zone-label {
-    color: #d95757;
-    font-size: 12px;
-    letter-spacing: .05em;
+.danger-zone-label, .rule-option[data-warning="true"] {
+    color: var(--warning);
+    background: var(--warning-surface);
+    border-radius: 8px;
 }
 
-/* ############## */
-/* Automatic game progression. */
-/* Автоматическое продвижение партии. */
-/* ############## */
+.danger-zone-label { padding: 4px 8px; font-size: 12px; }
+.rule-option[data-warning="true"] { padding-inline: 10px; }
 
 .automatic-status {
     display: flex;
     align-items: center;
     gap: 10px;
 
-    width: 100%;
-    padding: 10px 12px;
+    justify-content: center;
+    max-width: 100%;
+    padding: 4px 10px;
 
-    background: var(--track);
+    color: var(--ink);
+    background: var(--panel);
     border-radius: 10px;
 
     font-size: 12px;
@@ -866,13 +897,6 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
 /* Запись результатов раздачи. */
 /* ############## */
 
-.game-controls[data-scoring="true"] {
-    width: min(340px, calc(100% - 2 * var(--gutter) - 24px));
-    max-height: calc(100svh - 2 * var(--gutter) - 24px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-}
-
 .scoring-controls {
     display: flex;
     flex-direction: column;
@@ -899,8 +923,8 @@ button:focus-visible, .design-choice input:focus-visible + span { outline: 3px s
 }
 
 .scoring-results {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr));
     gap: 8px;
 }
 

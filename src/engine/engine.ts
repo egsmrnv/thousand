@@ -1,5 +1,5 @@
-import { RANKS, GAME_PHASES, CUT_PENALTY_LIMIT, MIN_HAND_POINTS, DRUMS_COUNT, MIN_HAND_POINTS_TWO_PLAYERS } from "./constants.ts";
-import { DEFAULT_GAME_RULES } from "./settings.ts";
+import { RANKS, GAME_PHASES, CUT_PENALTY_LIMIT, MIN_HAND_POINTS, BANANAS_COUNT, MIN_HAND_POINTS_TWO_PLAYERS } from "./constants.ts";
+import { createGameRules, DEFAULT_GAME_RULES } from "./settings.ts";
 import type { GameRules } from "./settings.ts";
 import { getRandomIndex, validateDeck, dealCards, validateDeal } from "./deck.ts";
 import type { GameState, PlayerState, CutResult } from "./types.ts";
@@ -19,10 +19,11 @@ import { getActivePlayers, applyPenalty, restartUnplayedRound, resetRoundState, 
  * @param random - Source of numbers in [0, 1). / Источник чисел от 0 включительно до 1 исключительно.
  * @returns Initial game state. / Начальное состояние игры.
 */
-export function createGame(playerCount: 2 | 3 | 4, rules: Readonly<GameRules> = DEFAULT_GAME_RULES, random: () => number = Math.random): GameState {
+export function createGame(playerCount: 2 | 3 | 4, rules: Parameters<typeof createGameRules>[0] = DEFAULT_GAME_RULES, random: () => number = Math.random): GameState {
     if (playerCount !== 2 && playerCount !== 3 && playerCount !== 4)
         throw new Error("Unsupported player count.");
 
+    const gameRules = createGameRules(rules);
     const players: PlayerState[] = [];
 
     for (let i = 0; i < playerCount; i++) {
@@ -33,13 +34,13 @@ export function createGame(playerCount: 2 | 3 | 4, rules: Readonly<GameRules> = 
             roundPoints: 0,
             tricksWon: 0,
             bolts: 0,
-            drumsRemaining: rules.enableDrums ? DRUMS_COUNT : 0,
+            bananasRemaining: gameRules.enableBananas ? BANANAS_COUNT : 0,
             barrelAttemptsUsed: 0
         });
     }
 
     const game: GameState = {
-        rules: Object.freeze({ ...rules }),
+        rules: Object.freeze(gameRules),
         players: players,
         bidding: null,
         exchange: null,
@@ -288,7 +289,7 @@ function findEligibleRedealPlayer(game: GameState, playerId: number): PlayerStat
     if (player === undefined || player.hand.length !== handSize)
         return undefined;
 
-    if (game.rules.enableDrums && player.drumsRemaining <= 0)
+    if (game.rules.enableBananas && player.bananasRemaining <= 0)
         return undefined;
 
     const nineCount = player.hand.filter(card => card.rank === RANKS.NINE).length;
@@ -314,6 +315,6 @@ export function requestRedeal(game: GameState, playerId: number): void {
 
     restartUnplayedRound(game);
 
-    if (game.rules.enableDrums)
-        player.drumsRemaining--;
+    if (game.rules.enableBananas)
+        player.bananasRemaining--;
 }

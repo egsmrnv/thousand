@@ -86,8 +86,8 @@ export function canRequestTalonRedeal(game: GameState, playerId: number): boolea
     if (player === undefined || exchange === null)
         return false;
 
-    // (!) Check the remaining drums
-    if (game.rules.enableDrums && player.drumsRemaining <= 0)
+    // (!) Check the remaining bananas
+    if (game.rules.enableBananas && player.bananasRemaining <= 0)
         return false;
 
     // (!) Only the selected talon is checked
@@ -192,9 +192,9 @@ export function requestTalonRedeal(game: GameState, playerId: number): void {
 
     restartUnplayedRound(game);
 
-    // (!) Spend one drum only after a successful redeal
-    if (game.rules.enableDrums)
-        player.drumsRemaining--;
+    // (!) Spend one banana only after a successful redeal
+    if (game.rules.enableBananas)
+        player.bananasRemaining--;
 }
 
 

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import type { ReactElement } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import type { KeyboardEvent, ReactElement } from "react";
 
 import { GAME_PHASES, getCardId } from "thousand-game";
 import type { Card } from "thousand-game";
@@ -10,7 +10,7 @@ import { useGame } from "../game/useGame.ts";
 import type { GameConfiguration, TableObservation } from "../game/types.ts";
 import type { Design } from "../DesignSettings.tsx";
 
-import { getTablePlayers } from "../game/table-model.ts";
+import { getHandInteraction, getTablePlayers } from "../game/table-model.ts";
 
 import { BiddingControls } from "../components/BiddingControls.tsx";
 import { ExchangeControls } from "../components/ExchangeControls.tsx";
@@ -60,15 +60,41 @@ export function GameScreen({ configuration, design, onDesignChange, onExit, onRe
     const { observation, error, automaticAction } = game;
     const [cutCount, setCutCount] = useState(12);
     const [selection, setSelection] = useState<CardSelection | null>(null);
+    const tableRef = useRef<HTMLElement>(null);
+    const resultsRef = useRef<HTMLHeadingElement>(null);
+
+    const handInteraction = getHandInteraction(observation);
 
     const selectedCardId = selection?.observation === observation ? selection.cardId : null;
     const selectedCard = observation.hand.find(card => getCardId(card) === selectedCardId) ?? null;
+    const canPlaySelected = handInteraction.canPlay && selectedCard !== null && (handInteraction.legalCardIds?.has(getCardId(selectedCard)) ?? true);
+    const canDeclareSelected = canPlaySelected && selectedCardId !== null && handInteraction.marriageCardIds?.has(selectedCardId);
 
     const phaseName = getPhaseName(observation.phase, language);
     const maxCutCount = observation.actions.maxCutCount;
 
     const players = getTablePlayers(observation, game.getBotId, language);
     const isHumanReviewing = observation.handReviewPlayerId === observation.playerId;
+    const humanPlayer = players.find(player => player.isHuman);
+
+    useLayoutEffect(() => {
+        if (resultsRef.current !== null)
+        {
+            resultsRef.current.focus();
+            return;
+        }
+
+        // (!) A phase change can remove the focused control.
+        // (!) Смена фазы может убрать элемент, на котором был фокус.
+        const focused = document.activeElement;
+        if (focused !== document.body && focused !== null && !focused.matches(":disabled"))
+            return;
+
+        const table = tableRef.current;
+        const action = table?.querySelector<HTMLElement>(".center-actions button:not(:disabled), .center-actions select, .game-controls button:not(:disabled), .game-controls select:not(:disabled), .next-round-button");
+        const card = handInteraction.canPlay ? table?.querySelector<HTMLElement>(".hand-slot:not(:disabled)") : null;
+        (action ?? card)?.focus();
+    }, [observation, handInteraction.canPlay]);
 
     // ##############
     // Automatic action presentation.
@@ -82,10 +108,42 @@ export function GameScreen({ configuration, design, onDesignChange, onExit, onRe
     // Выбор карты.
     // ##############
 
-    function selectCard(card: Card): void {
+    function selectCard(card: Card, keepSelected: boolean = false): void {
         const cardId = getCardId(card);
 
-        setSelection(selectedCardId === cardId ? null : { observation, cardId });
+        if (handInteraction.canSelect)
+            setSelection(selectedCardId === cardId && !keepSelected ? null : { observation, cardId });
+    }
+
+    function confirmCard(declareMarriage: boolean): void {
+        if (selectedCard !== null && canPlaySelected && (!declareMarriage || canDeclareSelected))
+            game.play(selectedCard, declareMarriage);
+    }
+
+    function handleTableKey(event: KeyboardEvent<HTMLElement>): void {
+        if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
+            return;
+
+        if (event.repeat && (event.key === "Enter" || event.key === " ") && event.target instanceof HTMLButtonElement)
+            event.preventDefault();
+
+        if (event.currentTarget.querySelector(":popover-open") !== null || selectedCard === null || (event.target instanceof HTMLElement && event.target.matches("input, select, textarea, [contenteditable]")))
+            return;
+
+        const inHand = event.target instanceof HTMLElement && event.target.closest(".hand-zone") !== null;
+
+        if (event.key === "Escape" || (event.key === "ArrowDown" && inHand))
+        {
+            event.preventDefault();
+
+            if (!event.repeat)
+            {
+                if (inHand && event.target instanceof HTMLElement && event.target.closest(".card-actions") !== null)
+                    event.currentTarget.querySelector<HTMLButtonElement>(".hand-slot[aria-pressed=true]")?.focus();
+
+                setSelection(null);
+            }
+        }
     }
 
     // ##############
@@ -146,60 +204,75 @@ export function GameScreen({ configuration, design, onDesignChange, onExit, onRe
     // ##############
 
     if (observation.phase === GAME_PHASES.FINISHED)
-        return (<GameResults observation={observation} players={players} design={design} onDesignChange={onDesignChange} onReplay={onReplay} onExit={onExit}/>);
+        return (<GameResults headingRef={resultsRef} observation={observation} players={players} design={design} onDesignChange={onDesignChange} onReplay={onReplay} onExit={onExit}/>);
 
-    return (
-        <GameTable observation={observation} getBotId={game.getBotId} design={design} onDesignChange={onDesignChange} selectedCardId={selectedCardId} onSelectCard={selectCard}>
-            <section className="game-controls" data-scoring={observation.roundResult !== null}>
-                <button type="button" onClick={exitGame}>{t("exit")}</button>
-                <div>{t("roundNumber", { number: observation.roundNumber })} · {phaseName}</div>
-
-                {observation.phase === GAME_PHASES.WAITING && (<button type="button" onClick={game.start}>{t("startGame")}</button>)}
-
-                {maxCutCount !== null && (
-                    <>
-                        <select aria-label={t("cutCount")} value={Math.min(cutCount, maxCutCount)} onChange={event => setCutCount(Number(event.target.value))}>
-                            {Array.from({ length: maxCutCount }, (_, index) => index + 1).map(count => (<option key={count} value={count}>{count}</option>))}
-                        </select>
-                        <button type="button" onClick={() => game.cut(Math.min(cutCount, maxCutCount))}>{t("cutDeck")}</button>
-                    </>
-                )}
-
-                {isHumanReviewing && (
-                    <>
-                        <span>{t("reviewHand")}</span>
-                        <button type="button" onClick={() => game.reviewHand(false)}>{t("continue")}</button>
-                        {observation.actions.canRequestRedeal && (<button type="button" onClick={() => game.reviewHand(true)}>{t("redeal")}</button>)}
-                    </>
-                )}
-
-                <BiddingControls observation={observation} players={players} onRaise={game.raise} onPass={game.pass} onChallenge={game.challenge}/>
-
-                {observation.phase === GAME_PHASES.EXCHANGING && (<ExchangeControls observation={observation} players={players} onTake={game.take} onRedeal={game.redealTalon} onExchange={game.exchange}/>)}
-
-                {(observation.phase === GAME_PHASES.CONTRACT || observation.phase === GAME_PHASES.PLAYING || observation.phase === GAME_PHASES.SCORING) && observation.roundResult === null && (<ContractControls observation={observation} players={players} onOrder={game.order} onResignation={game.reviewResignation}/>)}
-
-                <TrickControls observation={observation} players={players} selectedCard={selectedCard} onPlay={game.play}/>
-
-                <ScoringControls observation={observation} players={players} onNextRound={game.start}/>
-
-                {automaticAction !== null && (
-                    <div className="automatic-status" role="status">
-                        <span className="thinking-indicator" aria-hidden="true"><i/><i/><i/></span>
-                        <span>{getAutomaticStatus()}</span>
-                    </div>
-                )}
-
-                {error !== null && (
-                    <div className="game-error">
-                        <span role="alert">{t("gameError")}</span>
-                        <details>
-                            <summary>{t("errorDetails")}</summary>
-                            <small>{error}</small>
-                        </details>
-                    </div>
-                )}
-            </section>
-        </GameTable>
+    const toolbar = (
+        <>
+            <button type="button" onClick={exitGame}>{t("exit")}</button>
+            <div className="table-phase">{t("roundNumber", { number: observation.roundNumber })} · {phaseName}{observation.phase === GAME_PHASES.PLAYING && observation.contract !== null && (<> · {t("contract")} {observation.contract.amount}</>)}</div>
+            {handInteraction.dangerZone && (<strong className="danger-zone-label"><span aria-hidden="true">⚠</span> {t("dangerActive")}</strong>)}
+        </>
     );
+
+    const centerStatus = (
+        <>
+            <TrickControls observation={observation} players={players} style={design.style}/>
+            {automaticAction !== null && (
+                <div className="automatic-status" role="status">
+                    <span className="thinking-indicator" aria-hidden="true"><i/><i/><i/></span>
+                    <span>{getAutomaticStatus()}</span>
+                </div>
+            )}
+            {error !== null && (<div className="game-error" role="alert">{t("gameError")}</div>)}
+        </>
+    );
+
+    const centerActions = (
+        <div className="center-actions">
+            {observation.phase === GAME_PHASES.WAITING && (<button type="button" className="primary-table-action" onClick={game.start}>{t("startGame")}</button>)}
+
+            {maxCutCount !== null && (
+                <>
+                    <select aria-label={t("cutCount")} value={Math.min(cutCount, maxCutCount)} onChange={event => setCutCount(Number(event.target.value))}>
+                        {Array.from({ length: maxCutCount }, (_, index) => index + 1).map(count => (<option key={count} value={count}>{count}</option>))}
+                    </select>
+                    <button type="button" onClick={() => game.cut(Math.min(cutCount, maxCutCount))}>{t("cutDeck")}</button>
+                </>
+            )}
+
+            {isHumanReviewing && (
+                <>
+                    <span className="review-caption">{t("reviewHand")}</span>
+                    <button type="button" className="primary-table-action" onClick={() => game.reviewHand(false)}>{t("continue")}</button>
+                    {observation.actions.canRequestRedeal && (<button type="button" onClick={() => game.reviewHand(true)}>{t("redeal")}</button>)}
+                    {observation.rules.allowRedeal && observation.rules.enableBananas && (<span className="banana-status"><span aria-hidden="true">🍌</span> {t("bananasRemaining")} · {humanPlayer?.bananasRemaining ?? 0}</span>)}
+                </>
+            )}
+        </div>
+    );
+
+    const secondaryActions = (
+        <div className="game-controls">
+            <BiddingControls observation={observation} players={players} onRaise={game.raise} onPass={game.pass} onChallenge={game.challenge}/>
+
+            {observation.phase === GAME_PHASES.EXCHANGING && (<ExchangeControls observation={observation} players={players} onTake={game.take} onRedeal={game.redealTalon} onExchange={game.exchange}/>)}
+
+            {(observation.phase === GAME_PHASES.CONTRACT || observation.resignationPlayerId === observation.playerId || (observation.contract?.resigned && observation.roundResult === null)) && (<ContractControls observation={observation} players={players} onOrder={game.order} onResignation={game.reviewResignation}/>)}
+        </div>
+    );
+
+    const cardActions = canPlaySelected && (
+        <div className="card-actions">
+            <button type="button" className="primary-table-action" onClick={() => confirmCard(false)}>{t("playCard")}</button>
+            {canDeclareSelected && (<button type="button" onClick={() => confirmCard(true)}>{t("declareMarriage")}</button>)}
+        </div>
+    );
+
+    const roundResults = observation.roundResult !== null && (
+        <div className="game-controls round-controls">
+            <ScoringControls observation={observation} players={players} onNextRound={game.start}/>
+        </div>
+    );
+
+    return (<GameTable observation={observation} players={players} tableRef={tableRef} handInteraction={handInteraction} design={design} onDesignChange={onDesignChange} selectedCardId={selectedCardId} onSelectCard={selectCard} onConfirmCard={confirmCard} onKeyDown={handleTableKey} toolbar={toolbar} centerStatus={centerStatus} centerActions={centerActions} secondaryActions={secondaryActions} cardActions={cardActions} roundResults={roundResults}/>);
 }

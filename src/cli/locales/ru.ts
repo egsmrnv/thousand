@@ -70,7 +70,7 @@ export const ru = {
     cutDone: "Колода снята.",
     cutAgain: "Колода перемешана. Снимите ещё раз.",
     dealerChanged: "Сдающий сменился.",
-    drums: (count: number) => `Осталось барабанов: ${count}`,
+    bananas: (count: number) => `Осталось бананов: ${count}`,
     redeal: "2. Запросить пересдачу",
     handReview: "ПРОСМОТР РУКИ",
     handRedeal: (player: string) => `${player} запросил пересдачу.`,
@@ -219,7 +219,7 @@ export const ru = {
         allowBidBluff: "Блеф в торгах",
         enableScoreReset: "Самосвал (±555)",
         enableBolts: "Болты",
-        enableDrums: "Барабаны",
+        enableBananas: "Бананы",
         alwaysRevealTalon: "Всегда показывать прикуп",
         enableDangerZone: "Опасная зона"
     },

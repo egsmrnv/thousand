@@ -1,9 +1,6 @@
-import type { ReactElement, ReactNode } from "react";
+import type { KeyboardEvent, ReactElement, ReactNode, Ref } from "react";
 
-import { GAME_PHASES, getCardId } from "thousand-game";
 import type { Card } from "thousand-game";
-
-import type { BotId } from "../bots/index.ts";
 
 import { DesignSettings } from "./DesignSettings.tsx";
 import type { Design } from "./DesignSettings.tsx";
@@ -12,7 +9,7 @@ import { PlayerSeat } from "./components/PlayerSeat.tsx";
 import { HiddenHand, PlayerHand } from "./components/CardComponents.tsx";
 import { TableCards } from "./components/TableCards.tsx";
 
-import { getTablePlayers } from "./game/table-model.ts";
+import type { getHandInteraction, TablePlayer } from "./game/table-model.ts";
 import type { TableObservation } from "./game/types.ts";
 
 import { useTranslation } from "./locale-context.ts";
@@ -26,15 +23,23 @@ import "./table.css";
 
 type GameTableProps = {
     readonly observation: TableObservation;
-    readonly getBotId: (playerId: number) => BotId | undefined;
+    readonly players: readonly TablePlayer[];
+    readonly tableRef: Ref<HTMLElement>;
+    readonly handInteraction: ReturnType<typeof getHandInteraction>;
 
     readonly design: Design;
     readonly onDesignChange: (design: Design) => void;
 
     readonly selectedCardId: number | null;
-    readonly onSelectCard: (card: Card) => void;
-
-    readonly children?: ReactNode;
+    readonly onSelectCard: (card: Card, keepSelected?: boolean) => void;
+    readonly onConfirmCard: (declareMarriage: boolean) => void;
+    readonly onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
+    readonly toolbar: ReactNode;
+    readonly centerStatus: ReactNode;
+    readonly centerActions: ReactNode;
+    readonly secondaryActions: ReactNode;
+    readonly cardActions: ReactNode;
+    readonly roundResults: ReactNode;
 };
 
 // ##############
@@ -42,26 +47,38 @@ type GameTableProps = {
 // Игровой стол.
 // ##############
 
-export function GameTable({ observation, getBotId, design, onDesignChange, selectedCardId, onSelectCard, children }: GameTableProps): ReactElement {
-    const { language, t } = useTranslation();
-
-    const players = getTablePlayers(observation, getBotId, language);
-    const isPlaying = observation.phase === GAME_PHASES.PLAYING;
-    const isHumanTurn = isPlaying && observation.currentPlayerId === observation.playerId;
-    const canPlay = isHumanTurn && observation.resignationPlayerId === null && observation.lastTrick === null;
-
-    const dangerZone = observation.rules.enablePenalties && observation.rules.enableDangerZone;
-    const legalCardIds = canPlay && !dangerZone ? new Set(observation.actions.legalMoves.map(getCardId)) : null;
+export function GameTable({ observation, players, tableRef, handInteraction, design, onDesignChange, selectedCardId, onSelectCard, onConfirmCard, onKeyDown, toolbar, centerStatus, centerActions, secondaryActions, cardActions, roundResults }: GameTableProps): ReactElement {
+    const { t } = useTranslation();
 
     return (
-        <main className="game-table" data-table-theme={design.theme} data-felt={design.felt} aria-label={t("gameTable")}>
-            <div className="layout table-layout" data-theme={design.deck === "auto" ? design.theme : design.deck} data-player-count={players.length}>
+        <main ref={tableRef} className="game-table play-screen" data-table-theme={design.theme} data-felt={design.felt} aria-label={t("gameTable")} onKeyDown={onKeyDown}>
+            <header className="table-toolbar">
+                {toolbar}
+                <div className="table-tools">
+                    <button type="button" popoverTarget="keyboard-help" aria-label={t("keyboardHelp")} title={t("keyboardHelp")}>?</button>
+                    <DesignSettings design={design} onChange={onDesignChange}/>
+                </div>
+            </header>
+            <section popover="auto" id="keyboard-help" className="design-settings keyboard-help" aria-labelledby="keyboard-help-title">
+                <header>
+                    <h2 id="keyboard-help-title">{t("keyboardHelp")}</h2>
+                    <button type="button" popoverTarget="keyboard-help" popoverTargetAction="hide" aria-label={t("closeSettings")}>×</button>
+                </header>
+                <p>{t("keyboardNavigation")}</p>
+                <p>{t("keyboardHand")}</p>
+                <p>{t("keyboardEscape")}</p>
+            </section>
+            <div className="layout table-layout" data-results={observation.roundResult !== null} data-theme={design.deck === "auto" ? design.theme : design.deck} data-player-count={players.length}>
                 {players.map(player => (<PlayerSeat key={player.playerId} player={player}>{!player.isHuman && player.handSize > 0 && (<HiddenHand count={player.handSize}/>)}</PlayerSeat>))}
-                <TableCards observation={observation} players={players} style={design.style}/>
-                <PlayerHand cards={observation.hand} style={design.style} selectedCardId={selectedCardId} legalCardIds={legalCardIds} canSelect={!isPlaying || canPlay} onSelect={onSelectCard}/>
+                <div className="table-middle">
+                    {centerStatus}
+                    {centerActions}
+                    <TableCards observation={observation} players={players} style={design.style}/>
+                    {secondaryActions}
+                </div>
+                <PlayerHand cards={observation.hand} style={design.style} selectedCardId={selectedCardId} legalCardIds={handInteraction.legalCardIds} canSelect={handInteraction.canSelect} canPlay={handInteraction.canPlay} onSelect={onSelectCard} onConfirm={onConfirmCard}>{cardActions}</PlayerHand>
             </div>
-            {children}
-            <DesignSettings design={design} onChange={onDesignChange}/>
+            {roundResults}
         </main>
     );
 }

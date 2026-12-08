@@ -84,7 +84,7 @@ export type PublicPlayerState = {
     readonly tricksWon: number;
 
     readonly bolts: number;
-    readonly drumsRemaining: number;
+    readonly bananasRemaining: number;
     readonly barrelAttemptsUsed: number;
 };
 

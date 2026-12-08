@@ -425,7 +425,7 @@ test("a weak available exchange plan may trigger a redeal", () => {
     );
 });
 
-test("the last drum is preserved for a sufficiently playable hand", () => {
+test("the last banana is preserved for a sufficiently playable hand", () => {
     const game = createExchangeGame();
 
     const original = observe(game);
@@ -435,12 +435,12 @@ test("the last drum is preserved for a sufficiently playable hand", () => {
 
         rules: {
             ...original.rules,
-            enableDrums: true
+            enableBananas: true
         },
 
         players: original.players.map(player =>
             player.playerId === original.playerId
-                ? { ...player, drumsRemaining: 1 }
+                ? { ...player, bananasRemaining: 1 }
                 : player
         ),
 

@@ -95,8 +95,8 @@ async function handleDealing(input: CLIInput, game: GameState): Promise<boolean>
         renderHDR();
         renderHand(player, game);
 
-        if (game.rules.enableDrums)
-            renderTXT(messages.drums(player.drumsRemaining));
+        if (game.rules.enableBananas)
+            renderTXT(messages.bananas(player.bananasRemaining));
 
         const options = [messages.continueOption];
         const choices = ["1"];

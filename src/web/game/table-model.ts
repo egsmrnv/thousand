@@ -1,7 +1,7 @@
 import type { TableObservation } from "./types.ts";
 import { getBotProfile } from "../../bots/index.ts";
 import type { BotId, PublicPlayerState } from "../../bots/index.ts";
-import { GAME_PHASES } from "thousand-game";
+import { GAME_PHASES, getCardId } from "thousand-game";
 
 import { DEFAULT_LANGUAGE, translate } from "../i18n.ts";
 import type { Language } from "../i18n.ts";
@@ -64,4 +64,23 @@ export function getTablePlayers(observation: TableObservation, getBotId: (player
             hasPassed: observation.phase === GAME_PHASES.BIDDING && (observation.bidding?.passedPlayerIds.includes(player.playerId) ?? false),
         };
     });
+}
+
+// ##############
+// Hand interaction from the current observation.
+// Взаимодействие с рукой по текущему наблюдению.
+// ##############
+
+export function getHandInteraction(observation: TableObservation) {
+    const isPlaying = observation.phase === GAME_PHASES.PLAYING;
+    const canPlay = isPlaying && observation.currentPlayerId === observation.playerId && observation.resignationPlayerId === null && observation.lastTrick === null;
+    const dangerZone = observation.rules.enablePenalties && observation.rules.enableDangerZone;
+
+    return {
+        canSelect: !isPlaying || canPlay,
+        canPlay,
+        dangerZone,
+        legalCardIds: canPlay && !dangerZone ? new Set(observation.actions.legalMoves.map(getCardId)) : null,
+        marriageCardIds: canPlay ? new Set(observation.actions.marriageMoves.map(getCardId)) : null
+    };
 }

@@ -125,10 +125,10 @@ export const CUT_PENALTY_LIMIT = 3;
 export const BOLT_PENALTY_LIMIT = 3;
 
 /**
- * Количество барабанов за игру у игрока.
- * Start number of drums per player per game.
+ * Количество бананов за игру у игрока.
+ * Start number of bananas per player per game.
 */
-export const DRUMS_COUNT = 3;
+export const BANANAS_COUNT = 3;
 
 /**
  * Минимальное количество очков в руке, чтобы не было пересдачи по очкам.

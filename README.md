@@ -25,15 +25,17 @@ Pass the terminal to the named player before pressing Enter to view their hand. 
 
 ### Browser table
 
-Run `npm ci` and `npm run web`, then open the local URL printed in the terminal. The browser client includes a main menu and a local game session. Players can start a new game against two computer opponents, cut the deck and deal cards using the TypeScript game engine.
+Run `npm ci` and `npm run web`, then open the local URL printed in the terminal. The browser client supports complete local games for two, three or four players against computer opponents. New games default to four players. The setup screen shows the initial hands, talons and whether the dealer sits out.
 
-The interface supports light and dark themes, felt colors, independent deck themes and outline or filled suits. Design preferences are shared between screens and stored in the browser.
+The table adapts to portrait and landscape screens. Turn, hand-review and talon actions appear next to the relevant cards. For a trick, select a card and confirm it above your hand. A warning label identifies active DangerZone.
 
-The browser client supports two-, three- and four-player games against computer opponents, configurable rules, deck cutting, dealing, hand reviews, bidding, bid challenges, talon selection, card exchange, final contracts and resignation.
+Use Tab and Shift+Tab to reach controls and Enter or Space to activate them. In your hand, use ←/→ to move focus, ↑ to select, ↓ or Escape to clear the selection, Enter to play a selected card, and M to declare an available marriage. Open **Keyboard controls** on the table for a quick reference.
 
-The browser client supports Russian and English localization. The interface language can be changed during a game without resetting the current session.
+The Russian and English interfaces share the same session. Language, speed and design settings can change during a game. Light and dark table themes, felt colors, independent deck themes and outline or filled suits are stored in the browser.
 
 The [development card studio](./tools/card-studio) runs separately with `npm run web:studio`. It previews 24-, 36- and 52-card decks and custom ranks and suits using the shared [PlayingCard component](./src/web/PlayingCard.tsx) and [local icons and font](./src/web/public/assets). Only the table ships with `npm run build:web`.
+
+With the web and studio servers running, `npm run test:web:browser` checks the responsive layout, settings, mouse and touch interaction in Chromium. Pass `-- full` to play complete keyboard-driven games at all three table sizes. The script uses a separately installed Playwright and Chromium. If Playwright is installed outside the project, set `THOUSAND_PLAYWRIGHT` to its `index.mjs` path.
 
 ### How a game works
 
@@ -55,7 +57,7 @@ The engine plays a full game from the first deal through victory on the barrel. 
 - The winner uses `takeTalon()` to take the talon or choose one of two in a two-player game. `getVisibleTalon()` applies the auction’s visibility rule or the `alwaysRevealTalon` setting. At a four-player table, the engine saves the original talon value for the dealer’s later scoring.
 - With redeals enabled, the winner can use `requestTalonRedeal()` after taking a talon worth fewer than five card points. If play continues, the winner uses `exchangeCards()` to give one card to each active opponent and advance to `CONTRACT`.
 - `getMinContract()` and `getMaxContract()` determine the final contract range after the exchange, including the barrel minimum and the winning bid. `canDeclareContract()` validates the amount in steps of five; `declareContract()` stores it separately from the auction bid and advances to `PLAYING`, with the winner leading the first trick. `canResignContract()` and `resignContract()` allow resignation before the first card is played, except on the barrel. Resignation moves the deal to `SCORING` without playing tricks.
-- With `createGameRules({ enableDrums: true })`, each player starts with three drums. A successful redeal request based on either the hand or the talon spends one drum. The option is off by default. [Redeal rules (in Russian)](./RULES.md#41-барабаны)
+- With `createGameRules({ enableBananas: true })`, each player starts with three bananas. A successful redeal request based on either the hand or the talon spends one banana. The option is off by default. [Redeal rules (in Russian)](./RULES.md#41-бананы)
 - `getPlayerLegalMoves()` and `canPlayCard()` check moves against the current game state. `canDeclareMarriageOnPlay()` checks the right to declare a marriage, and `playCard()` applies the move, updates trump and marriage points when applicable, and completes tricks. The last trick moves the deal to `SCORING`; in a two-player game its winner also receives the remaining talon's card points.
 - With both `enablePenalties` and `enableDangerZone` enabled, an illegal attempt to play a card from the current active player's own hand incurs a standard penalty, cancels the deal and passes the deal to the next dealer. Ordinary illegal moves are rejected without scoring; network replay and stale-command protection belong to the future multiplayer layer.
 - `calculateRoundScores()` computes contract success or failure from unrounded points, opponent and resignation payouts, the four-player dealer's original talon value, rounding, bolts and exact ±555 score resets. It does not modify the game state.
@@ -178,17 +180,17 @@ npm run cli
 
 ### Игровой стол в браузере
 
-Выполните `npm ci` и `npm run web`, затем откройте локальный адрес из терминала. Браузерный клиент содержит главное меню и локальную игровую сессию. Можно начать новую партию против двух компьютерных соперников, снять колоду и раздать карты с помощью игрового движка на TypeScript.
+Выполните `npm ci` и `npm run web`, затем откройте локальный адрес из терминала. В браузере можно сыграть полную партию с компьютером за столом на двоих, троих или четверых. По умолчанию выбраны четыре игрока. На экране настройки видно, кому раздают карты, сколько прикупов и пропускает ли сдающий розыгрыш.
 
-Интерфейс поддерживает светлую и тёмную темы, цвета сукна, независимую тему колоды, контурные и залитые масти. Настройки оформления являются общими для всех экранов и сохраняются в браузере.
+Стол поддерживает портретную и альбомную ориентации. Действия начала партии, проверки руки и получения прикупа находятся в центре. Чтобы сыграть карту, выберите её и подтвердите ход кнопкой над рукой. Активный DangerZone отмечен предупреждающей плашкой.
 
-Браузерный клиент поддерживает партии на двух, трёх и четырёх игроков с компьютерными соперниками, договорные правила, снятие и раздачу карт, проверку рук, торговлю, оспаривание ставок, получение прикупа, обмен картами, окончательный заказ и роспись.
+Tab и Shift+Tab перемещают фокус, Enter и пробел активируют кнопки. В руке ←/→ перемещают фокус, ↑ выбирает карту, ↓ или Esc снимает выбор, Enter подтверждает ход, M объявляет доступный марьяж. Памятка **Управление с клавиатуры** открывается на столе.
 
-Браузерный клиент поддерживает русский и английский языки.
-Язык интерфейса можно изменить непосредственно во время
-партии без сброса игрового состояния.
+Русский и английский языки, скорость и оформление можно переключать во время партии. Светлая и тёмная темы, цвет сукна, независимая тема колоды и стиль мастей сохраняются в браузере.
 
 [Технический конструктор карт](./tools/card-studio) запускается отдельно командой `npm run web:studio`. В нём можно посмотреть колоды на 24, 36 и 52 карты и ввести свой ранг и масть. Конструктор использует общий [компонент PlayingCard](./src/web/PlayingCard.tsx) и [локальные иконки и шрифт](./src/web/public/assets). Команда `npm run build:web` собирает только игровой стол.
+
+При запущенных игровом сервере и конструкторе команда `npm run test:web:browser` проверяет раскладку, настройки, мышь и касания в Chromium. Аргумент `-- full` запускает полные партии с клавиатуры для трёх размеров стола. Для скрипта нужны отдельно установленные Playwright и Chromium. Если Playwright установлен вне проекта, укажите путь к его `index.mjs` в `THOUSAND_PLAYWRIGHT`.
 
 ### Как проходит партия
 
@@ -210,7 +212,7 @@ npm run cli
 - Победитель торгов получает прикуп через `takeTalon()`, а вдвоём выбирает один из двух. `getVisibleTalon()` учитывает ход торгов и настройку `alwaysRevealTalon`. Вчетвером движок сохраняет исходную стоимость прикупа для последующего начисления сдающему.
 - При включённых пересдачах победитель может вызвать `requestTalonRedeal()` после получения прикупа стоимостью меньше пяти карточных очков. Если раздача продолжается, победитель передаёт по одной карте каждому активному сопернику через `exchangeCards()`. Движок переходит в `CONTRACT`.
 - `getMinContract()` и `getMaxContract()` определяют границы окончательного заказа после обмена с учётом бочки и выигранной ставки. `canDeclareContract()` проверяет заказ, кратный пяти; `declareContract()` сохраняет его отдельно от ставки торгов и переводит игру в `PLAYING`, оставляя первый ход заказчику. `canResignContract()` и `resignContract()` разрешают роспись до первого сыгранного хода, кроме заказчика на бочке. Роспись переводит раздачу в `SCORING` без розыгрыша взяток.
-- При `createGameRules({ enableDrums: true })` у каждого игрока по три барабана на партию. Успешная пересдача по руке или прикупу расходует один барабан. По умолчанию опция выключена. [Правила пересдачи](./RULES.md#41-барабаны)
+- При `createGameRules({ enableBananas: true })` у каждого игрока по три банана на партию. Успешная пересдача по руке или прикупу расходует один банан. По умолчанию опция выключена. [Правила пересдачи](./RULES.md#41-бананы)
 - `getPlayerLegalMoves()` и `canPlayCard()` проверяют допустимость хода с учётом состояния партии. `canDeclareMarriageOnPlay()` проверяет право объявить марьяж, а `playCard()` выполняет ход, при необходимости обновляет козырь и очки за марьяж, завершает взятки. После последней взятки раздача переходит в `SCORING`; вдвоём её победитель также получает карточные очки оставшегося прикупа.
 - При включённых `enablePenalties` и `enableDangerZone` попытка текущего активного игрока сыграть недопустимую карту из собственной руки ведёт к обычному штрафу, отмене раздачи и смене сдающего. В обычном режиме недопустимый ход блокируется без начислений. Защита от повторных и устаревших сетевых команд относится к будущему мультиплееру.
 - `calculateRoundScores()` рассчитывает выполнение контракта по неокруглённым очкам, начисления соперникам, выплаты при росписи, очки исходного прикупа сдающему вчетвером, округление, болты и самосвал при точном попадании в ±555. Состояние партии при этом не изменяется.

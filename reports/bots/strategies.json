@@ -14,7 +14,7 @@
     "allowBidBluff": true,
     "enableScoreReset": true,
     "enableBolts": true,
-    "enableDrums": false,
+    "enableBananas": false,
     "alwaysRevealTalon": false,
     "enableDangerZone": false
   },

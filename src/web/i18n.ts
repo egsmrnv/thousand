@@ -122,6 +122,11 @@ export const MESSAGES = {
     hiddenCards: { ru: "Закрытые карты: {count}", en: "Hidden cards: {count}" },
     deck: { ru: "Колода", en: "Deck" },
     cardCount: { ru: "{label}: {count} карт", en: "{label}: {count} cards" },
+    tableDistribution: { ru: "Распределение карт", en: "Card distribution" },
+    activeDistribution: { ru: "Играют {players} · по {cards} карт", en: "{players} active players · {cards} cards each" },
+    dealerDistribution: { ru: "Сдающий вне розыгрыша · получает очки прикупа", en: "Dealer sits out · scores the talon" },
+    talonDistribution: { ru: "Общий прикуп · {cards} карты", en: "Shared talon · {cards} cards" },
+    twoTalonDistribution: { ru: "Два закрытых прикупа · по {cards} карты", en: "Two face-down talons · {cards} cards each" },
     yourHand: { ru: "Ваша рука", en: "Your hand" },
     tableCenter: { ru: "Карты в центре стола", en: "Cards on the table" },
     currentTrick: { ru: "Текущая взятка", en: "Current trick" },
@@ -186,8 +191,13 @@ export const MESSAGES = {
     // Trick play. / Розыгрыш взяток.
 
     trickPlay: { ru: "Розыгрыш взятки", en: "Trick play" },
+    keyboardHelp: { ru: "Управление с клавиатуры", en: "Keyboard controls" },
+    keyboardNavigation: { ru: "Tab и Shift+Tab — переход между элементами. Enter и пробел активируют кнопки. В списках и переключателях работают стрелки.", en: "Tab and Shift+Tab move between controls. Enter and Space activate buttons. Arrow keys work in lists and radio groups." },
+    keyboardHand: { ru: "В руке ← и → перемещают фокус. ↑ выбирает карту, ↓ и Esc снимают выбор. Enter подтверждает выбранную карту, M объявляет доступный марьяж.", en: "In your hand, ← and → move focus. ↑ selects a card, ↓ and Esc clear the selection. Enter plays the selected card and M declares an available marriage." },
+    keyboardEscape: { ru: "Esc закрывает настройки или эту справку.", en: "Esc closes settings or this help." },
+    dangerActive: { ru: "DangerZone включён", en: "DangerZone active" },
     noTrump: { ru: "Козыря нет", en: "No trump" },
-    trump: { ru: "Козырь: {suit}", en: "Trump: {suit}" },
+    trumpLabel: { ru: "Козырь", en: "Trump" },
     trumpOwner: { ru: "Владелец: {name}", en: "Owner: {name}" },
     aceMarriage: { ru: "Тузовый марьяж", en: "Ace marriage" },
     suitMarriage: { ru: "Марьяж: {suit}", en: "Marriage: {suit}" },
@@ -224,7 +234,7 @@ export const MESSAGES = {
     boltPenalty: { ru: "Штраф за болты", en: "Bolt penalty" },
     resetAfterBolt: { ru: "Самосвал после штрафа", en: "Score reset after penalty" },
     barrelDelta: { ru: "Корректировка бочки", en: "Barrel adjustment" },
-    drumsRemaining: { ru: "Осталось барабанов", en: "Drums remaining" },
+    bananasRemaining: { ru: "Осталось бананов", en: "Bananas remaining" },
     staysOnBarrel: { ru: "Остаётся на бочке", en: "Remains on the barrel" },
     fellOffBarrel: { ru: "Слёт с бочки", en: "Fell off the barrel" },
     enteredBarrel: { ru: "Попадание на бочку", en: "Entered the barrel" },
@@ -258,8 +268,7 @@ export const MESSAGES = {
 
     // Errors. / Ошибки.
 
-    gameError: { ru: "Ошибка игрового действия", en: "Game action error" },
-    errorDetails: { ru: "Технические подробности", en: "Technical details" }
+    gameError: { ru: "Ошибка игрового действия", en: "Game action error" }
 } satisfies Record<string, LocalizedText>;
 
 // ##############
@@ -344,8 +353,8 @@ export const RULE_OPTIONS: Record<keyof GameRules, RuleOption> = {
         label: { ru: "Болты", en: "Bolts" },
         description: { ru: "Учитывать раздачи без единой взятки.", en: "Track rounds in which a player wins no tricks." }
     },
-    enableDrums: {
-        label: { ru: "Барабаны", en: "Drums" },
+    enableBananas: {
+        label: { ru: "Бананы", en: "Bananas" },
         description: { ru: "Ограничить количество разрешённых пересдач.", en: "Limit the number of permitted redeals." },
         requires: "allowRedeal"
     },

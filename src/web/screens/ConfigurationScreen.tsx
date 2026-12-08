@@ -5,6 +5,7 @@ import type { GameRules } from "thousand-game";
 
 import { DesignSettings } from "../DesignSettings.tsx";
 import type { Design } from "../DesignSettings.tsx";
+import { TABLE_DISTRIBUTION } from "../game/types.ts";
 import type { GameSetup } from "../game/types.ts";
 
 import { RULE_OPTIONS } from "../i18n.ts";
@@ -21,7 +22,6 @@ import "./setup.css";
 
 const RULE_KEYS = Object.keys(RULE_OPTIONS) as (keyof GameRules)[];
 const PLAYER_COUNTS = [2, 3, 4] as const;
-
 // ##############
 // Configuration screen properties.
 // Свойства экрана настроек.
@@ -45,6 +45,7 @@ type ConfigurationScreenProps = {
 
 export function ConfigurationScreen({ setup, design, onDesignChange, onChange, onContinue, onBack }: ConfigurationScreenProps): ReactElement {
     const { language, t } = useTranslation();
+    const distribution = TABLE_DISTRIBUTION[setup.playerCount];
 
     function changeRule(key: keyof GameRules): void {
         onChange({ ...setup, rules: { ...setup.rules, [key]: !setup.rules[key] } });
@@ -59,7 +60,7 @@ export function ConfigurationScreen({ setup, design, onDesignChange, onChange, o
             <section className="setup-panel">
 
                 <header className="setup-header">
-                    <h1>{t("newGame")}</h1>
+                    <h1 tabIndex={-1}>{t("newGame")}</h1>
                     <p>{t("configureRules")}</p>
                 </header>
 
@@ -74,6 +75,11 @@ export function ConfigurationScreen({ setup, design, onDesignChange, onChange, o
                             </label>
                         ))}
                     </div>
+                    <ul className="table-distribution" aria-live="polite" aria-label={t("tableDistribution")}>
+                        <li><span aria-hidden="true">{"● ".repeat(distribution.active)}</span>{t("activeDistribution", { players: distribution.active, cards: distribution.hand })}</li>
+                        {distribution.dealer && (<li><span aria-hidden="true">◇</span>{t("dealerDistribution")}</li>)}
+                        <li><span aria-hidden="true">{"▣ ".repeat(distribution.talons)}</span>{t(distribution.talons === 2 ? "twoTalonDistribution" : "talonDistribution", { cards: distribution.talonSize })}</li>
+                    </ul>
                 </fieldset>
 
                 <fieldset className="setup-group">
@@ -84,9 +90,9 @@ export function ConfigurationScreen({ setup, design, onDesignChange, onChange, o
                         const disabled = option.requires !== undefined && !setup.rules[option.requires];
 
                         return (
-                            <label key={key} className="rule-option">
+                            <label key={key} className="rule-option" data-warning={key === "enableDangerZone"}>
                                 <div className="rule-description">
-                                    <strong>{option.label[language]}</strong>
+                                    <strong>{key === "enableDangerZone" && (<span aria-hidden="true">⚠ </span>)}{option.label[language]}</strong>
                                     <small>{option.description[language]}</small>
                                     {disabled && option.requires !== undefined && (<small>{t("ruleRequires", { rule: RULE_OPTIONS[option.requires].label[language] })}</small>)}
                                 </div>

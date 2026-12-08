@@ -69,7 +69,7 @@ export const en = {
     cutDone: "Successful cut.",
     cutAgain: "The deck was shuffled. Cut again.",
     dealerChanged: "The dealer has changed.",
-    drums: (count: number) => `Drums remaining: ${count}`,
+    bananas: (count: number) => `Bananas remaining: ${count}`,
     redeal: "2. Request redeal",
     handReview: "HAND REVIEW",
     handRedeal: (player: string) => `${player} requested a redeal.`,
@@ -218,7 +218,7 @@ export const en = {
         allowBidBluff: "Bidding bluff",
         enableScoreReset: "Score reset (+/-555)",
         enableBolts: "Bolts",
-        enableDrums: "Drums",
+        enableBananas: "Bananas",
         alwaysRevealTalon: "Always reveal talon",
         enableDangerZone: "DangerZone"
     },

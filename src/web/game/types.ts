@@ -130,6 +130,14 @@ export type GameController = {
 // Настройки будущей партии.
 // ##############
 
+export const DEFAULT_PLAYER_COUNT = 4;
+
+export const TABLE_DISTRIBUTION = {
+    2: { active: 2, dealer: false, hand: 10, talons: 2, talonSize: 2 },
+    3: { active: 3, dealer: false, hand: 7, talons: 1, talonSize: 3 },
+    4: { active: 3, dealer: true, hand: 7, talons: 1, talonSize: 3 }
+} as const;
+
 export type GameSetup = {
     readonly playerCount: 2 | 3 | 4;
     readonly rules: Readonly<GameRules>;

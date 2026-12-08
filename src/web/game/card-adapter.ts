@@ -35,6 +35,10 @@ const VISUAL_RANKS: Record<Rank, string> = {
     [RANKS.NINE]: "9"
 };
 
+export function toVisualSuit(suit: Suit, language: Language = DEFAULT_LANGUAGE): VisualSuit {
+    return { ...VISUAL_SUITS[suit], name: translate(language, SUIT_KEYS[suit]) };
+}
+
 /**
  * Converts an engine card into its localized visual representation.
  * Преобразует карту движка в локализованное визуальное представление.
@@ -42,9 +46,6 @@ const VISUAL_RANKS: Record<Rank, string> = {
 export function toCardFace(card: Card, language: Language = DEFAULT_LANGUAGE): CardFace {
     return {
         rank: VISUAL_RANKS[card.rank],
-        suit: {
-            ...VISUAL_SUITS[card.suit],
-            name: translate(language, SUIT_KEYS[card.suit])
-        }
+        suit: toVisualSuit(card.suit, language)
     };
 }

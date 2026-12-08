@@ -8,7 +8,8 @@ import { createGameController } from "../src/web/game/controller.ts";
 import { getAutomaticAction, getAutomaticDelay, runAutomaticAction } from "../src/web/game/automation.ts";
 
 import { getGameStatistics } from "../src/web/game/results-model.ts";
-import { getTablePlayers } from "../src/web/game/table-model.ts";
+import { DEFAULT_PLAYER_COUNT, TABLE_DISTRIBUTION } from "../src/web/game/types.ts";
+import { getHandInteraction, getTablePlayers } from "../src/web/game/table-model.ts";
 
 // ##############
 // Browser game controller tests.
@@ -241,7 +242,7 @@ test("Browser controller accepts custom rules", () => {
         opponents: ["virgo", "leo"],
         rules: {
             allowAceMarriage: false,
-            enableDrums: true,
+            enableBananas: true,
             allowBidBluff: true
         }
     });
@@ -249,7 +250,7 @@ test("Browser controller accepts custom rules", () => {
     const observation = controller.getObservation();
 
     assert.equal(observation.rules.allowAceMarriage, false);
-    assert.equal(observation.rules.enableDrums, true);
+    assert.equal(observation.rules.enableBananas, true);
     assert.equal(observation.rules.allowBidBluff, true);
 
     assert.equal(controller.getBotId(1), "virgo");
@@ -1781,4 +1782,43 @@ test("Game speed calculation does not modify game state", () => {
     getAutomaticDelay("play", before, "fast");
 
     assert.deepEqual(controller.getObservation(), before);
+});
+
+test("Browser setup defaults to four and describes the hands and talons that are actually dealt", () => {
+    assert.equal(DEFAULT_PLAYER_COUNT, 4);
+
+    for (const playerCount of [2, 3, 4]) {
+        const controller = createExchangeController(playerCount);
+        const observation = controller.getObservation();
+        const summary = TABLE_DISTRIBUTION[playerCount];
+
+        assert.equal(observation.players.filter(player => player.handSize === summary.hand).length, summary.active);
+        assert.equal(observation.players.some(player => player.handSize === 0), summary.dealer);
+        assert.deepEqual(observation.talonCounts.filter(Boolean), Array(summary.talons).fill(summary.talonSize));
+    }
+});
+
+test("Hand interactions use the observed legal moves, and DangerZone still requires confirmation", () => {
+    const observation = createController().getObservation();
+    const card = { suit: SUITS.HEARTS, rank: RANKS.ACE };
+    const playing = {
+        ...observation,
+        phase: GAME_PHASES.PLAYING,
+        currentPlayerId: observation.playerId,
+        hand: [card],
+        actions: { ...observation.actions, legalMoves: [card], marriageMoves: [card] }
+    };
+
+    const available = getHandInteraction(playing);
+    assert.equal(available.canPlay, true);
+    assert.deepEqual([...available.legalCardIds], [getCardId(card)]);
+    assert.deepEqual([...available.marriageCardIds], [getCardId(card)]);
+    assert.equal(getHandInteraction({ ...playing, currentPlayerId: 1 }).canSelect, false);
+    assert.equal(getHandInteraction({ ...playing, resignationPlayerId: observation.playerId }).canPlay, false);
+    assert.equal(getHandInteraction({ ...playing, lastTrick: { cards: [{ playerId: observation.playerId, card }], remainingTalon: [], winnerId: observation.playerId, points: 11 } }).canPlay, false);
+
+    const danger = getHandInteraction({ ...playing, rules: { ...playing.rules, enableDangerZone: true } });
+    assert.equal(danger.dangerZone, true);
+    assert.equal(danger.legalCardIds, null);
+    assert.deepEqual(playing.hand, [card]);
 });

@@ -28,14 +28,14 @@ type MainMenuProps = {
 export function MainMenu({ design, onDesignChange, onNewGame }: MainMenuProps): ReactElement {
     const { t } = useTranslation();
     return (
-        <main className="game-table main-menu" data-table-theme={design.theme} data-felt={design.felt} aria-label="Главное меню">
+        <main className="game-table main-menu" data-table-theme={design.theme} data-felt={design.felt} aria-label={t("mainMenu")}>
             <section className="menu-content">
                 <div className="menu-emblem" data-theme={ design.deck === "auto" ? design.theme : design.deck } aria-hidden="true">
                     <PlayingCard rank="K" suit={suits.spade} style={design.style}/>
                     <PlayingCard rank="Q" suit={suits.heart} style={design.style}/>
                 </div>
                 <header className="menu-title">
-                    <h1>Thousand</h1>
+                    <h1 tabIndex={-1}>Thousand</h1>
                     <p>{t("cardGame")}</p>
                 </header>
 

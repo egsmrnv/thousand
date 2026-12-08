@@ -92,8 +92,8 @@ export async function handleExchange(input: CLIInput, game: GameState): Promise<
     renderTalon(visibleTalon);
     renderHand(player, game);
 
-    if (game.rules.enableDrums)
-        renderTXT(messages.drums(player.drumsRemaining));
+    if (game.rules.enableBananas)
+        renderTXT(messages.bananas(player.bananasRemaining));
 
     const options = [messages.startExchange];
     const choices = ["1"];

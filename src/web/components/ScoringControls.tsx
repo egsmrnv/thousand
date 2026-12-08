@@ -102,7 +102,7 @@ function PlayerScore({ score, player, observation }: PlayerScoreProps): ReactEle
 
                 {score.barrelDelta !== 0 && (<><dt>{t("barrelDelta")}</dt><dd data-delta={Math.sign(score.barrelDelta)}>{formatDelta(score.barrelDelta)}</dd></>)}
 
-                {rules.allowRedeal && rules.enableDrums && (<><dt>{t("drumsRemaining")}</dt><dd>{player.drumsRemaining}</dd></>)}
+                {rules.allowRedeal && rules.enableBananas && (<><dt>{t("bananasRemaining")}</dt><dd>{player.bananasRemaining}</dd></>)}
             </dl>
 
             {barrelStatus !== null && (<strong className="barrel-status">{barrelStatus}</strong>)}

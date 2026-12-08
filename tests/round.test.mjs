@@ -43,8 +43,8 @@ for (const alwaysRevealTalon of [false, true]) {
     }
 }
 
-test('hand and talon redeals spend the same three drums only after success', () => {
-    const game = createGame(3, createGameRules({ enableDrums: true }), () => 0);
+test('hand and talon redeals spend the same three bananas only after success', () => {
+    const game = createGame(3, createGameRules({ enableBananas: true }), () => 0);
     startRound(game);
     const id = 1;
     const deck = createDeck();
@@ -57,7 +57,7 @@ test('hand and talon redeals spend the same three drums only after success', () 
         dealWithTalon(game, arranged);
         assert.ok(canRequestRedeal(game, id));
         requestRedeal(game, id);
-        assert.equal(game.players[id].drumsRemaining, balance);
+        assert.equal(game.players[id].bananasRemaining, balance);
         assert.equal(game.roundNumber, 1);
     }
     dealWithTalon(game, [card(CLUBS, NINE), card(DIAMONDS, NINE), card(HEARTS, KING)]);
@@ -68,8 +68,8 @@ test('hand and talon redeals spend the same three drums only after success', () 
     requestTalonRedeal(game, id);
     assert.equal(game.exchange, null);
     assert.equal(game.dealerId, 0);
-    assert.equal(game.players[id].drumsRemaining, 0);
-    assert.equal(game.players[0].drumsRemaining, 3);
+    assert.equal(game.players[id].bananasRemaining, 0);
+    assert.equal(game.players[0].bananasRemaining, 3);
     dealWithTalon(game, arranged);
     expectUnchanged(game, () => requestRedeal(game, id), /not allowed/);
 });
@@ -98,7 +98,7 @@ test('third jack penalizes the dealer, third nine the cutter; either rotates the
 });
 
 test('confirmed bluff penalizes only the bidder on the barrel and resets the deal', () => {
-    const game = createGame(3, createGameRules({ allowBidBluff: true, enableDrums: true }), () => 0);
+    const game = createGame(3, createGameRules({ allowBidBluff: true, enableBananas: true }), () => 0);
     startRound(game);
     dealWithTalon(game);
     startBidding(game);
@@ -114,12 +114,12 @@ test('confirmed bluff penalizes only the bidder on the barrel and resets the dea
     assert.equal(game.bidding, null);
     assert.equal(game.cutting.revealedCard, null);
     assert.equal(game.phase, GAME_PHASES.CUTTING);
-    assert.ok(game.players.every(p => p.drumsRemaining === 3 && p.bolts === 0));
+    assert.ok(game.players.every(p => p.bananasRemaining === 3 && p.bolts === 0));
 });
 
 test('DangerZone cancels an illegal owned card only with both flags enabled', () => {
     for (const enableDangerZone of [false, true]) for (const enablePenalties of [false, true]) {
-        const game = takeWinningTalon(3, { enableDangerZone, enablePenalties, enableDrums: true });
+        const game = takeWinningTalon(3, { enableDangerZone, enablePenalties, enableBananas: true });
         const winner = finishExchange(game);
         declareContract(game, winner.id, 100);
         const firstCard = winner.hand[0];
@@ -134,7 +134,7 @@ test('DangerZone cancels an illegal owned card only with both flags enabled', ()
             assert.equal(game.phase, GAME_PHASES.CUTTING);
             assert.equal(game.dealerId, 1);
             assert.equal(player.totalPoints, -100);
-            assert.equal(player.drumsRemaining, 3);
+            assert.equal(player.bananasRemaining, 3);
             assert.equal(game.roundNumber, 1);
             assert.equal(game.contract, null);
             assert.deepEqual(game.currentTrick, []);
@@ -247,14 +247,14 @@ test('the barrel contract respects both 120 and the auction; resigning 125 pays 
     }
 });
 
-test('weak-talon redeals honour the switch and an unlimited player spends no drums', () => {
+test('weak-talon redeals honour the switch and an unlimited player spends no bananas', () => {
     for (const allowRedeal of [false, true]) {
-        const game = takeWinningTalon(2, { allowRedeal, enableDrums: false }, [...weak, ...threshold]);
+        const game = takeWinningTalon(2, { allowRedeal, enableBananas: false }, [...weak, ...threshold]);
         const id = game.currentPlayerId;
         assert.equal(canRequestTalonRedeal(game, id), allowRedeal);
         if (allowRedeal) {
             requestTalonRedeal(game, id);
-            assert.equal(game.players[id].drumsRemaining, 0);
+            assert.equal(game.players[id].bananasRemaining, 0);
             assert.equal(game.phase, GAME_PHASES.CUTTING);
         } else {
             expectUnchanged(game, () => requestTalonRedeal(game, id), /not allowed/);
@@ -294,4 +294,17 @@ test('four-player dealer scores the marriage in the original talon after resigna
     resignContract(game, bidder.id);
     scoreRound(game);
     assert.equal(game.players[game.dealerId].totalPoints, 105);
+});
+
+test("Legacy redeal-limit configurations migrate to bananas without a second counter", () => {
+    const legacyRules = JSON.parse('{"enableDrums":true}');
+    const rules = createGameRules(legacyRules);
+    assert.equal(rules.enableBananas, true);
+    assert.equal(Object.hasOwn(rules, "enableDrums"), false);
+    assert.equal(createGameRules({ ...legacyRules, enableBananas: false }).enableBananas, false);
+
+    const game = createGame(3, legacyRules);
+    assert.ok(game.players.every(player => player.bananasRemaining === 3));
+    assert.equal(Object.hasOwn(game.rules, "enableDrums"), false);
+    assert.ok(createGame(3, { enableBananas: false }).players.every(player => player.bananasRemaining === 0));
 });

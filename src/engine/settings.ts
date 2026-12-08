@@ -100,10 +100,10 @@ export type GameRules = {
     enableBolts: boolean;
 
     /**
-     * Включить «Барабаны»? Каждая разрешённая пересдача расходует один барабан. Всего их DRUMS_COUNT в constants.ts
-     * Enable drums? Each allowed redeal spends one drum. Total drum count is DRUMS_COUNT in constants.ts
+     * Включить «Бананы»? Каждая разрешённая пересдача расходует один банан. Всего их BANANAS_COUNT в constants.ts
+     * Enable bananas? Each allowed redeal spends one banana. Total banana count is BANANAS_COUNT in constants.ts
     */
-    enableDrums?: boolean;
+    enableBananas?: boolean;
 
     /**
      * Показывать прикуп всем игрокам независимо от торгов?
@@ -134,7 +134,7 @@ export const DEFAULT_GAME_RULES: Readonly<GameRules> = Object.freeze({
     allowBidBluff: false,
     enableScoreReset: true,
     enableBolts: true,
-    enableDrums: false,
+    enableBananas: false,
     alwaysRevealTalon: false,
     enableDangerZone: false
 });
@@ -143,9 +143,15 @@ export const DEFAULT_GAME_RULES: Readonly<GameRules> = Object.freeze({
  * Создаёт настройки на основе стандартных.
  * Creates rules based on the defaults.
 */
-export function createGameRules(overrides: Partial<GameRules> = {}): GameRules {
+export function createGameRules(overrides: Partial<GameRules> & { readonly enableDrums?: boolean } = {}): GameRules {
+    // (!) Normalize older rule configs at the input boundary.
+    // (!) Приводим старые конфигурации правил к текущему формату на входе.
+    const { enableDrums, ...current } = overrides;
+    const enableBananas = current.enableBananas ?? (enableDrums === true);
+
     return {
         ...DEFAULT_GAME_RULES,
-        ...overrides
+        ...current,
+        enableBananas
     };
 }

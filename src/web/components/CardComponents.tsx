@@ -1,4 +1,5 @@
-import type { CSSProperties, ReactElement } from "react";
+import { useState } from "react";
+import type { CSSProperties, KeyboardEvent, ReactElement, ReactNode } from "react";
 
 import { getCardId } from "thousand-game";
 import type { Card } from "thousand-game";
@@ -67,7 +68,7 @@ export function TalonPile({ count, label, cards, style }: { readonly count: numb
     return (
         <section className="table-card-group" aria-label={t("cardCount", { label, count })} >
             <div className="talon-cards">{cards === undefined ? Array.from({ length: count }, (_, index) => (<CardBack key={index} />)): cards.map(card => (<PlayingCard key={getCardId(card)} {...toCardFace(card, language)} style={style}/>))}</div>
-            <span className="card-group-label">{label}</span>
+            <span className="card-group-label">{label} · {count}</span>
         </section>
     );
 }
@@ -85,7 +86,10 @@ type PlayerHandProps = {
     readonly legalCardIds: ReadonlySet<number> | null;
     readonly canSelect: boolean;
 
-    readonly onSelect: (card: Card) => void;
+    readonly canPlay: boolean;
+    readonly onSelect: (card: Card, keepSelected?: boolean) => void;
+    readonly onConfirm: (declareMarriage: boolean) => void;
+    readonly children?: ReactNode;
 };
 
 // ##############
@@ -93,21 +97,71 @@ type PlayerHandProps = {
 // Рука игрока.
 // ##############
 
-export function PlayerHand({ cards, style, selectedCardId, legalCardIds, canSelect, onSelect }: PlayerHandProps): ReactElement {
+export function PlayerHand({ cards, style, selectedCardId, legalCardIds, canSelect, canPlay, onSelect, onConfirm, children }: PlayerHandProps): ReactElement | null {
     const { language, t } = useTranslation();
-    return (
-        <section className="player-hand" aria-label={t("yourHand")} style={{ "--card-count": Math.max(7, cards.length) } as CSSProperties}>
-            {cards.map(card => {
-                const cardId = getCardId(card);
-                const face = toCardFace(card, language);
-                const isLegal = legalCardIds === null || legalCardIds.has(cardId);
+    const [focusedCardId, setFocusedCardId] = useState<number | null>(null);
+    const selectedIndex = cards.findIndex(card => getCardId(card) === selectedCardId);
+    const selectableCards = canSelect ? cards.filter(card => legalCardIds?.has(getCardId(card)) ?? true) : [];
+    const focusedCard = selectableCards.find(card => getCardId(card) === focusedCardId) ?? selectableCards[0];
+    const tabCardId = focusedCard === undefined ? null : getCardId(focusedCard);
 
-                return (
-                    <button type="button" className="hand-slot" key={cardId} aria-label={`${face.rank} · ${face.suit.name}`} aria-pressed={selectedCardId === cardId} data-legal={isLegal} disabled={!canSelect || !isLegal} onClick={() => onSelect(card)}>
-                        <PlayingCard {...face} style={style} compact/>
-                    </button>
-                );
-            })}
+    if (cards.length === 0)
+        return null;
+
+    function handleCardKey(event: KeyboardEvent<HTMLButtonElement>, card: Card): void {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.currentTarget.closest("main")?.querySelector(":popover-open"))
+            return;
+
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight")
+        {
+            event.preventDefault();
+
+            const buttons = Array.from(event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button.hand-slot:not(:disabled)") ?? []);
+            const index = buttons.indexOf(event.currentTarget);
+            const offset = event.key === "ArrowLeft" ? -1 : 1;
+            buttons[(index + offset + buttons.length) % buttons.length]?.focus();
+        }
+        else if (event.key === "ArrowUp")
+        {
+            event.preventDefault();
+
+            if (!event.repeat)
+                onSelect(card, true);
+        }
+        else if (event.key === "Enter" && canPlay && getCardId(card) === selectedCardId)
+        {
+            event.preventDefault();
+
+            if (!event.repeat)
+                onConfirm(false);
+        }
+        else if ((event.code === "KeyM" || event.key.toLowerCase() === "m") && canPlay && selectedCardId !== null)
+        {
+            event.preventDefault();
+
+            if (!event.repeat)
+                onConfirm(true);
+        }
+    }
+
+    return (
+        <section className="hand-zone" aria-label={t("yourHand")} data-playing={canPlay}>
+            <div className="hand-rail" style={{ "--card-count": cards.length, "--selected-index": Math.max(0, selectedIndex) } as CSSProperties}>
+                <div className="player-hand">
+                    {cards.map(card => {
+                        const cardId = getCardId(card);
+                        const face = toCardFace(card, language);
+                        const isLegal = legalCardIds === null || legalCardIds.has(cardId);
+
+                        return (
+                            <button type="button" className="hand-slot" key={cardId} aria-label={`${face.rank} · ${face.suit.name}`} aria-pressed={selectedCardId === cardId} data-legal={isLegal} disabled={!canSelect || !isLegal} tabIndex={cardId === tabCardId ? 0 : -1} onFocus={() => setFocusedCardId(cardId)} onKeyDown={event => handleCardKey(event, card)} onClick={() => onSelect(card)}>
+                                <PlayingCard {...face} style={style} compact/>
+                            </button>
+                        );
+                    })}
+                </div>
+                <div className="hand-action-row">{children}</div>
+            </div>
         </section>
     );
 }

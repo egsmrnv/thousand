@@ -28,7 +28,7 @@ const RULE_OPTIONS: readonly RuleOption[] = [
     { key: "allowBidBluff", requires: "enablePenalties" },
     { key: "enableScoreReset" },
     { key: "enableBolts" },
-    { key: "enableDrums", requires: "allowRedeal" },
+    { key: "enableBananas", requires: "allowRedeal" },
     { key: "alwaysRevealTalon" },
     { key: "enableDangerZone", requires: "enablePenalties" }
 ];

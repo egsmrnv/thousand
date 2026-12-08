@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useLayoutEffect, useRef, useCallback } from "react";
 import type { CardTransfer, Card } from "thousand-game";
 
 import { createGameController } from "./controller.ts";
@@ -72,7 +72,7 @@ export function useGame(configuration: GameConfiguration, botSpeed: BotSpeed = "
 
     const automaticAction = error === null ? getAutomaticAction(observation) : null;
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (automaticAction === null)
             return;
 

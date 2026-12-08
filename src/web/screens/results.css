@@ -206,4 +206,8 @@
     .results-panel .setup-actions {
         flex-direction: column;
     }
+
+    .results-panel .setup-actions > button {
+        flex-basis: auto;
+    }
 }

@@ -72,13 +72,13 @@ export function DesignSettings({ design, onChange }: { design: Design; onChange:
     const { t } = useTranslation();
 
     return <>
-        <button className="settings-trigger" popoverTarget="design-settings" aria-label={t("gameSettings")} title={t("gameSettings")}>
+        <button type="button" className="settings-trigger" popoverTarget="design-settings" aria-label={t("gameSettings")} title={t("gameSettings")}>
             <Icon name="settings"/>
         </button>
         <section popover="auto" id="design-settings" className="design-settings" aria-labelledby="design-title">
             <header>
-                <h1 id="design-title">{t("settings")}</h1>
-                <button popoverTarget="design-settings" popoverTargetAction="hide" aria-label={t("closeSettings")}><Icon name="x"/></button>
+                <h2 id="design-title">{t("settings")}</h2>
+                <button type="button" popoverTarget="design-settings" popoverTargetAction="hide" aria-label={t("closeSettings")}><Icon name="x"/></button>
             </header>
 
             <Choice<Language> label={t("language")} value={design.language} options={[["ru", "Русский"], ["en", "English"]]} onChange={language => onChange({ ...design, language })}/>

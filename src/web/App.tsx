@@ -12,6 +12,7 @@ import { GameScreen } from "./screens/GameScreen.tsx";
 import { readDesign, storeDesign } from "./DesignSettings.tsx";
 import type { Design } from "./DesignSettings.tsx";
 
+import { DEFAULT_PLAYER_COUNT } from "./game/types.ts";
 import type { GameConfiguration, GameSetup } from "./game/types.ts";
 
 import { LanguageContext } from "./locale-context.ts";
@@ -32,7 +33,7 @@ type AppScreen = | { readonly kind: "menu" } | { readonly kind: "configuration" 
 export function App(): ReactElement {
     const [screen, setScreen] = useState<AppScreen>({ kind: "menu" });
     const [design, setDesign] = useState(readDesign);
-    const [setup, setSetup] = useState<GameSetup>(() => ({ playerCount: 3, rules: createGameRules() }));
+    const [setup, setSetup] = useState<GameSetup>(() => ({ playerCount: DEFAULT_PLAYER_COUNT, rules: createGameRules() }));
     const [gameVersion, setGameVersion] = useState(0);
 
     // ##############
@@ -44,6 +45,10 @@ export function App(): ReactElement {
         document.documentElement.lang = design.language;
         document.title = translate(design.language, "pageTitle");
     }, [design.language]);
+
+    useEffect(() => {
+        document.querySelector<HTMLElement>("main h1")?.focus();
+    }, [screen.kind]);
 
     // ##############
     // Design preferences.

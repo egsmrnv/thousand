@@ -98,7 +98,7 @@ export function OpponentSelection({ setup, design, onDesignChange, onContinue, o
     return (
         <main className="game-table setup-screen" data-table-theme={design.theme} data-felt={design.felt}>
             <section className="setup-panel">
-                <header className="setup-header"><h1>{t("opponents")}</h1><p>{t("selectOpponents")}</p></header>
+                <header className="setup-header"><h1 tabIndex={-1}>{t("opponents")}</h1><p>{t("selectOpponents")}</p></header>
                 <div className="opponent-selection-header">
                     <span aria-live="polite">{t("selected", { count: selected.length, total: requiredCount })}</span>
                     <button type="button" className="setup-button" onClick={randomize}>{t("random")}</button>

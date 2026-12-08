@@ -33,7 +33,7 @@ function getPublicPlayers(game: GameState): PublicPlayerState[] {
         tricksWon: player.tricksWon,
 
         bolts: player.bolts,
-        drumsRemaining: player.drumsRemaining,
+        bananasRemaining: player.bananasRemaining,
         barrelAttemptsUsed: player.barrelAttemptsUsed
     }));
 }

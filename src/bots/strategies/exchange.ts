@@ -1,6 +1,6 @@
 import { randomIndex } from "../random-utils.ts";
 
-import { DRUMS_COUNT, GAME_PHASES, BARREL_SCORE, WIN_SCORE, RANKS, getCardId, getCardPoints, getMarriagePoints } from "thousand-game";
+import { BANANAS_COUNT, GAME_PHASES, BARREL_SCORE, WIN_SCORE, RANKS, getCardId, getCardPoints, getMarriagePoints } from "thousand-game";
 import type { Card, CardTransfer } from "thousand-game";
 
 import type { BotProfile, BotDecision, PlayerObservation } from "../types.ts";
@@ -17,7 +17,7 @@ const GIFT_POINTS_WEIGHT = 0.50;
 const GIFT_MARRIAGE_WEIGHT = 0.10;
 
 const REDEAL_MARGIN = [0, 10, 20] as const;
-const DRUM_RESERVE_COST = 10;
+const BANANA_RESERVE_COST = 10;
 
 // ##############
 // Exchange strategy types.
@@ -213,7 +213,7 @@ export function shouldRequestTalonRedeal(observation: PlayerObservation, profile
 
     // (!) Project the mandatory contract after exchange.
     const requiredContract = player.totalPoints === BARREL_SCORE ? Math.max(observation.bidding.currentBid, WIN_SCORE - BARREL_SCORE) : observation.bidding.currentBid;
-    const reserveCost = observation.rules.enableDrums ? Math.max(0, DRUMS_COUNT - player.drumsRemaining) * DRUM_RESERVE_COST : 0;
+    const reserveCost = observation.rules.enableBananas ? Math.max(0, BANANAS_COUNT - player.bananasRemaining) * BANANA_RESERVE_COST : 0;
     const margin = REDEAL_MARGIN[profile.risk] + reserveCost;
 
     return plan.evaluation.estimatedPoints < requiredContract - margin;

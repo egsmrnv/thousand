@@ -6,35 +6,47 @@
     font-display: swap;
 }
 
+@font-face {
+    font-family: Outfit;
+    src: url("/assets/Outfit-VariableFont_wght.ttf") format("truetype");
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+}
+
 :root, [data-theme="light"] {
-    --face: linear-gradient(145deg, #fdfdfc, #f8f8f7 72%, #f5f5f4);
-    --face-red: linear-gradient(145deg, #fffcfb, #fbf6f5 72%, #f8f2f1);
+    --face: #f3f2eb;
+    --card-border: #d7d5cb;
+    --card-border-active: #918d80;
+    --mini-card-border-active: #5f5c51;
     --back: linear-gradient(145deg, #e5e5e3, #dededc);
     --edge: #c7c7c4;
     --bevel: #fff;
-    --card-ink: #202e2a;
-    --red: #bd2d3a;
+    --card-ink: #1f2421;
+    --red: #ca1c39;
 }
 [data-theme="dark"] {
-    --face: linear-gradient(145deg, #383839, #343435 72%, #313132);
-    --face-red: linear-gradient(145deg, #3c3737, #373232 72%, #343030);
+    --face: #303532;
+    --card-border: #555d57;
+    --card-border-active: #898f86;
+    --mini-card-border-active: #b6bcb2;
     --back: linear-gradient(145deg, #2c2c2d, #272728);
     --edge: #222223;
     --bevel: #585859;
-    --card-ink: #f6f2e5;
-    --red: #ff8790;
+    --card-ink: #f3f2eb;
+    --red: #ff8197;
 }
 .playing-card {
     display: block;
     box-sizing: border-box;
     width: 100%;
     aspect-ratio: 5 / 7;
+    overflow: hidden;
     background: var(--face);
-    border: 1px solid var(--edge);
-    border-radius: 8% / 5.72%;
+    border: 1px solid var(--card-border);
+    border-radius: 5% / 3.57%;
     color: var(--card-ink);
-    font-family: Quicksand, system-ui, sans-serif;
-    font-weight: 500;
+    font-family: Outfit, system-ui, sans-serif;
 }
-.playing-card[data-ink="red"] { background: var(--face-red); }
 [data-ink="red"] { color: var(--red); }
+.card-decoration { opacity: .12; }

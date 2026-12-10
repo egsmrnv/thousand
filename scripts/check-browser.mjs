@@ -18,6 +18,17 @@ async function fit(page, stage, width) {
     assert(!outside, `Horizontal overflow at ${width} in ${stage}`);
 }
 
+async function checkCardFace(card, compact, style) {
+    const rank = card.locator("text").first();
+    assert.equal(await card.getAttribute("viewBox"),"0 0 112 156.8");
+    assert.equal(await rank.getAttribute("font-size"),compact ? "69" : "39");
+    assert.equal(await rank.evaluate(el=>getComputedStyle(el).fontWeight),compact ? "500" : "600");
+    assert.match(await rank.evaluate(el=>getComputedStyle(el).fontFamily),/^Outfit/);
+    const href = await card.locator("use").first().getAttribute("href");
+    assert.match(href,/\/assets\/suits\.svg#(?:outline|filled)-(spade|heart|diamonds|clubs)$/);
+    if (style !== undefined) assert(href.includes(`#${style}-`));
+}
+
 async function press(loc, key = "Enter") {
     await loc.focus();
     await loc.press(key);
@@ -142,6 +153,9 @@ async function openSession({count, width, height, language, touch = false, dange
     await page.clock.install();
     await page.goto(base);
     await page.getByRole("heading",{name:"Thousand",exact:true}).waitFor();
+    await checkCardFace(page.locator(".menu-emblem .playing-card").first(),false,style);
+    const outfitLoaded = await page.evaluate(async () => (await document.fonts.load("600 24px Outfit")).some(font=>font.status === "loaded"));
+    assert(outfitLoaded);
     await page.waitForFunction(() => JSON.parse(localStorage.getItem("thousand.preferences"))?.version === 1);
     assert.match(await page.title(), /Thousand/);
     assert.equal(await page.locator("html").getAttribute("lang"), language);
@@ -320,6 +334,7 @@ async function run(config) {
             const trump = page.locator(".trump-summary .suit-label");
             if (!checkedTrump && await trump.count()) {
                 const icon = await trump.locator("use").getAttribute("href");
+                assert.match(icon,/\/assets\/suits\.svg#/);
                 assert(icon.endsWith("#" + config.style + "-heart") || new RegExp("#" + config.style + "-(diamonds|clubs|spade)$").test(icon));
                 assert(await trump.innerText());
                 checkedTrump = true;
@@ -363,6 +378,7 @@ async function run(config) {
                     await page.keyboard.press("ArrowUp");
                     assert.equal(await page.locator(".hand-slot[aria-pressed=true]").count(),1);
                     const chosen=page.locator(".hand-slot[aria-pressed=true]");
+                    await checkCardFace(chosen.locator(".playing-card"),true,config.style);
                     const button=page.locator(".card-actions button").first();
                     assert(await button.isVisible());
                     assert.equal(await button.locator("kbd").textContent(),"Enter");
@@ -525,6 +541,8 @@ try {
         studio.on("pageerror",err=>studioErrors.push(err.message));
         await studio.goto(studioUrl);
         await studio.locator(".playing-card").first().waitFor();
+        await checkCardFace(studio.locator(".in-hand .playing-card").first(),false);
+        await checkCardFace(studio.locator('.deck-suit[data-compact="true"] .playing-card').first(),true);
         await fit(studio,"Card Studio",390);
         assert.equal(studioErrors.length,0);
         await studio.screenshot({path:`${root}/studio.png`});

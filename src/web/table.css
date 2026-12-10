@@ -312,7 +312,7 @@ button { cursor: pointer; }
 .hand-slot .playing-card {
     transform: var(--lift, none);
     filter: brightness(var(--brightness, 1));
-    transition: transform var(--motion-duration) ease-out, box-shadow var(--motion-duration) ease-out, filter var(--motion-duration) ease-out;
+    transition: transform var(--motion-duration) ease-out, box-shadow var(--motion-duration) ease-out, filter var(--motion-duration) ease-out, border-color var(--motion-duration) ease-out;
 }
 .player-hand {
     --raised: var(--card-lift);
@@ -322,11 +322,11 @@ button { cursor: pointer; }
 .hand-zone[data-playing="false"] .hand-slot { --brightness: .72; }
 .hand-slot:is([aria-pressed="true"], :focus-visible):not(:disabled) { --lift: var(--raised); z-index: 1; }
 .hand-slot[aria-pressed="true"] { z-index: 2; }
-.hand-slot:is([aria-pressed="true"], :focus-visible) .playing-card { box-shadow: var(--halo); }
+.hand-slot:is([aria-pressed="true"], :focus-visible) .playing-card { border-color: var(--mini-card-border-active); box-shadow: var(--halo); }
 .player-hand:has(.hand-slot:is([aria-pressed="true"], :focus-visible)) .hand-slot:not([aria-pressed="true"], :focus-visible) { --brightness: .78; }
 @media (hover: hover) and (pointer: fine) {
     .hand-slot:hover:not(:disabled) { --lift: var(--raised); z-index: 1; }
-    .hand-slot:hover:not(:disabled) .playing-card { box-shadow: var(--halo); }
+    .hand-slot:hover:not(:disabled) .playing-card { border-color: var(--mini-card-border-active); box-shadow: var(--halo); }
     .player-hand:has(.hand-slot:hover:not(:disabled)) .hand-slot:not(:hover, [aria-pressed="true"], :focus-visible) { --brightness: .78; }
 }
 [data-reduced-motion] .game-table {

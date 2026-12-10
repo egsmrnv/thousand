@@ -1,9 +1,8 @@
 import { useState } from "react";
 import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
-import { Icon, suits } from "../../src/web/PlayingCard.tsx";
+import { Icon, PlayingCard, suits } from "../../src/web/PlayingCard.tsx";
 import type { CardFace, CardStyle, VisualSuit } from "../../src/web/PlayingCard.tsx";
-import { StudioCard, StudioSuit } from "./StudioCard.tsx";
 import "./studio.css";
 
 const ranks = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"];
@@ -51,7 +50,7 @@ function CardStudio(): ReactElement {
                     </div>
                     <div className="hand" data-view={view}>
                         {preview.map((card, index) => <div className="in-hand" key={index}>
-                            <StudioCard {...card} style={style} />
+                            <PlayingCard {...card} style={style}/>
                         </div>)}
                     </div>
                 </section>
@@ -63,7 +62,7 @@ function CardStudio(): ReactElement {
                             {standardSuits.map(item => <button key={item.name} aria-label={item.name} title={item.name}
                                 aria-pressed={standardSuit === item} data-ink={item.red ? "red" : "black"}
                                 onClick={() => setStandardSuit(item)}>
-                                {"icon" in item.mark && <StudioSuit icon={item.mark.icon} style={style} />}
+                                {"icon" in item.mark && <Icon name={item.mark.icon} style={style}/>}
                             </button>)}
                             <button aria-label="Своя масть" title="Своя масть" aria-pressed={!standardSuit}
                                 onClick={() => setStandardSuit(null)}><Icon name="plus" /></button>
@@ -114,7 +113,7 @@ function CardStudio(): ReactElement {
                                 {deckRanks.map(value => <button key={value} className="specimen" aria-label={`${value} · ${item.name}`}
                                     aria-pressed={face.rank === value && standardSuit === item}
                                     onClick={() => { setRank(value); setStandardSuit(item); }}>
-                                    <StudioCard rank={value} suit={item} style={style} compact={compact} />
+                                    <PlayingCard rank={value} suit={item} style={style} compact={compact}/>
                                 </button>)}
                             </div>
                         </div>)}

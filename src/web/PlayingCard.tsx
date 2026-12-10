@@ -23,50 +23,60 @@ export const suits: Record<SuitIcon, VisualSuit> = {
     clubs: { name: "Трефы", mark: { icon: "clubs" } }
 };
 
-function iconPath(name: IconName, style: CardStyle): string {
-    return `${import.meta.env.BASE_URL}assets/tabler.svg#${style}-${name}`;
+function isSuitIcon(name: IconName): name is SuitIcon {
+    return Object.hasOwn(suits, name);
 }
 
-export function Icon({ name, style = "outline" }: { name: IconName; style?: CardStyle }): ReactElement {
-    return <svg className="icon" aria-hidden="true" viewBox="0 0 24 24">
-        <use href={iconPath(name, style)} width="24" height="24" />
+function defaultSuitStyle(icon?: SuitIcon): CardStyle {
+    return icon === "spade" || icon === "heart" ? "filled" : "outline";
+}
+
+function suitPath(name: SuitIcon, style: CardStyle): string {
+    return `${import.meta.env.BASE_URL}assets/suits.svg#${style}-${name}`;
+}
+
+export function Icon({ name, style }: { name: IconName; style?: CardStyle }): ReactElement {
+    const suitIcon = isSuitIcon(name);
+    const size = suitIcon ? 28 : 24;
+    const href = suitIcon ? suitPath(name, style ?? defaultSuitStyle(name)) : `${import.meta.env.BASE_URL}assets/tabler.svg#${style ?? "outline"}-${name}`;
+
+    return <svg className="icon" aria-hidden="true" viewBox={`0 0 ${size} ${size}`}>
+        <use href={href} width={size} height={size}/>
     </svg>;
 }
 
-// The same 100 × 140 face scales from a deck thumbnail to the full table.
-// Единый рисунок 100 × 140 масштабируется от миниатюры до карты на столе.
+// The same SVG scales from a deck thumbnail to the full table.
+// Единый SVG масштабируется от миниатюры до карты на столе.
 interface PlayingCardProps extends CardFace {
     style?: CardStyle;
     compact?: boolean;
 }
 
-export function PlayingCard({ rank, suit, style = "outline", compact = false }: PlayingCardProps): ReactElement {
+export function PlayingCard({ rank, suit, style = defaultSuitStyle("icon" in suit.mark ? suit.mark.icon : undefined), compact = false }: PlayingCardProps): ReactElement {
     const rankLength = Array.from(rank).length;
+    const cornerX = rankLength > 2 ? 36 : 27;
     const mark = "icon" in suit.mark
-        ? <use href={iconPath(suit.mark.icon, style)} width="24" height="24" />
-        : <text x="12" y="19" textAnchor="middle" fontSize="20" fill={style === "filled" ? "currentColor" : "none"}
-            stroke="currentColor" strokeWidth={style === "filled" ? 0 : 0.7}
-            textLength={Array.from(suit.mark.text).length > 1 ? 22 : undefined}
-            lengthAdjust="spacingAndGlyphs">{suit.mark.text}</text>;
-    const corner = <g>
-        <text x="15" y="21" textAnchor="middle" fontSize="20" fill="currentColor"
-            textLength={rankLength > 1 ? Math.min(36, 11 * rankLength) : undefined}
-            lengthAdjust="spacingAndGlyphs">{rank}</text>
-        <g transform="translate(7 25) scale(.67)">{mark}</g>
-    </g>;
+        ? <use href={suitPath(suit.mark.icon, style)} width="28" height="28"/>
+        : <text x="14" y="23" textAnchor="middle" fontSize="26" fill={style === "filled" ? "currentColor" : "none"} stroke="currentColor" strokeWidth={style === "filled" ? 0 : 0.7} textLength={Array.from(suit.mark.text).length > 1 ? 26 : undefined} lengthAdjust="spacingAndGlyphs">{suit.mark.text}</text>;
     // Widen the corner inset for custom labels so they stay on the face.
     // Длинным подписям даём дополнительный отступ от края.
-    const inset = rankLength > 2 ? 7 : 0;
-    return <svg className="playing-card" data-ink={suit.red ? "red" : "black"}
-        viewBox="0 0 100 140" role="img" aria-label={`${rank} · ${suit.name}`}>
-        {compact ? <g>
-            <text x="50" y="57" fontSize="45" textAnchor="middle" fill="currentColor"
-                textLength={rankLength > 2 ? 80 : undefined} lengthAdjust="spacingAndGlyphs">{rank}</text>
-            <g transform="translate(28 68) scale(1.83)">{mark}</g>
-        </g> : <g>
-            <g transform={`translate(${inset} 0)`}>{corner}</g>
-            <g transform="translate(27 47) scale(1.917)">{mark}</g>
-            <g transform={`rotate(180 50 70) translate(${inset} 0)`}>{corner}</g>
+    const corner = <g>
+        <text x={cornerX} y="37" fontSize="39" textAnchor="middle" fill="currentColor" textLength={rankLength > 2 ? 59 : rank === "10" ? 45 : undefined} lengthAdjust="spacingAndGlyphs">{rank}</text>
+        <g transform={`translate(${cornerX - 14} 42)`}>{mark}</g>
+    </g>;
+    return <svg className="playing-card" data-ink={suit.red ? "red" : "black"} viewBox="0 0 112 156.8" role="img" aria-label={`${rank} · ${suit.name}`}>
+        {compact ? <g fontWeight="500">
+            <text x="56" y="73" fontSize="69" textAnchor="middle" fill="currentColor" textLength={rankLength > 2 ? 94 : undefined} lengthAdjust="spacingAndGlyphs">{rank}</text>
+            <g transform="translate(27 86) scale(2.07)">{mark}</g>
+        </g> : <g fontWeight="600">
+            <g className="card-index">{corner}</g>
+            <g className="card-decoration">
+                <g transform="translate(77 1) scale(2.5)">{mark}</g>
+                <g transform="rotate(180 56 78.4)">
+                    {corner}
+                    <g transform="translate(77 1) scale(2.5)">{mark}</g>
+                </g>
+            </g>
         </g>}
     </svg>;
 }

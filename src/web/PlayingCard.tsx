@@ -1,8 +1,9 @@
 import type { ReactElement } from "react";
 import "./playing-card.css";
 
-export type CardStyle = "outline" | "filled";
+export type CardStyle = "mixed" | "outline" | "filled";
 export type SuitIcon = "spade" | "heart" | "diamonds" | "clubs";
+type SuitStyle = Exclude<CardStyle, "mixed">;
 type IconName = SuitIcon | "cards" | "sun" | "moon" | "plus" | "chevron-down" | "settings" | "x";
 
 export interface VisualSuit {
@@ -27,18 +28,21 @@ function isSuitIcon(name: IconName): name is SuitIcon {
     return Object.hasOwn(suits, name);
 }
 
-function defaultSuitStyle(icon?: SuitIcon): CardStyle {
+function getSuitStyle(style: CardStyle, icon?: SuitIcon): SuitStyle {
+    if (style !== "mixed")
+        return style;
+
     return icon === "spade" || icon === "heart" ? "filled" : "outline";
 }
 
-function suitPath(name: SuitIcon, style: CardStyle): string {
+function suitPath(name: SuitIcon, style: SuitStyle): string {
     return `${import.meta.env.BASE_URL}assets/suits.svg#${style}-${name}`;
 }
 
-export function Icon({ name, style }: { name: IconName; style?: CardStyle }): ReactElement {
+export function Icon({ name, style = "mixed" }: { name: IconName; style?: CardStyle }): ReactElement {
     const suitIcon = isSuitIcon(name);
     const size = suitIcon ? 28 : 24;
-    const href = suitIcon ? suitPath(name, style ?? defaultSuitStyle(name)) : `${import.meta.env.BASE_URL}assets/tabler.svg#${style ?? "outline"}-${name}`;
+    const href = suitIcon ? suitPath(name, getSuitStyle(style, name)) : `${import.meta.env.BASE_URL}assets/tabler.svg#${getSuitStyle(style)}-${name}`;
 
     return <svg className="icon" aria-hidden="true" viewBox={`0 0 ${size} ${size}`}>
         <use href={href} width={size} height={size}/>
@@ -52,12 +56,13 @@ interface PlayingCardProps extends CardFace {
     compact?: boolean;
 }
 
-export function PlayingCard({ rank, suit, style = defaultSuitStyle("icon" in suit.mark ? suit.mark.icon : undefined), compact = false }: PlayingCardProps): ReactElement {
+export function PlayingCard({ rank, suit, style = "mixed", compact = false }: PlayingCardProps): ReactElement {
     const rankLength = Array.from(rank).length;
     const cornerX = rankLength > 2 ? 36 : 27;
+    const suitStyle = getSuitStyle(style, "icon" in suit.mark ? suit.mark.icon : undefined);
     const mark = "icon" in suit.mark
-        ? <use href={suitPath(suit.mark.icon, style)} width="28" height="28"/>
-        : <text x="14" y="23" textAnchor="middle" fontSize="26" fill={style === "filled" ? "currentColor" : "none"} stroke="currentColor" strokeWidth={style === "filled" ? 0 : 0.7} textLength={Array.from(suit.mark.text).length > 1 ? 26 : undefined} lengthAdjust="spacingAndGlyphs">{suit.mark.text}</text>;
+        ? <use href={suitPath(suit.mark.icon, suitStyle)} width="28" height="28"/>
+        : <text x="14" y="23" textAnchor="middle" fontSize="26" fill={suitStyle === "filled" ? "currentColor" : "none"} stroke="currentColor" strokeWidth={suitStyle === "filled" ? 0 : 0.7} textLength={Array.from(suit.mark.text).length > 1 ? 26 : undefined} lengthAdjust="spacingAndGlyphs">{suit.mark.text}</text>;
     // Widen the corner inset for custom labels so they stay on the face.
     // Длинным подписям даём дополнительный отступ от края.
     const corner = <g>

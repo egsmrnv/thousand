@@ -9,7 +9,7 @@ import { useTranslation } from "../locale-context.ts";
 
 import { usePreferences } from "./context.ts";
 import { DEFAULT_PREFERENCES } from "./defaults.ts";
-import { FELT_OPTIONS } from "./types.ts";
+import { CARD_LAYOUT_OPTIONS, FELT_OPTIONS, SUIT_STYLE_OPTIONS } from "./types.ts";
 import type { UserPreferences } from "./types.ts";
 
 const CATEGORY_LABELS = {
@@ -106,7 +106,8 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
                             ))}</div>
                         </fieldset>
                         <Choice name="deck-theme" label={t("deckTheme")} value={appearance.deck} options={[["auto", t("automaticTheme")], ["light", t("day")], ["dark", t("night")]]} onChange={deck => update("appearance", { ...appearance, deck })}/>
-                        <Choice name="suit-style" label={t("suitStyle")} value={appearance.style} options={[["outline", t("outline")], ["filled", t("filled")]]} onChange={style => update("appearance", { ...appearance, style })}/>
+                        <Choice name="suit-style" label={t("suitStyle")} value={appearance.style} options={SUIT_STYLE_OPTIONS.map(([style, label]) => [style, t(label)])} onChange={style => update("appearance", { ...appearance, style })}/>
+                        <p className="preferences-note">{t("mixedSuitStyleDescription")}</p>
                     </>
                 );
             case "gameplay":
@@ -125,6 +126,7 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
             case "accessibility":
                 return (
                     <>
+                        <Choice name="card-layout" label={t("cardLayout")} value={accessibility.cardLayout} options={CARD_LAYOUT_OPTIONS.map(([cardLayout, label]) => [cardLayout, t(label)])} onChange={cardLayout => update("accessibility", { ...accessibility, cardLayout })}/>
                         <label className="preferences-toggle"><input type="checkbox" checked={accessibility.reducedMotion} onChange={event => update("accessibility", { ...accessibility, reducedMotion: event.target.checked })}/>{t("reduceMotion")}</label>
                         <label className="preferences-toggle"><input type="checkbox" checked={accessibility.enableLetterShortcuts} onChange={event => update("accessibility", { ...accessibility, enableLetterShortcuts: event.target.checked })}/>{t("enableLetterShortcuts")}</label>
                         <label className="preferences-toggle"><input type="checkbox" checked={accessibility.showKeyHints} onChange={event => update("accessibility", { ...accessibility, showKeyHints: event.target.checked })}/>{t("showKeyHints")}</label>

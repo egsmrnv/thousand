@@ -23,9 +23,10 @@ type TableCardsProps = {
     readonly observation: TableObservation;
     readonly players: readonly TablePlayer[];
     readonly style: CardStyle;
+    readonly compact: boolean;
 };
 
-export function TableCards({ observation, players, style }: TableCardsProps): ReactElement {
+export function TableCards({ observation, players, style, compact }: TableCardsProps): ReactElement {
     const { language, t } = useTranslation();
 
     const isExchange = observation.phase === GAME_PHASES.EXCHANGING;
@@ -37,24 +38,24 @@ export function TableCards({ observation, players, style }: TableCardsProps): Re
 
     return (
         <section className="table-center" aria-label={t("tableCenter")}>
-            {isCutting && (<DeckPile count={observation.deckCount} revealedCard={observation.cutting.revealedCard} style={style}/>)}
+            {isCutting && (<DeckPile count={observation.deckCount} revealedCard={observation.cutting.revealedCard} style={style} compact={compact}/>)}
 
-            {observation.talonCounts.map((count, index) => (<TalonPile key={index} count={count} label={isTwoPlayerGame ? `${t("talon")} ${index + 1}` : t("talon")} style={style}/>))}
+            {observation.talonCounts.map((count, index) => (<TalonPile key={index} count={count} label={isTwoPlayerGame ? `${t("talon")} ${index + 1}` : t("talon")} style={style} compact={compact}/>))}
 
-            {isExchange && observation.selectedTalonIndex !== null && (observation.visibleTalon.length > 0 ? (<TalonPile count={observation.visibleTalon.length} cards={observation.visibleTalon} label={t("selectedTalon")} style={style}/>) : (<span className="card-group-label">{t("talonTaken")}</span>))}
+            {isExchange && observation.selectedTalonIndex !== null && (observation.visibleTalon.length > 0 ? (<TalonPile count={observation.visibleTalon.length} cards={observation.visibleTalon} label={t("selectedTalon")} style={style} compact={compact}/>) : (<span className="card-group-label">{t("talonTaken")}</span>))}
 
             {displayedTrick.length > 0 && (
                 <section className="trick-cards" aria-label={lastTrick === null ? t("currentTrick") : t("completedTrick")}>
                     {displayedTrick.map(play => (
                         <div className="trick-card" key={getCardId(play.card)} data-winner={lastTrick?.winnerId === play.playerId}>
-                            <PlayingCard {...toCardFace(play.card, language)} style={style}/>
+                            <PlayingCard {...toCardFace(play.card, language)} style={style} compact={compact}/>
                             <span className="card-group-label">{players.find(player => player.playerId === play.playerId)?.name}</span>
                         </div>
                     ))}
                 </section>
             )}
 
-            {lastTrick !== null && lastTrick.remainingTalon.length > 0 && (<TalonPile count={lastTrick.remainingTalon.length} cards={lastTrick.remainingTalon} label={t("remainingTalon")} style={style}/>)}
+            {lastTrick !== null && lastTrick.remainingTalon.length > 0 && (<TalonPile count={lastTrick.remainingTalon.length} cards={lastTrick.remainingTalon} label={t("remainingTalon")} style={style} compact={compact}/>)}
         </section>
     );
 }

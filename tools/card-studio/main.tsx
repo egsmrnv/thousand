@@ -16,7 +16,7 @@ const standardSuits = Object.values(suits);
 function CardStudio(): ReactElement {
     const [dark, setDark] = useState(false);
     const [view, setView] = useState<"fan" | "single">("fan");
-    const [style, setStyle] = useState<CardStyle>();
+    const [style, setStyle] = useState<CardStyle>("mixed");
     const [rank, setRank] = useState("A");
     const [customRank, setCustomRank] = useState("1");
     const [standardSuit, setStandardSuit] = useState<VisualSuit | null>(suits.heart);
@@ -83,7 +83,7 @@ function CardStudio(): ReactElement {
                     </div>
                     <fieldset><legend>Стиль масти</legend>
                         <div className="style-options">
-                            <button aria-pressed={style === undefined} onClick={() => setStyle(undefined)}>По умолчанию</button>
+                            <button aria-pressed={style === "mixed"} onClick={() => setStyle("mixed")}>По умолчанию</button>
                             <button aria-pressed={style === "filled"} onClick={() => setStyle("filled")}>Все с заливкой</button>
                             <button aria-pressed={style === "outline"} onClick={() => setStyle("outline")}>Все с обводкой</button>
                         </div>

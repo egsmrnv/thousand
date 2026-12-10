@@ -2,11 +2,19 @@ import type { GameRules } from "thousand-game";
 import type { CardStyle } from "../PlayingCard.tsx";
 import type { BotSpeed } from "../game/automation.ts";
 import type { GameSetup } from "../game/types.ts";
-import type { Language } from "../i18n.ts";
+import type { Language, MessageKey } from "../i18n.ts";
 
 export const FELT_OPTIONS = [
     ["green", "feltGreen"], ["teal", "feltTeal"], ["blue", "feltBlue"], ["violet", "feltViolet"], ["red", "feltRed"], ["orange", "feltOrange"], ["gold", "feltGold"], ["neutral", "feltNeutral"]
 ] as const;
+
+export const SUIT_STYLE_OPTIONS = [
+    ["mixed", "mixedSuitStyle"], ["outline", "outline"], ["filled", "filled"]
+] as const satisfies readonly (readonly [CardStyle, MessageKey])[];
+
+export const CARD_LAYOUT_OPTIONS = [
+    ["full", "cardLayoutFull"], ["compact-table", "cardLayoutCompactTable"], ["compact", "cardLayoutCompact"]
+] as const satisfies readonly (readonly [string, MessageKey])[];
 
 type Theme = "light" | "dark";
 
@@ -26,6 +34,7 @@ export type UserPreferences = {
         readonly language: Language;
     };
     readonly accessibility: {
+        readonly cardLayout: typeof CARD_LAYOUT_OPTIONS[number][0];
         readonly reducedMotion: boolean;
         readonly enableLetterShortcuts: boolean;
         readonly showKeyHints: boolean;

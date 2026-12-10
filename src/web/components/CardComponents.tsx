@@ -36,7 +36,7 @@ export function HiddenHand({ count }: { readonly count: number; }): ReactElement
 // Колода.
 // ##############
 
-export function DeckPile({ count, revealedCard, style }: { readonly count: number; readonly revealedCard: Card | null; readonly style: CardStyle; }): ReactElement | null {
+export function DeckPile({ count, revealedCard, style, compact }: { readonly count: number; readonly revealedCard: Card | null; readonly style: CardStyle; readonly compact: boolean; }): ReactElement | null {
     const { language, t } = useTranslation();
 
     if (count === 0 && revealedCard === null)
@@ -47,7 +47,7 @@ export function DeckPile({ count, revealedCard, style }: { readonly count: numbe
             <div className="deck-pile">{Array.from({ length: Math.min(count, 3) }, (_, index) => (<CardBack key={index} style={{ "--layer": index } as CSSProperties}/>))}</div>
             {revealedCard !== null && (
                 <div className="revealed-card">
-                    <PlayingCard {...toCardFace(revealedCard, language)} style={style}/>
+                    <PlayingCard {...toCardFace(revealedCard, language)} style={style} compact={compact}/>
                 </div>
             )}
             <span className="card-group-label">{t("deck")} · {count}</span>
@@ -60,7 +60,7 @@ export function DeckPile({ count, revealedCard, style }: { readonly count: numbe
 // Прикуп.
 // ##############
 
-export function TalonPile({ count, label, cards, style }: { readonly count: number; readonly label: string; readonly cards?: readonly Card[]; readonly style: CardStyle; }): ReactElement | null {
+export function TalonPile({ count, label, cards, style, compact }: { readonly count: number; readonly label: string; readonly cards?: readonly Card[]; readonly style: CardStyle; readonly compact: boolean; }): ReactElement | null {
     const { language, t } = useTranslation();
 
     if (count === 0)
@@ -68,7 +68,7 @@ export function TalonPile({ count, label, cards, style }: { readonly count: numb
 
     return (
         <section className="table-card-group" aria-label={t("cardCount", { label, count })} >
-            <div className="talon-cards">{cards === undefined ? Array.from({ length: count }, (_, index) => (<CardBack key={index} />)): cards.map(card => (<PlayingCard key={getCardId(card)} {...toCardFace(card, language)} style={style}/>))}</div>
+            <div className="talon-cards">{cards === undefined ? Array.from({ length: count }, (_, index) => (<CardBack key={index} />)): cards.map(card => (<PlayingCard key={getCardId(card)} {...toCardFace(card, language)} style={style} compact={compact}/>))}</div>
             <span className="card-group-label">{label} · {count}</span>
         </section>
     );
@@ -82,6 +82,7 @@ export function TalonPile({ count, label, cards, style }: { readonly count: numb
 type PlayerHandProps = {
     readonly cards: readonly Card[];
     readonly style: CardStyle;
+    readonly compact: boolean;
 
     readonly selectedCardId: number | null;
     readonly legalCardIds: ReadonlySet<number> | null;
@@ -96,7 +97,7 @@ type PlayerHandProps = {
 // Рука игрока.
 // ##############
 
-export function PlayerHand({ cards, style, selectedCardId, legalCardIds, canPlay, onSelect, onConfirm, children }: PlayerHandProps): ReactElement | null {
+export function PlayerHand({ cards, style, compact, selectedCardId, legalCardIds, canPlay, onSelect, onConfirm, children }: PlayerHandProps): ReactElement | null {
     const { language, t } = useTranslation();
     const { preferences: { accessibility } } = usePreferences();
     const [focusedCardId, setFocusedCardId] = useState<number | null>(null);
@@ -155,7 +156,7 @@ export function PlayerHand({ cards, style, selectedCardId, legalCardIds, canPlay
 
                         return (
                             <button type="button" className="hand-slot" key={cardId} aria-label={`${face.rank} · ${face.suit.name}`} aria-pressed={selectedCardId === cardId} data-legal={isLegal} disabled={!canPlay || !isLegal} tabIndex={cardId === tabCardId ? 0 : -1} onFocus={() => setFocusedCardId(cardId)} onKeyDown={event => handleCardKey(event, card)} onClick={() => onSelect(card)}>
-                                <PlayingCard {...face} style={style} compact/>
+                                <PlayingCard {...face} style={style} compact={compact}/>
                             </button>
                         );
                     })}

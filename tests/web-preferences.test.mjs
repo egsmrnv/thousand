@@ -36,7 +36,7 @@ test("Preferences restore invalid fields and preserve independent valid values",
         appearance: { felt: "invalid", theme: "dark", deck: 123, style: ["filled"] },
         gameplay: { botSpeed: "slow", defaultPlayerCount: "2", preferredRules: { enableBananas: true, enableDangerZone: "true", mustTrump: false, unrelated: false } },
         general: null,
-        accessibility: { reducedMotion: true, enableLetterShortcuts: null, showKeyHints: false }
+        accessibility: { cardLayout: "unknown", reducedMotion: true, enableLetterShortcuts: null, showKeyHints: false }
     };
     const storage = makeStorage([[key, JSON.stringify({ version: 1, preferences })]]);
     const restored = readPreferences(storage);
@@ -45,8 +45,23 @@ test("Preferences restore invalid fields and preserve independent valid values",
         appearance: { ...DEFAULT_PREFERENCES.appearance, theme: "dark" },
         gameplay: { ...DEFAULT_PREFERENCES.gameplay, botSpeed: "slow", preferredRules: { ...DEFAULT_PREFERENCES.gameplay.preferredRules, enableBananas: true, mustTrump: false } },
         general: DEFAULT_PREFERENCES.general,
-        accessibility: { reducedMotion: true, enableLetterShortcuts: true, showKeyHints: false }
+        accessibility: { ...DEFAULT_PREFERENCES.accessibility, reducedMotion: true, showKeyHints: false }
     });
+});
+
+test("Card layouts and suit styles survive saving and reading", () => {
+    const storage = makeStorage();
+    for (const cardLayout of ["full", "compact-table", "compact"]) {
+        for (const style of ["mixed", "outline", "filled"]) {
+            const preferences = {
+                ...DEFAULT_PREFERENCES,
+                appearance: { ...DEFAULT_PREFERENCES.appearance, style },
+                accessibility: { ...DEFAULT_PREFERENCES.accessibility, cardLayout }
+            };
+            storePreferences(preferences, storage);
+            assert.deepEqual(readPreferences(storage), preferences);
+        }
+    }
 });
 
 test("Versioned preferences take precedence over old design, including defaults saved by reset", () => {

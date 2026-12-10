@@ -24,10 +24,22 @@ async function checkCardFace(card, compact, style) {
     assert.equal(await rank.getAttribute("font-size"),compact ? "69" : "39");
     assert.equal(await rank.evaluate(el=>getComputedStyle(el).fontWeight),compact ? "500" : "600");
     assert.match(await rank.evaluate(el=>getComputedStyle(el).fontFamily),/^Outfit/);
-    const href = await card.locator("use").first().getAttribute("href");
-    assert.match(href,/\/assets\/suits\.svg#(?:outline|filled)-(spade|heart|diamonds|clubs)$/);
-    if (style !== undefined) assert(href.includes(`#${style}-`));
+    checkSuitIcon(await card.locator("use").first().getAttribute("href"),style);
 }
+
+function checkSuitIcon(href, style) {
+    const match = href.match(/\/assets\/suits\.svg#(outline|filled)-(spade|heart|diamonds|clubs)$/);
+    assert(match,href);
+    const [, rendered, suit] = match;
+    const expected = style === "mixed" ? (suit === "spade" || suit === "heart" ? "filled" : "outline") : style;
+    assert.equal(rendered,expected);
+}
+
+const cardLayoutLabels = {
+    full: ["Только обычные", "Full cards only"],
+    "compact-table": ["Стол — мини, рука — обычные", "Mini on table, full in hand"],
+    compact: ["Только мини", "Mini cards only"]
+};
 
 async function press(loc, key = "Enter") {
     await loc.focus();
@@ -64,12 +76,20 @@ async function checkPreferences() {
         await settings.waitFor();
         await page.keyboard.press("s");
         await panel.waitFor();
+        const emblem = page.locator(".menu-emblem .playing-card").first();
+        for (const [name, style] of [["Только обводка","outline"],["Только заливка","filled"],["Смешанный","mixed"]]) {
+            await option(page,name);
+            await checkCardFace(emblem,false,style);
+        }
         await option(page,"Синий");
         await selectCategory(page,"Игровой процесс");
         await option(page,"2");
         await press(panel.getByText("Правила новых партий",{exact:true}));
         await press(panel.locator(".rule-option[data-warning=true] input"),"Space");
         await selectCategory(page,"Доступность");
+        await option(page,"Только мини");
+        await fit(page,"card layout preferences",320);
+        await page.screenshot({path:`${root}/card-layout-settings.png`});
         await press(panel.getByRole("checkbox",{name:"Уменьшить анимацию"}),"Space");
         await press(panel.getByRole("checkbox",{name:"Буквенные горячие клавиши"}),"Space");
         await page.keyboard.press("Escape");
@@ -84,7 +104,9 @@ async function checkPreferences() {
         assert.equal(await settings.locator("kbd").count(),0);
         await settings.click();
         await selectCategory(page,"Доступность");
+        assert(await panel.getByRole("radio",{name:"Только мини",exact:true}).isChecked());
         await panel.getByRole("button",{name:"Сбросить раздел",exact:true}).click();
+        assert(await panel.getByRole("radio",{name:"Только обычные",exact:true}).isChecked());
         assert.equal(await page.locator("html[data-reduced-motion]").count(),0);
         await page.keyboard.press("Escape");
         await press(start);
@@ -301,6 +323,8 @@ async function run(config) {
         let maxHandSize = 0;
         const checkedPhases = new Set();
         let checkedTrump = false;
+        let checkedTrickCard = false;
+        let checkedTalonCard = false;
         let checkedMarriage = false;
         let observedCardAction = false;
         let preferencesVerified = false;
@@ -333,9 +357,7 @@ async function run(config) {
 
             const trump = page.locator(".trump-summary .suit-label");
             if (!checkedTrump && await trump.count()) {
-                const icon = await trump.locator("use").getAttribute("href");
-                assert.match(icon,/\/assets\/suits\.svg#/);
-                assert(icon.endsWith("#" + config.style + "-heart") || new RegExp("#" + config.style + "-(diamonds|clubs|spade)$").test(icon));
+                checkSuitIcon(await trump.locator("use").getAttribute("href"),config.style);
                 assert(await trump.innerText());
                 checkedTrump = true;
             }
@@ -371,6 +393,11 @@ async function run(config) {
             const focusCard=page.locator(".hand-zone[data-playing=true] .hand-slot:not(:disabled)").first();
             if (await focusCard.count()) {
                 await fit(page,"play",width);
+                const trickCard = page.locator(".trick-card .playing-card").first();
+                if (!checkedTrickCard && await trickCard.count()) {
+                    await checkCardFace(trickCard,config.layout !== "full",config.style);
+                    checkedTrickCard = true;
+                }
                 if (!observedCardAction) {
                     await focusCard.focus();
                     await page.keyboard.press("ArrowRight");
@@ -378,7 +405,7 @@ async function run(config) {
                     await page.keyboard.press("ArrowUp");
                     assert.equal(await page.locator(".hand-slot[aria-pressed=true]").count(),1);
                     const chosen=page.locator(".hand-slot[aria-pressed=true]");
-                    await checkCardFace(chosen.locator(".playing-card"),true,config.style);
+                    await checkCardFace(chosen.locator(".playing-card"),config.layout === "compact",config.style);
                     const button=page.locator(".card-actions button").first();
                     assert(await button.isVisible());
                     assert.equal(await button.locator("kbd").textContent(),"Enter");
@@ -435,6 +462,9 @@ async function run(config) {
                 await option(page,count === 2 ? "4" : "2");
                 await selectCategory(page,ru?"Оформление":"Appearance");
                 await option(page,ru?"Синий":"Blue");
+                await selectCategory(page,ru?"Доступность":"Accessibility");
+                await option(page,cardLayoutLabels[config.layout][ru ? 0 : 1]);
+                await checkCardFace(hand.first().locator(".playing-card"),config.layout === "compact",config.style);
                 await selectCategory(page,ru?"Общие":"General");
                 await option(page,ru?"English":"Русский");
                 await page.keyboard.press("Escape");
@@ -490,6 +520,11 @@ async function run(config) {
             const selects=page.locator(".exchange-recipient select");
             const give=page.getByRole("button",{name:choices.give});
             if (await give.count() && !(await give.isEnabled())) {
+                if (!checkedTalonCard) {
+                    const talonCard = page.locator(".talon-cards .playing-card").first();
+                    await checkCardFace(talonCard,config.layout !== "full",config.style);
+                    checkedTalonCard = true;
+                }
                 for (const select of await selects.all()) {
                     if (await select.inputValue()==="") {
                         // Native list type-ahead works without the platform popup.
@@ -516,6 +551,8 @@ async function run(config) {
         assert(preferencesVerified);
         if (mode === "full") {
             assert(finished);
+            assert(checkedTrickCard);
+            assert(checkedTalonCard);
             assert(checkedCut);
             assert(checkedContract);
             assert(checkedMarriage);
@@ -529,20 +566,21 @@ async function run(config) {
 
 try {
     if (mode === "full") {
-        await run({count:2,width:320,height:680,language:"en",speed:"fast",theme:"light",style:"outline",danger:false,bananas:false});
-        await run({count:3,width:768,height:1024,language:"ru",speed:"fast",theme:"dark",style:"filled",danger:false,bananas:true});
-        await run({count:4,width:1366,height:768,language:"en",speed:"fast",theme:"dark",style:"outline",danger:false,bananas:true});
+        await run({count:2,width:320,height:680,language:"en",speed:"fast",theme:"light",style:"outline",layout:"full",danger:false,bananas:false});
+        await run({count:3,width:768,height:1024,language:"ru",speed:"fast",theme:"dark",style:"filled",layout:"compact-table",danger:false,bananas:true});
+        await run({count:4,width:1366,height:768,language:"en",speed:"fast",theme:"dark",style:"mixed",layout:"compact",danger:false,bananas:true});
     } else {
         await checkPreferences();
-        await run({count:4,width:320,height:600,language:"ru",speed:"slow",theme:"light",style:"outline",danger:true,bananas:true,touch:true});
-        await run({count:3,width:844,height:390,language:"en",speed:"normal",theme:"dark",style:"filled",danger:false,bananas:false});
+        await run({count:4,width:320,height:600,language:"ru",speed:"slow",theme:"light",style:"mixed",layout:"compact-table",danger:true,bananas:true,touch:true});
+        await run({count:3,width:844,height:390,language:"en",speed:"normal",theme:"dark",style:"filled",layout:"compact",danger:false,bananas:false});
         const studio=await browser.newPage({viewport:{width:390,height:844}});
         const studioErrors=[];
         studio.on("pageerror",err=>studioErrors.push(err.message));
         await studio.goto(studioUrl);
         await studio.locator(".playing-card").first().waitFor();
-        await checkCardFace(studio.locator(".in-hand .playing-card").first(),false);
-        await checkCardFace(studio.locator('.deck-suit[data-compact="true"] .playing-card').first(),true);
+        await checkCardFace(studio.locator(".in-hand .playing-card").first(),false,"mixed");
+        for (const group of await studio.locator('.deck-suit[data-compact="true"]').all())
+            await checkCardFace(group.locator(".playing-card").first(),true,"mixed");
         await fit(studio,"Card Studio",390);
         assert.equal(studioErrors.length,0);
         await studio.screenshot({path:`${root}/studio.png`});

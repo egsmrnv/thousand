@@ -46,7 +46,7 @@ type GameTableProps = {
 
 export function GameTable({ observation, players, tableRef, handInteraction, selectedCardId, onSelectCard, onConfirmCard, onKeyDown, toolbar, centerStatus, centerActions, secondaryActions, cardActions, roundResults }: GameTableProps): ReactElement {
     const { t } = useTranslation();
-    const { preferences: { appearance } } = usePreferences();
+    const { preferences: { appearance, accessibility: { cardLayout } } } = usePreferences();
 
     return (
         <main ref={tableRef} className="game-table play-screen" data-table-theme={appearance.theme} data-felt={appearance.felt} aria-label={t("gameTable")} onKeyDown={onKeyDown}>
@@ -61,10 +61,10 @@ export function GameTable({ observation, players, tableRef, handInteraction, sel
                 <div className="table-middle">
                     {centerStatus}
                     {centerActions}
-                    <TableCards observation={observation} players={players} style={appearance.style}/>
+                    <TableCards observation={observation} players={players} style={appearance.style} compact={cardLayout !== "full"}/>
                     {secondaryActions}
                 </div>
-                <PlayerHand cards={observation.hand} style={appearance.style} selectedCardId={selectedCardId} legalCardIds={handInteraction.legalCardIds} canPlay={handInteraction.canPlay} onSelect={onSelectCard} onConfirm={onConfirmCard}>{cardActions}</PlayerHand>
+                <PlayerHand cards={observation.hand} style={appearance.style} compact={cardLayout === "compact"} selectedCardId={selectedCardId} legalCardIds={handInteraction.legalCardIds} canPlay={handInteraction.canPlay} onSelect={onSelectCard} onConfirm={onConfirmCard}>{cardActions}</PlayerHand>
             </div>
             {roundResults}
         </main>

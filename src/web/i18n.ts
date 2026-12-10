@@ -70,6 +70,10 @@ export const MESSAGES = {
     audioPlanned: { ru: "Громкость и звуки игровых событий запланированы.", en: "Volume and game sound controls are planned." },
     defaultPlayerCount: { ru: "Игроков по умолчанию", en: "Default number of players" },
     preferredRules: { ru: "Правила новых партий", en: "Rules for new games" },
+    cardLayout: { ru: "Формат карт", en: "Card layout" },
+    cardLayoutFull: { ru: "Только обычные", en: "Full cards only" },
+    cardLayoutCompactTable: { ru: "Стол — мини, рука — обычные", en: "Mini on table, full in hand" },
+    cardLayoutCompact: { ru: "Только мини", en: "Mini cards only" },
     reduceMotion: { ru: "Уменьшить анимацию", en: "Reduce motion" },
     enableLetterShortcuts: { ru: "Буквенные горячие клавиши", en: "Letter shortcuts" },
     resetPreferenceCategory: { ru: "Сбросить раздел", en: "Reset category" },
@@ -90,8 +94,10 @@ export const MESSAGES = {
     feltGold: { ru: "Жёлтый", en: "Gold" },
     feltNeutral: { ru: "Белый / графитовый", en: "White / graphite" },
     suitStyle: { ru: "Стиль мастей", en: "Suit style" },
-    outline: { ru: "Контур", en: "Outline" },
-    filled: { ru: "Заливка", en: "Filled" },
+    mixedSuitStyle: { ru: "Смешанный", en: "Mixed" },
+    mixedSuitStyleDescription: { ru: "В смешанном стиле пики и черви с заливкой, бубны и трефы с обводкой.", en: "Mixed style fills spades and hearts and outlines diamonds and clubs." },
+    outline: { ru: "Только обводка", en: "Outline only" },
+    filled: { ru: "Только заливка", en: "Filled only" },
     gameSpeed: { ru: "Скорость игры", en: "Game speed" },
 
     // Game configuration. / Настройки партии.

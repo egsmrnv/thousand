@@ -1,6 +1,6 @@
 import { PLAYER_COUNTS } from "../game/types.ts";
 import { DEFAULT_PREFERENCES } from "./defaults.ts";
-import { FELT_OPTIONS } from "./types.ts";
+import { CARD_LAYOUT_OPTIONS, FELT_OPTIONS, SUIT_STYLE_OPTIONS } from "./types.ts";
 import type { UserPreferences } from "./types.ts";
 
 const STORAGE_KEY = "thousand.preferences";
@@ -47,7 +47,7 @@ function validatePreferences(value: Record<string, unknown>): UserPreferences {
             felt: FELT_OPTIONS.find(([felt]) => felt === appearance?.felt)?.[0] ?? defaults.appearance.felt,
             theme: choice(appearance?.theme, ["light", "dark"], defaults.appearance.theme),
             deck: choice(appearance?.deck, ["auto", "light", "dark"], defaults.appearance.deck),
-            style: choice(appearance?.style, ["outline", "filled"], defaults.appearance.style)
+            style: choice(appearance?.style, SUIT_STYLE_OPTIONS.map(([style]) => style), defaults.appearance.style)
         },
         gameplay: {
             botSpeed: choice(gameplay?.botSpeed, ["slow", "normal", "fast"], defaults.gameplay.botSpeed),
@@ -56,6 +56,7 @@ function validatePreferences(value: Record<string, unknown>): UserPreferences {
         },
         general: { language: choice(general?.language, ["ru", "en"], defaults.general.language) },
         accessibility: {
+            cardLayout: choice(accessibility?.cardLayout, CARD_LAYOUT_OPTIONS.map(([layout]) => layout), defaults.accessibility.cardLayout),
             reducedMotion: boolean(accessibility?.reducedMotion, defaults.accessibility.reducedMotion),
             enableLetterShortcuts: boolean(accessibility?.enableLetterShortcuts, defaults.accessibility.enableLetterShortcuts),
             showKeyHints: boolean(accessibility?.showKeyHints, defaults.accessibility.showKeyHints)

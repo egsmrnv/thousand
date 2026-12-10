@@ -33,7 +33,7 @@ Press Enter on **Start game** or S to open **Settings**. The **Keyboard** sectio
 
 The browser saves appearance, language, speed and accessibility settings, along with the default player count and rules for new games. Language, appearance, speed and accessibility can change during play. Reset one category or all preferences. The shortcuts and their labels can be controlled separately.
 
-The [development card studio](./tools/card-studio) runs separately with `npm run web:studio`. It previews 24-, 36- and 52-card decks and custom ranks and suits using the shared [PlayingCard component](./src/web/PlayingCard.tsx) and [local icons and font](./src/web/public/assets). Only the table ships with `npm run build:web`.
+The [development card studio](./tools/card-studio) runs separately with `npm run web:studio`. It previews 24-, 36- and 52-card decks and custom ranks and suits with full and mini [studio cards](./tools/card-studio/StudioCard.tsx) using local suit icons and Outfit. See [card design principles](./tools/card-studio/README.md). Only the table ships with `npm run build:web`.
 
 With the web and studio servers running, `npm run test:web:browser` checks the responsive layout, settings, mouse and touch interaction in Chromium. Pass `-- full` to play complete keyboard-driven games at all three table sizes. The script uses a separately installed Playwright and Chromium. If Playwright is installed outside the project, set `THOUSAND_PLAYWRIGHT` to its `index.mjs` path.
 
@@ -188,7 +188,7 @@ npm run cli
 
 Браузер сохраняет оформление, язык, скорость, настройки доступности, число игроков по умолчанию и правила для новых партий. Язык, оформление, скорость и доступность можно менять во время игры. Есть сброс отдельного раздела и всех настроек. Буквенные сочетания и подписи на кнопках можно отключить отдельно.
 
-[Технический конструктор карт](./tools/card-studio) запускается отдельно командой `npm run web:studio`. В нём можно посмотреть колоды на 24, 36 и 52 карты и ввести свой ранг и масть. Конструктор использует общий [компонент PlayingCard](./src/web/PlayingCard.tsx) и [локальные иконки и шрифт](./src/web/public/assets). Команда `npm run build:web` собирает только игровой стол.
+[Технический конструктор карт](./tools/card-studio) запускается отдельно командой `npm run web:studio`. В нём можно посмотреть колоды на 24, 36 и 52 карты и ввести свой ранг и масть. [Обычные и мини-карты конструктора](./tools/card-studio/StudioCard.tsx) используют локальные иконки мастей и шрифт Outfit. [Принципы дизайна карт](./tools/card-studio/README.md) описаны отдельно. Команда `npm run build:web` собирает только игровой стол.
 
 При запущенных игровом сервере и конструкторе команда `npm run test:web:browser` проверяет раскладку, настройки, мышь и касания в Chromium. Аргумент `-- full` запускает полные партии с клавиатуры для трёх размеров стола. Для скрипта нужны отдельно установленные Playwright и Chromium. Если Playwright установлен вне проекта, укажите путь к его `index.mjs` в `THOUSAND_PLAYWRIGHT`.
 

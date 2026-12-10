@@ -1,8 +1,9 @@
 import { useState } from "react";
 import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
-import { Icon, PlayingCard, suits } from "../../src/web/PlayingCard.tsx";
+import { Icon, suits } from "../../src/web/PlayingCard.tsx";
 import type { CardFace, CardStyle, VisualSuit } from "../../src/web/PlayingCard.tsx";
+import { StudioCard, StudioSuit } from "./StudioCard.tsx";
 import "./studio.css";
 
 const ranks = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"];
@@ -16,12 +17,13 @@ const standardSuits = Object.values(suits);
 function CardStudio(): ReactElement {
     const [dark, setDark] = useState(false);
     const [view, setView] = useState<"fan" | "single">("fan");
-    const [style, setStyle] = useState<CardStyle>("outline");
+    const [style, setStyle] = useState<CardStyle>();
     const [rank, setRank] = useState("A");
     const [customRank, setCustomRank] = useState("1");
     const [standardSuit, setStandardSuit] = useState<VisualSuit | null>(suits.heart);
     const [symbol, setSymbol] = useState("★");
     const [deckSize, setDeckSize] = useState(24);
+    const [enlargeIndex, setEnlargeIndex] = useState(false);
 
     const suit = standardSuit ?? { name: symbol, mark: { text: symbol } };
     const face = { rank: rank === "custom" ? customRank : rank, suit };
@@ -29,7 +31,7 @@ function CardStudio(): ReactElement {
     const preview = view === "fan" ? [...fan, face] : [face];
     const deckRanks = ranks.slice(-deckSize / standardSuits.length);
 
-    return <div className="studio" data-theme={dark ? "dark" : "light"}>
+    return <div className="studio" data-theme={dark ? "dark" : "light"} data-enlarge-index={enlargeIndex}>
         <header className="masthead"><div className="shell masthead-inner">
             <div className="brand"><Icon name="cards" /><span>Thousand</span></div>
             <span className="edition">Browser Edition</span>
@@ -49,7 +51,7 @@ function CardStudio(): ReactElement {
                     </div>
                     <div className="hand" data-view={view}>
                         {preview.map((card, index) => <div className="in-hand" key={index}>
-                            <PlayingCard {...card} style={style} />
+                            <StudioCard {...card} style={style} />
                         </div>)}
                     </div>
                 </section>
@@ -61,7 +63,7 @@ function CardStudio(): ReactElement {
                             {standardSuits.map(item => <button key={item.name} aria-label={item.name} title={item.name}
                                 aria-pressed={standardSuit === item} data-ink={item.red ? "red" : "black"}
                                 onClick={() => setStandardSuit(item)}>
-                                {"icon" in item.mark && <Icon name={item.mark.icon} style={style} />}
+                                {"icon" in item.mark && <StudioSuit icon={item.mark.icon} style={style} />}
                             </button>)}
                             <button aria-label="Своя масть" title="Своя масть" aria-pressed={!standardSuit}
                                 onClick={() => setStandardSuit(null)}><Icon name="plus" /></button>
@@ -82,10 +84,15 @@ function CardStudio(): ReactElement {
                     </div>
                     <fieldset><legend>Стиль масти</legend>
                         <div className="style-options">
-                            <button aria-pressed={style === "outline"} onClick={() => setStyle("outline")}><Icon name="heart" />Контур</button>
-                            <button aria-pressed={style === "filled"} onClick={() => setStyle("filled")}><Icon name="heart" style="filled" />Заливка</button>
+                            <button aria-pressed={style === undefined} onClick={() => setStyle(undefined)}>По умолчанию</button>
+                            <button aria-pressed={style === "filled"} onClick={() => setStyle("filled")}>Все с заливкой</button>
+                            <button aria-pressed={style === "outline"} onClick={() => setStyle("outline")}>Все с обводкой</button>
                         </div>
                     </fieldset>
+                    <label className="index-option">
+                        <input type="checkbox" checked={enlargeIndex} onChange={event => setEnlargeIndex(event.target.checked)} />
+                        Увеличивать ранг и масть
+                    </label>
                 </section>
             </div>
 
@@ -100,13 +107,18 @@ function CardStudio(): ReactElement {
                     </select><Icon name="chevron-down" /></span>
                 </div>
                 <div className="deck">
-                    {standardSuits.map(item => <div className="deck-suit" key={item.name} role="group" aria-label={item.name}>
-                        {deckRanks.map(value => <button key={value} className="specimen" aria-label={`${value} · ${item.name}`}
-                            aria-pressed={face.rank === value && standardSuit === item}
-                            onClick={() => { setRank(value); setStandardSuit(item); }}>
-                            <PlayingCard rank={value} suit={item} style={style} compact />
-                        </button>)}
-                    </div>)}
+                    {standardSuits.map(item => <section className="deck-group" key={item.name} aria-label={item.name}>
+                        {[false, true].map(compact => <div key={String(compact)}>
+                            <h3>{item.name}{compact ? " · мини" : ""}</h3>
+                            <div className="deck-suit" data-compact={compact} role="group" aria-label={compact ? "Мини-карты" : "Карты"}>
+                                {deckRanks.map(value => <button key={value} className="specimen" aria-label={`${value} · ${item.name}`}
+                                    aria-pressed={face.rank === value && standardSuit === item}
+                                    onClick={() => { setRank(value); setStandardSuit(item); }}>
+                                    <StudioCard rank={value} suit={item} style={style} compact={compact} />
+                                </button>)}
+                            </div>
+                        </div>)}
+                    </section>)}
                 </div>
             </section>
         </main>

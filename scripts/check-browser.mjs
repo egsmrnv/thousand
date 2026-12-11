@@ -82,13 +82,14 @@ async function checkHandTargets(page, width, height) {
         assert(Math.abs(geometry.cardWidth - Math.min(122,height * .184)) < 1);
 }
 
-async function checkCardFace(card, compact, style) {
+async function checkCardFace(card, compact, style, showDecorations = true) {
     const rank = card.locator("text").first();
     assert.equal(await card.getAttribute("viewBox"),"0 0 112 156.8");
     assert.equal(await rank.getAttribute("font-size"),compact ? "69" : "39");
     assert.equal(await rank.evaluate(el=>getComputedStyle(el).fontWeight),compact ? "500" : "600");
     assert.match(await rank.evaluate(el=>getComputedStyle(el).fontFamily),/^Outfit/);
     checkSuitIcon(await card.locator("use").first().getAttribute("href"),style);
+    assert.equal(await card.locator(".card-decoration").isVisible(),!compact && showDecorations);
 }
 
 function checkSuitIcon(href, style) {
@@ -151,6 +152,10 @@ async function checkPreferences() {
         await press(panel.getByText("Правила новых партий",{exact:true}));
         await press(panel.locator(".rule-option[data-warning=true] input"),"Space");
         await selectCategory(page,"Доступность");
+        const decorations = panel.getByRole("checkbox",{name:"Декоративные элементы"});
+        assert(await decorations.isChecked());
+        await press(decorations,"Space");
+        await checkCardFace(emblem,false,"mixed",false);
         await option(page,"Только мини");
         await fit(page,"card layout preferences",320);
         await page.screenshot({path:`${root}/card-layout-settings.png`});
@@ -168,8 +173,10 @@ async function checkPreferences() {
         assert.equal(await settings.locator("kbd").count(),0);
         await settings.click();
         await selectCategory(page,"Доступность");
+        assert.equal(await decorations.isChecked(),false);
         assert(await panel.getByRole("radio",{name:"Только мини",exact:true}).isChecked());
         await panel.getByRole("button",{name:"Сбросить раздел",exact:true}).click();
+        assert(await decorations.isChecked());
         assert(await panel.getByRole("radio",{name:"Только обычные",exact:true}).isChecked());
         assert.equal(await page.locator("html[data-reduced-motion]").count(),0);
         await page.keyboard.press("Escape");
@@ -470,7 +477,7 @@ async function run(config) {
                     const trick = await trickCard.boundingBox();
                     assert(badge.width < Math.min(width, 340));
                     assert(badge.y + badge.height <= trick.y + 1);
-                    await checkCardFace(trickCard,config.layout !== "full",config.style);
+                    await checkCardFace(trickCard,config.layout !== "full",config.style,false);
                     checkedTrickCard = true;
                 }
                 if (!observedCardAction) {
@@ -485,7 +492,7 @@ async function run(config) {
                     await page.keyboard.press("ArrowUp");
                     assert.equal(await page.locator(".hand-slot[aria-pressed=true]").count(),1);
                     const chosen=page.locator(".hand-slot[aria-pressed=true]");
-                    await checkCardFace(chosen.locator(".playing-card"),config.layout === "compact",config.style);
+                    await checkCardFace(chosen.locator(".playing-card"),config.layout === "compact",config.style,false);
                     const button=page.locator(".card-actions button").first();
                     assert(await button.isVisible());
                     assert.equal(await button.locator("kbd").textContent(),"Enter");
@@ -544,7 +551,8 @@ async function run(config) {
                 await option(page,ru?"Синий":"Blue");
                 await selectCategory(page,ru?"Доступность":"Accessibility");
                 await option(page,cardLayoutLabels[config.layout][ru ? 0 : 1]);
-                await checkCardFace(hand.first().locator(".playing-card"),config.layout === "compact",config.style);
+                await press(page.getByRole("checkbox",{name:/^(Декоративные элементы|Card decorations)$/}),"Space");
+                await checkCardFace(hand.first().locator(".playing-card"),config.layout === "compact",config.style,false);
                 await selectCategory(page,ru?"Общие":"General");
                 await option(page,ru?"English":"Русский");
                 await page.keyboard.press("Escape");
@@ -602,7 +610,7 @@ async function run(config) {
             if (await give.count() && !(await give.isEnabled())) {
                 if (!checkedTalonCard) {
                     const talonCard = page.locator(".talon-cards .playing-card").first();
-                    await checkCardFace(talonCard,config.layout !== "full",config.style);
+                    await checkCardFace(talonCard,config.layout !== "full",config.style,false);
                     checkedTalonCard = true;
                 }
                 for (const select of await selects.all()) {

@@ -127,6 +127,7 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
                 return (
                     <>
                         <Choice name="card-layout" label={t("cardLayout")} value={accessibility.cardLayout} options={CARD_LAYOUT_OPTIONS.map(([cardLayout, label]) => [cardLayout, t(label)])} onChange={cardLayout => update("accessibility", { ...accessibility, cardLayout })}/>
+                        <label className="preferences-toggle"><input type="checkbox" checked={accessibility.showCardDecorations} onChange={event => update("accessibility", { ...accessibility, showCardDecorations: event.target.checked })}/>{t("cardDecorations")}</label>
                         <label className="preferences-toggle"><input type="checkbox" checked={accessibility.reducedMotion} onChange={event => update("accessibility", { ...accessibility, reducedMotion: event.target.checked })}/>{t("reduceMotion")}</label>
                         <label className="preferences-toggle"><input type="checkbox" checked={accessibility.enableLetterShortcuts} onChange={event => update("accessibility", { ...accessibility, enableLetterShortcuts: event.target.checked })}/>{t("enableLetterShortcuts")}</label>
                         <label className="preferences-toggle"><input type="checkbox" checked={accessibility.showKeyHints} onChange={event => update("accessibility", { ...accessibility, showKeyHints: event.target.checked })}/>{t("showKeyHints")}</label>

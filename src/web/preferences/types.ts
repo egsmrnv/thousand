@@ -35,6 +35,7 @@ export type UserPreferences = {
     };
     readonly accessibility: {
         readonly cardLayout: typeof CARD_LAYOUT_OPTIONS[number][0];
+        readonly showCardDecorations: boolean;
         readonly reducedMotion: boolean;
         readonly enableLetterShortcuts: boolean;
         readonly showKeyHints: boolean;

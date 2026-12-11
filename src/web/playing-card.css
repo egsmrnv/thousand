@@ -50,3 +50,4 @@
 }
 [data-ink="red"] { color: var(--red); }
 .card-decoration { opacity: .12; }
+[data-card-decorations="false"] .card-decoration { display: none; }

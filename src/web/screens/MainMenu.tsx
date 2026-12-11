@@ -26,11 +26,11 @@ type MainMenuProps = {
 
 export function MainMenu({ onNewGame }: MainMenuProps): ReactElement {
     const { t } = useTranslation();
-    const { preferences: { appearance } } = usePreferences();
+    const { preferences: { appearance, accessibility: { showCardDecorations } } } = usePreferences();
     return (
         <main className="game-table main-menu" data-table-theme={appearance.theme} data-felt={appearance.felt} aria-label={t("mainMenu")}>
             <section className="menu-content">
-                <div className="menu-emblem" data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} aria-hidden="true">
+                <div className="menu-emblem" data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-card-decorations={showCardDecorations} aria-hidden="true">
                     <PlayingCard rank="K" suit={suits.spade} style={appearance.style}/>
                     <PlayingCard rank="Q" suit={suits.heart} style={appearance.style}/>
                 </div>

@@ -46,7 +46,7 @@ type GameTableProps = {
 
 export function GameTable({ observation, players, tableRef, handInteraction, selectedCardId, onSelectCard, onConfirmCard, onKeyDown, toolbar, centerStatus, centerActions, secondaryActions, cardActions, roundResults }: GameTableProps): ReactElement {
     const { t } = useTranslation();
-    const { preferences: { appearance, accessibility: { cardLayout } } } = usePreferences();
+    const { preferences: { appearance, accessibility: { cardLayout, showCardDecorations } } } = usePreferences();
 
     return (
         <main ref={tableRef} className="game-table play-screen" data-table-theme={appearance.theme} data-felt={appearance.felt} aria-label={t("gameTable")} onKeyDown={onKeyDown}>
@@ -56,7 +56,7 @@ export function GameTable({ observation, players, tableRef, handInteraction, sel
                     <PreferencesPanel showKeyboardButton/>
                 </div>
             </header>
-            {roundResults || (<div className="layout table-layout" data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-player-count={players.length}>
+            {roundResults || (<div className="layout table-layout" data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-player-count={players.length} data-card-decorations={showCardDecorations}>
                 {players.map(player => (<PlayerSeat key={player.playerId} player={player}>{!player.isHuman && player.handSize > 0 && (<HiddenHand count={player.handSize}/>)}</PlayerSeat>))}
                 <div className="table-middle">
                     <div className="table-display">

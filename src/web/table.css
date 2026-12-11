@@ -673,6 +673,7 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     opacity: .7;
 }
 
+.player-seat .seat-info:has(.dealer-indicator),
 .player-seat[data-winner="true"] .seat-info {
     border-color: var(--gold);
 }

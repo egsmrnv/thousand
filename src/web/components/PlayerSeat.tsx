@@ -22,10 +22,16 @@ export function PlayerSeat({ player, children }: PlayerSeatProps): ReactElement 
     return (
         <section className={`player-seat seat-${player.seat}`} data-current={player.isCurrent} data-active={player.isActive} data-human={player.isHuman} data-winner={player.isWinner} aria-label={player.name} data-passed={player.hasPassed} data-bidder={player.isHighestBidder}>
             <div className="seat-info">
-                <div className="seat-avatar" aria-hidden="true">{player.symbol}</div>
-                <div className="seat-details">
-                    <strong>{player.name}</strong>
-                    <span className="seat-score">{player.totalPoints}</span>
+                <div className="seat-heading">
+                    <div className="seat-avatar" aria-hidden="true">{player.symbol}</div>
+                    <div className="seat-details">
+                        <strong>{player.name}</strong>
+                        <span className="seat-score">{player.totalPoints}</span>
+                    </div>
+                </div>
+                <div className="seat-round">
+                    <span>{t("seatRoundPoints")}: {player.roundPoints}</span>
+                    <span>{t("tricks")}: {player.tricksWon}</span>
                 </div>
                 <div className="seat-status">
                     {player.isDealer && (<span>{t("dealer")}</span>)}
@@ -38,10 +44,6 @@ export function PlayerSeat({ player, children }: PlayerSeatProps): ReactElement 
                 </div>
             </div>
             {children}
-            <div className="seat-round">
-                <span>{t("points")}: {player.roundPoints}</span>
-                <span>{t("tricks")}: {player.tricksWon}</span>
-            </div>
         </section>
     );
 }

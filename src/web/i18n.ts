@@ -28,6 +28,7 @@ export const MESSAGES = {
     continue: { ru: "Продолжить", en: "Continue" },
     skip: { ru: "Пропустить", en: "Skip" },
     points: { ru: "Очки", en: "Points" },
+    seatRoundPoints: { ru: "За раздачу", en: "This round" },
     tricks: { ru: "Взятки", en: "Tricks" },
     round: { ru: "Раздача", en: "Round" },
     winner: { ru: "Победитель", en: "Winner" },

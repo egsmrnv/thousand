@@ -18,6 +18,47 @@ async function fit(page, stage, width) {
     assert(!outside, `Horizontal overflow at ${width} in ${stage}`);
 }
 
+async function checkTableComposition(page, width, height, count) {
+    const seats = page.locator(".player-seat");
+    assert.equal(await seats.locator(".seat-info .seat-round").count(),count);
+    const scoreSizes = await seats.first().evaluate(seat => [
+        parseFloat(getComputedStyle(seat.querySelector(".seat-score")).fontSize),
+        parseFloat(getComputedStyle(seat.querySelector(".seat-round")).fontSize)
+    ]);
+    assert(scoreSizes[0] > scoreSizes[1]);
+
+    if (width >= 1000 && height >= 650) {
+        const table = await page.locator(".table-layout").boundingBox();
+        assert(table.width <= 1120);
+        for (const seat of await seats.and(page.locator(".seat-left, .seat-right")).all()) {
+            const box = await seat.boundingBox();
+            assert(Math.abs(box.x + box.width / 2 - (table.x + table.width / 2)) <= 320);
+        }
+    }
+}
+
+async function checkHandTargets(page, width, height) {
+    const geometry = await page.locator(".hand-slot").evaluateAll(slots => {
+        const targets = slots.map(slot => slot.getBoundingClientRect());
+        const cards = slots.map(slot => slot.querySelector(".playing-card").getBoundingClientRect());
+        const joints = targets.slice(1).map((next, index) => next.left - targets[index].right);
+        const hits = cards.slice(1).map((next, index) => {
+            const card = cards[index];
+            if (next.left - card.right <= 2)
+                return true;
+
+            const target = document.elementFromPoint((card.right + next.left) / 2, card.top + card.height / 2);
+            return target?.closest(".hand-slot") === slots[index];
+        });
+        return { joints, hits, cardWidth: cards.at(-1).width };
+    });
+    assert(geometry.joints.every(gap=>Math.abs(gap) < 0.1));
+    assert(geometry.hits.every(Boolean));
+
+    if (width >= 1000 && height >= 650)
+        assert(Math.abs(geometry.cardWidth - Math.min(122,height * .184)) < 1);
+}
+
 async function checkCardFace(card, compact, style) {
     const rank = card.locator("text").first();
     assert.equal(await card.getAttribute("viewBox"),"0 0 112 156.8");
@@ -230,6 +271,7 @@ async function openSession({count, width, height, language, touch = false, dange
     assert(await start.evaluate(el=>el.closest(".table-middle")!==null));
     assert.equal(await page.locator(".player-seat").count(),count);
     assert.equal(await page.locator(".seat-bottom").count(),1);
+    await checkTableComposition(page,width,height,count);
     assert.equal(await page.locator(".danger-zone-label").count(),danger?1:0);
     await fit(page,"table waiting",width);
     const menu = page.getByRole("button",{name:ru?"В меню":"Menu",exact:true});
@@ -395,11 +437,22 @@ async function run(config) {
                 await fit(page,"play",width);
                 const trickCard = page.locator(".trick-card .playing-card").first();
                 if (!checkedTrickCard && await trickCard.count()) {
+                    const trumpBadge = page.locator(".trick-area .trump-summary");
+                    assert(await trumpBadge.isVisible());
+                    const badge = await trumpBadge.boundingBox();
+                    const trick = await trickCard.boundingBox();
+                    assert(badge.width < Math.min(width, 340));
+                    assert(badge.y + badge.height <= trick.y + 1);
                     await checkCardFace(trickCard,config.layout !== "full",config.style);
                     checkedTrickCard = true;
                 }
                 if (!observedCardAction) {
                     await focusCard.focus();
+                    await checkHandTargets(page,width,height);
+                    if (width >= 1000 && height >= 650) {
+                        const bottomSeat = await page.locator(".seat-bottom").boundingBox();
+                        assert(bottomSeat.y + bottomSeat.height <= height + 1);
+                    }
                     await page.keyboard.press("ArrowRight");
                     assert(await page.locator(".hand-slot:focus").count());
                     await page.keyboard.press("ArrowUp");

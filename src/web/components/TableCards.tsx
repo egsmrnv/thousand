@@ -6,6 +6,7 @@ import { PlayingCard } from "../PlayingCard.tsx";
 import type { CardStyle } from "../PlayingCard.tsx";
 
 import { DeckPile, TalonPile } from "./CardComponents.tsx";
+import { TrickControls } from "./TrickControls.tsx";
 
 import type { TableObservation } from "../game/types.ts";
 import type { TablePlayer } from "../game/table-model.ts";
@@ -44,16 +45,19 @@ export function TableCards({ observation, players, style, compact }: TableCardsP
 
             {isExchange && observation.selectedTalonIndex !== null && (observation.visibleTalon.length > 0 ? (<TalonPile count={observation.visibleTalon.length} cards={observation.visibleTalon} label={t("selectedTalon")} style={style} compact={compact}/>) : (<span className="card-group-label">{t("talonTaken")}</span>))}
 
-            {displayedTrick.length > 0 && (
-                <section className="trick-cards" aria-label={lastTrick === null ? t("currentTrick") : t("completedTrick")}>
-                    {displayedTrick.map(play => (
-                        <div className="trick-card" key={getCardId(play.card)} data-winner={lastTrick?.winnerId === play.playerId}>
-                            <PlayingCard {...toCardFace(play.card, language)} style={style} compact={compact}/>
-                            <span className="card-group-label">{players.find(player => player.playerId === play.playerId)?.name}</span>
-                        </div>
-                    ))}
-                </section>
-            )}
+            <div className="trick-area">
+                <TrickControls observation={observation} players={players} style={style}/>
+                {displayedTrick.length > 0 && (
+                    <section className="trick-cards" aria-label={lastTrick === null ? t("currentTrick") : t("completedTrick")}>
+                        {displayedTrick.map(play => (
+                            <div className="trick-card" key={getCardId(play.card)} data-winner={lastTrick?.winnerId === play.playerId}>
+                                <PlayingCard {...toCardFace(play.card, language)} style={style} compact={compact}/>
+                                <span className="card-group-label">{players.find(player => player.playerId === play.playerId)?.name}</span>
+                            </div>
+                        ))}
+                    </section>
+                )}
+            </div>
 
             {lastTrick !== null && lastTrick.remainingTalon.length > 0 && (<TalonPile count={lastTrick.remainingTalon.length} cards={lastTrick.remainingTalon} label={t("remainingTalon")} style={style} compact={compact}/>)}
         </section>

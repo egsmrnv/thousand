@@ -16,7 +16,6 @@ import { BiddingControls } from "../components/BiddingControls.tsx";
 import { KeyHint } from "../components/KeyHint.tsx";
 import { ExchangeControls } from "../components/ExchangeControls.tsx";
 import { ContractControls } from "../components/ContractControls.tsx";
-import { TrickControls } from "../components/TrickControls.tsx";
 import { ScoringControls } from "../components/ScoringControls.tsx";
 
 import { GameResults } from "./GameResults.tsx";
@@ -54,7 +53,7 @@ type GameScreenProps = {
 export function GameScreen({ configuration, onExit, onReplay }: GameScreenProps): ReactElement {
     const { language, t } = useTranslation();
 
-    const { preferences: { appearance, gameplay, accessibility } } = usePreferences();
+    const { preferences: { gameplay, accessibility } } = usePreferences();
     const game = useGame(configuration, gameplay.botSpeed);
     const { observation, error, automaticAction } = game;
     const [cutCount, setCutCount] = useState(12);
@@ -237,7 +236,6 @@ export function GameScreen({ configuration, onExit, onReplay }: GameScreenProps)
 
     const centerStatus = (
         <>
-            <TrickControls observation={observation} players={players} style={appearance.style}/>
             {automaticAction !== null && (
                 <div className="automatic-status" role="status">
                     <span className="thinking-indicator" aria-hidden="true"><i/><i/><i/></span>

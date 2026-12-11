@@ -275,9 +275,24 @@ button { cursor: pointer; }
     inset: -1px;
     border-radius: inherit;
     background: var(--back-pattern);
-    mask: url("/assets/thnd-pattern.svg") left 130% / auto 87% repeat-y;
+    mask:
+        url("/assets/thnd-pattern.svg") left 130% / auto 87% repeat-y,
+        linear-gradient(to right, #0003, #000 19% 81%, #0003),
+        linear-gradient(to bottom, #0003, #000 14% 56%, #000a 83%, #0002);
+    mask-composite: intersect;
 }
-.layout :is(.playing-card, .card-back) {
+/* Keep the edge reflection above the printed pattern. */
+/* Рефлекс на кромке проходит поверх печатного узора. */
+.card-back::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border: 1px solid transparent;
+    border-radius: inherit;
+    background: linear-gradient(165deg, rgb(255 255 255 / 5%), transparent 36% 65%, rgb(0 0 0 / 6%));
+    pointer-events: none;
+}
+.layout .playing-card, .layout .card-back::after {
     box-shadow: inset 0 1px 1px var(--bevel), 0 1px 1px var(--edge), 0 3px 5px #071b1742, 0 10px 15px -7px #071b175c;
 }
 /* Opponent hands stay within their seats. */

@@ -229,7 +229,7 @@ export function GameScreen({ configuration, onExit, onReplay }: GameScreenProps)
     const toolbar = (
         <>
             <button type="button" aria-keyshortcuts={accessibility.enableLetterShortcuts ? "Q" : undefined} onClick={exitGame}>{t("exit")}<KeyHint keyName="Q"/></button>
-            <div className="table-phase">{t("roundNumber", { number: observation.roundNumber })} · {phaseName}{observation.phase === GAME_PHASES.PLAYING && observation.contract !== null && (<> · {t("contract")} {observation.contract.amount}</>)}</div>
+            <div className="table-phase">{t("roundNumber", { number: observation.roundNumber })} · {phaseName}</div>
             {handInteraction.dangerZone && (<strong className="danger-zone-label"><span aria-hidden="true">⚠</span> {t("dangerActive")}</strong>)}
         </>
     );

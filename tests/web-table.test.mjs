@@ -89,6 +89,38 @@ test("Table marks current player and dealer", () => {
     );
 });
 
+test("Contract progress uses raw round points and belongs only to the contractor", () => {
+    const controller = createController(3);
+    const observation = controller.getObservation();
+
+    for (const [points, remaining] of [[0, 110], [109, 1], [110, 0], [140, 0]]) {
+        const players = getTablePlayers({
+            ...observation,
+            contract: { playerId: 1, amount: 110, resigned: false },
+            players: observation.players.map(player => ({ ...player, totalPoints: 880, roundPoints: points }))
+        }, controller.getBotId);
+
+        assert.deepEqual(players.map(player => player.contractProgress), [null, { amount: 110, remaining }, null]);
+        assert.equal(players[1].roundPoints, points);
+    }
+});
+
+test("Resignation and scoring close the contract indicator", () => {
+    const controller = createController(2);
+    const observation = controller.getObservation();
+    const contract = { playerId: 0, amount: 100, resigned: false };
+
+    for (const state of [
+        observation,
+        { ...observation, contract: { ...contract, resigned: true } },
+        { ...observation, contract, roundResult: { contractDone: false } }
+    ]) {
+        const players = getTablePlayers(state, controller.getBotId);
+        assert.ok(players.every(player => player.contractProgress === null));
+        assert.ok(players.every(player => player.isActive));
+    }
+});
+
 test("Inactive dealer keeps a seat", () => {
     const controller = createController(4);
 

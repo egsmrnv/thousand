@@ -24,6 +24,10 @@ export type TablePlayer = PublicPlayerState & {
     readonly isWinner: boolean;
     readonly isHighestBidder: boolean;
     readonly isContractor: boolean;
+    readonly contractProgress: {
+        readonly amount: number;
+        readonly remaining: number;
+    } | null;
 
     readonly hasPassed: boolean;
 };
@@ -47,6 +51,7 @@ export function getTablePlayers(observation: TableObservation, getBotId: (player
 
     return orderedPlayers.map((player, index) => {
         const isHuman = player.playerId === observation.playerId;
+        const contract = observation.contract?.playerId === player.playerId ? observation.contract : null;
         const botId = getBotId(player.playerId);
         const profile = botId === undefined ? undefined : getBotProfile(botId);
 
@@ -60,7 +65,11 @@ export function getTablePlayers(observation: TableObservation, getBotId: (player
             isCurrent: observation.lastTrick === null && player.playerId === (observation.handReviewPlayerId ?? observation.challengePlayerId ?? observation.resignationPlayerId ?? observation.currentPlayerId),
             isWinner: player.playerId === observation.winnerId,
             isHighestBidder: observation.phase === GAME_PHASES.BIDDING && observation.bidding?.highestBidderId === player.playerId,
-            isContractor: observation.contract?.playerId === player.playerId,
+            isContractor: contract !== null,
+            contractProgress: contract !== null && !contract.resigned && observation.roundResult === null ? {
+                amount: contract.amount,
+                remaining: Math.max(0, contract.amount - player.roundPoints)
+            } : null,
             hasPassed: observation.phase === GAME_PHASES.BIDDING && (observation.bidding?.passedPlayerIds.includes(player.playerId) ?? false),
         };
     });

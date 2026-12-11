@@ -145,7 +145,7 @@ export function ScoringControls({ observation, players, onNextRound }: ScoringCo
                 <h2>{t("roundNumber", { number: roundResult.roundNumber })}</h2>
                 <strong>{roundResult.resigned ? t("resigned") : roundResult.contractDone ? t("contractDone") : t("contractFailed")}</strong>
 
-                {contract !== null && (<span>{contractor?.name} · {contract.amount}</span>)}
+                {contract !== null && contractor !== undefined && (<span>{contractor.name} · {roundResult.resigned ? contract.amount : t("contractPoints", { points: contractor.roundPoints, amount: contract.amount })}</span>)}
             </header>
 
             <div className="scoring-results">

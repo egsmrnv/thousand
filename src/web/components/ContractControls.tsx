@@ -111,10 +111,6 @@ export function ContractControls({ observation, players, onOrder, onResignation 
 
     return (
         <section className="contract-controls" aria-label={t("declaredContract")}>
-            <div className="contract-summary">
-                <small>{t("contract")} · {bidder?.name}</small>
-                <strong>{contract.amount}</strong>
-            </div>
             {resignationPlayerId === observation.playerId && (
                 <div className="contract-actions">
                     <button type="button" onClick={() => onResignation(false)}>{t("startPlaying")}</button>

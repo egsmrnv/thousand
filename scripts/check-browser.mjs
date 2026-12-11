@@ -44,6 +44,10 @@ async function checkWindowScroll(panel, required = true) {
 async function checkTableComposition(page, width, height, count) {
     const seats = page.locator(".player-seat");
     assert.equal(await seats.locator(".seat-info .seat-round").count(),count);
+    const dealer = seats.filter({ has: page.locator(".dealer-indicator") });
+    assert.equal(await dealer.count(), 1);
+    assert.equal(await dealer.getAttribute("data-active"), String(count !== 4));
+    assert.match(await dealer.locator(".dealer-indicator").getAttribute("aria-label"), /^(Dealer|Сдающий)$/);
     const scoreSizes = await seats.first().evaluate(seat => [
         parseFloat(getComputedStyle(seat.querySelector(".seat-score")).fontSize),
         parseFloat(getComputedStyle(seat.querySelector(".seat-round")).fontSize)
@@ -73,7 +77,10 @@ async function checkHandTargets(page, width, height) {
             const target = document.elementFromPoint((card.right + next.left) / 2, card.top + card.height / 2);
             return target?.closest(".hand-slot") === slots[index];
         });
-        return { joints, hits, cardWidth: cards.at(-1).width };
+        // Keyboard focus scales the last card when it is the only legal move.
+        // Фокус увеличивает последнюю карту, когда доступен только этот ход.
+        const cardWidth = parseFloat(getComputedStyle(slots.at(-1).querySelector(".playing-card")).width);
+        return { joints, hits, cardWidth };
     });
     assert(geometry.joints.every(gap=>Math.abs(gap) < 0.1));
     assert(geometry.hits.every(Boolean));
@@ -90,6 +97,8 @@ async function checkCardFace(card, compact, style, showDecorations = true) {
     assert.match(await rank.evaluate(el=>getComputedStyle(el).fontFamily),/^Outfit/);
     checkSuitIcon(await card.locator("use").first().getAttribute("href"),style);
     assert.equal(await card.locator(".card-decoration:visible").count(),!compact && showDecorations ? 2 : 0);
+    const indexOpacity = await card.locator(".card-index").evaluateAll(indices => indices.map(index => getComputedStyle(index).opacity));
+    assert.deepEqual(indexOpacity, compact ? [] : ["1", showDecorations ? "1" : "0.2"]);
     assert.equal(await card.locator("text:visible").count(),compact ? 1 : 2);
     assert.equal(await card.locator("use:visible").count(),compact ? 1 : showDecorations ? 4 : 2);
 }
@@ -518,6 +527,14 @@ async function run(config) {
             const focusCard=page.locator(".hand-zone[data-playing=true] .hand-slot:not(:disabled)").first();
             if (await focusCard.count()) {
                 await fit(page,"play",width);
+                if (!observedCardAction) {
+                    const progress = page.locator(".player-seat .seat-contract");
+                    assert.equal(await progress.count(), 1);
+                    const [points, amount] = (await progress.locator("strong").innerText()).split(" / ").map(Number);
+                    assert.equal(await progress.locator("progress").getAttribute("max"), String(amount));
+                    assert.equal(await progress.locator("progress").getAttribute("value"), String(Math.min(points, amount)));
+                    assert.equal(await progress.getAttribute("data-reached"), String(points >= amount));
+                }
                 const trickCard = page.locator(".trick-card .playing-card").first();
                 if (!checkedTrickCard && await trickCard.count()) {
                     const trumpBadge = page.locator(".trick-area .trump-summary");

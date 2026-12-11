@@ -77,7 +77,7 @@ export function PlayingCard({ rank, suit, style = "mixed", compact = false }: Pl
         </g> : <g fontWeight="600">
             {corner}
             {decoration}
-            <g transform="rotate(180 56 78.4)">
+            <g className="card-reverse" transform="rotate(180 56 78.4)">
                 {corner}
                 {decoration}
             </g>

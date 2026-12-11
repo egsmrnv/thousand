@@ -31,6 +31,7 @@ button { cursor: pointer; }
     --card-lift: translateY(-11%) scale(1.055);
     --thinking-animation: thinking-pulse 1.2s ease-in-out infinite;
     --gutter: clamp(6px, 2.2vmin, 26px);
+    --gold: #c9b15a;
     --warning: #933f09;
     --warning-surface: #ffead3;
     --table-text: #f3f3ed;
@@ -293,7 +294,7 @@ button { cursor: pointer; }
     pointer-events: none;
 }
 .layout .playing-card, .layout .card-back::after {
-    box-shadow: inset 0 1px 1px var(--bevel), 0 1px 1px var(--edge), 0 3px 5px #071b1742, 0 10px 15px -7px #071b175c;
+    box-shadow: inset 0 1px 1px var(--bevel), 0 1px 1px var(--edge), 0 3px 5px #00000042, 0 10px 15px -7px #0000005c;
 }
 /* Opponent hands stay within their seats. */
 /* Закрытые руки остаются в пределах мест игроков. */
@@ -569,6 +570,59 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     font-size: 22px;
 }
 
+/* Dealer badge and contract progress. */
+/* Значок сдающего и прогресс заказа. */
+.seat-heading .seat-avatar { position: relative; }
+.dealer-indicator {
+    position: absolute;
+    right: -4px;
+    bottom: -3px;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--gold);
+    color: #242014;
+    box-shadow: 0 0 0 1px #241d0db3;
+}
+.dealer-indicator .icon { width: 15px; height: 15px; }
+
+.seat-round:has(.seat-contract) {
+    justify-content: space-between;
+    opacity: 1;
+    font-variant-numeric: tabular-nums;
+}
+.seat-contract {
+    flex-basis: 100%;
+    min-width: 0;
+    --progress-color: var(--highlight);
+}
+.seat-contract[data-reached="true"] { --progress-color: var(--gold); }
+.contract-count {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    column-gap: 4px;
+}
+.contract-count strong { white-space: nowrap; }
+.seat-contract progress {
+    display: block;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    margin-top: 3px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 4px;
+    background: color-mix(in srgb, currentColor 20%, transparent);
+    color: inherit;
+}
+.seat-contract progress::-webkit-progress-bar { background: transparent; }
+.seat-contract progress::-webkit-progress-value { background: var(--progress-color); }
+.seat-contract progress::-moz-progress-bar { background: var(--progress-color); }
+
 .seat-details {
     display: flex;
     flex-direction: column;
@@ -614,12 +668,13 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
         color-mix(in srgb, var(--highlight) 25%, transparent);
 }
 
-.player-seat[data-active="false"] {
-    opacity: .6;
+.player-seat[data-active="false"] .seat-details,
+.player-seat[data-active="false"] .seat-round {
+    opacity: .7;
 }
 
 .player-seat[data-winner="true"] .seat-info {
-    border-color: #c9b15a;
+    border-color: var(--gold);
 }
 
 /* Hidden hands inside player seats. */
@@ -634,16 +689,25 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
+    .layout[data-player-count="2"] .seat-top { grid-column: 1 / -1; }
+    .layout[data-player-count="3"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .layout[data-player-count="3"] .seat-right { grid-column: 2; }
     .seat-left { grid-row: 1; }
     .seat-right { grid-row: 1; }
     .table-middle { grid-column: 1 / -1; }
     .seat-info { gap: 4px; padding: 5px 6px; }
     .seat-heading { gap: 4px; }
     .seat-avatar { width: 26px; height: 26px; font-size: 16px; }
+    .dealer-indicator { right: -3px; width: 15px; height: 15px; }
+    .dealer-indicator .icon { width: 13px; height: 13px; }
     .seat-details strong { font-size: 12px; }
     .seat-score { font-size: 19px; }
     .seat-status, .seat-round { gap: 3px 6px; font-size: 10px; }
     .player-seat .hidden-hand { width: clamp(12px, min(4vw, 5dvh), 24px); }
+}
+
+@media (max-width: 370px) {
+    .layout[data-player-count="4"] .seat-details strong { font-size: 11px; letter-spacing: -.02em; }
 }
 
 @media (max-height: 500px) and (orientation: landscape) {
@@ -888,18 +952,6 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     width: 100%;
 }
 
-.contract-summary {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-
-    padding: 12px;
-    background: var(--track);
-    border-radius: 10px;
-}
-
-.contract-summary strong,
 .contract-stepper strong {
     font-size: 32px;
     font-variant-numeric: tabular-nums;

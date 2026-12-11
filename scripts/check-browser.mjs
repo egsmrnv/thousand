@@ -16,6 +16,29 @@ const mode = process.argv[2] ?? "smoke";
 async function fit(page, stage, width) {
     const outside = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     assert(!outside, `Horizontal overflow at ${width} in ${stage}`);
+    const scroll = await page.evaluate(() => {
+        const screen = document.querySelector("main.game-table");
+        if (screen === null) return null;
+        window.scrollTo(0, 1000);
+        screen.scrollTop = 1000;
+        return { page: window.scrollY, screen: screen.scrollTop, height: screen.scrollHeight, viewport: innerHeight };
+    });
+    if (scroll !== null) {
+        assert.equal(scroll.page,0,`Page scrolled in ${stage}`);
+        assert.equal(scroll.screen,0,`Screen scrolled in ${stage}`);
+        assert(scroll.height <= scroll.viewport + 1,`Clipped screen content in ${stage}: ${JSON.stringify(scroll)}`);
+    }
+}
+
+async function checkWindowScroll(panel, required = true) {
+    const scroll = await panel.evaluate(el => {
+        el.scrollTop = el.scrollHeight;
+        const result = { available: el.scrollHeight > el.clientHeight, moved: el.scrollTop > 0, page: window.scrollY };
+        el.scrollTop = 0;
+        return result;
+    });
+    if (required || scroll.available) assert(scroll.moved);
+    assert.equal(scroll.page,0);
 }
 
 async function checkTableComposition(page, width, height, count) {
@@ -250,6 +273,7 @@ async function openSession({count, width, height, language, touch = false, dange
     if (danger) await press(dangerRule,"Space");
     if (bananas) await press(page.getByRole("checkbox",{name:/Бананы|Bananas/}),"Space");
     await fit(page,"setup",width);
+    await checkWindowScroll(page.locator(".setup-panel"));
     if (mode === "smoke" && count === 4 && width===320) await page.screenshot({path:`${root}/setup-mobile.png`});
     const next = page.getByRole("button",{name:ru?"Далее":"Next",exact:true});
     assert.equal(await next.locator("kbd").textContent(),"(Enter)");
@@ -266,6 +290,7 @@ async function openSession({count, width, height, language, touch = false, dange
     await page.keyboard.press("r");
     assert(await create.isEnabled());
     await fit(page,"opponents",width);
+    if (width <= 400 || height < 500) await checkWindowScroll(page.locator(".setup-panel"));
     await page.keyboard.press("Enter");
     const start = page.getByRole("button",{name:ru?"Начать партию":"Start game",exact:true});
     assert(await start.evaluate(el=>el.closest(".table-middle")!==null));
@@ -378,6 +403,7 @@ async function run(config) {
             if (await page.locator(".results-screen").count()) {
                 finished=true;
                 await fit(page,"final results",width);
+                await checkWindowScroll(page.locator(".results-panel"));
                 assert(await page.locator(".results-screen h1").isVisible());
                 await confirmKeyboardExit(page,false);
                 assert(await page.locator(".results-screen h1").isVisible());
@@ -430,6 +456,7 @@ async function run(config) {
             if (await next.count()) {
                 completed++;
                 await fit(page,"round results",width);
+                await checkWindowScroll(page.locator(".round-controls"),false);
                 if (mode === "smoke" && observedCardAction) break;
             }
             const focusCard=page.locator(".hand-zone[data-playing=true] .hand-slot:not(:disabled)").first();

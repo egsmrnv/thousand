@@ -48,7 +48,7 @@ export function GameResults({ headingRef, observation, players, onReplay, onExit
 
     return (
         <main className="game-table setup-screen results-screen" data-table-theme={appearance.theme} data-felt={appearance.felt}>
-            <section className="setup-panel results-panel">
+            <section className="setup-panel results-panel scroll-panel">
 
                 {/* Game winner. / Победитель партии. */}
 

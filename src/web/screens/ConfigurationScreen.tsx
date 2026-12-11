@@ -43,7 +43,7 @@ export function ConfigurationScreen({ setup, onChange, onContinue, onBack }: Con
 
     return (
         <main className="game-table setup-screen" data-table-theme={appearance.theme} data-felt={appearance.felt}>
-            <section className="setup-panel">
+            <section className="setup-panel scroll-panel">
 
                 <header className="setup-header">
                     <h1 tabIndex={-1}>{t("newGame")}</h1>

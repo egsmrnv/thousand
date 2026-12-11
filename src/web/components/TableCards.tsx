@@ -27,7 +27,7 @@ type TableCardsProps = {
     readonly compact: boolean;
 };
 
-export function TableCards({ observation, players, style, compact }: TableCardsProps): ReactElement {
+export function TableCards({ observation, players, style, compact }: TableCardsProps): ReactElement | null {
     const { language, t } = useTranslation();
 
     const isExchange = observation.phase === GAME_PHASES.EXCHANGING;
@@ -36,6 +36,10 @@ export function TableCards({ observation, players, style, compact }: TableCardsP
 
     const lastTrick = observation.lastTrick;
     const displayedTrick = lastTrick?.cards ?? observation.currentTrick;
+    const showTrick = displayedTrick.length > 0 || observation.phase === GAME_PHASES.PLAYING || lastTrick !== null || observation.lastPlayPenalized;
+
+    if (!isCutting && !showTrick && observation.talonCounts.every(count => count === 0) && (!isExchange || observation.selectedTalonIndex === null))
+        return null;
 
     return (
         <section className="table-center" aria-label={t("tableCenter")}>
@@ -45,7 +49,7 @@ export function TableCards({ observation, players, style, compact }: TableCardsP
 
             {isExchange && observation.selectedTalonIndex !== null && (observation.visibleTalon.length > 0 ? (<TalonPile count={observation.visibleTalon.length} cards={observation.visibleTalon} label={t("selectedTalon")} style={style} compact={compact}/>) : (<span className="card-group-label">{t("talonTaken")}</span>))}
 
-            <div className="trick-area">
+            {showTrick && (<div className="trick-area">
                 <TrickControls observation={observation} players={players} style={style}/>
                 {displayedTrick.length > 0 && (
                     <section className="trick-cards" aria-label={lastTrick === null ? t("currentTrick") : t("completedTrick")}>
@@ -57,7 +61,7 @@ export function TableCards({ observation, players, style, compact }: TableCardsP
                         ))}
                     </section>
                 )}
-            </div>
+            </div>)}
 
             {lastTrick !== null && lastTrick.remainingTalon.length > 0 && (<TalonPile count={lastTrick.remainingTalon.length} cards={lastTrick.remainingTalon} label={t("remainingTalon")} style={style} compact={compact}/>)}
         </section>

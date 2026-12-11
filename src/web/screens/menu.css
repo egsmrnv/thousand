@@ -5,9 +5,10 @@
 
 .main-menu {
     display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
     place-items: center;
 
-    padding: max(58px, calc(env(safe-area-inset-top) + 48px)) max(16px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    padding: max(var(--gutter), env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(var(--gutter), env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
 
 .menu-content {
@@ -18,7 +19,7 @@
     align-items: center;
 
     width: min(100%, 420px);
-    gap: 24px;
+    gap: clamp(8px, 3dvh, 24px);
 
     text-align: center;
 }
@@ -139,17 +140,19 @@
 /* ############## */
 
 .menu-footer {
-    position: absolute;
-
-    bottom: calc(var(--gutter) + 16px);
-    left: 0;
-    right: 0;
-
     color: #f3f3ed;
 
     text-align: center;
     font-size: 12px;
     opacity: .5;
+}
+
+@media (max-height: 460px) {
+    .menu-emblem { width: 100px; height: 85px; }
+    .menu-emblem .playing-card { width: 53px; }
+    .menu-title h1 { font-size: 36px; }
+    .menu-actions { gap: 6px; }
+    .menu-button { min-height: 44px; padding-block: 6px; }
 }
 
 /* Neutral felt in light mode. */

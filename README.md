@@ -27,7 +27,7 @@ Pass the terminal to the named player before pressing Enter to view their hand. 
 
 Run `npm ci` and `npm run web`, then open the local URL printed in the terminal. The browser client supports complete local games for two, three or four players against computer opponents. New games default to four players. The setup screen shows the initial hands, talons and whether the dealer sits out.
 
-The table adapts to portrait and landscape screens. Player panels group the total score, round points, tricks and status. Trump appears next to the current trick. Turn, hand-review and talon actions appear next to the relevant cards. For a trick, select a card and confirm it above your hand. A warning label identifies active DangerZone.
+The table stays within the viewport in portrait and landscape. Setup, settings and results scroll inside their own panels. Player panels group the total score, round points, tricks and status. Trump appears next to the current trick. Turn, hand-review and talon actions appear next to the relevant cards. For a trick, select a card and confirm it above your hand. A warning label identifies active DangerZone.
 
 Press Enter on **Start game** or S to open **Settings**. The **Keyboard** section lists the shortcuts for setup, the table and the hand. H opens it from the table.
 
@@ -182,7 +182,7 @@ npm run cli
 
 Выполните `npm ci` и `npm run web`, затем откройте локальный адрес из терминала. В браузере можно сыграть полную партию с компьютером за столом на двоих, троих или четверых. По умолчанию выбраны четыре игрока. На экране настройки видно, кому раздают карты, сколько прикупов и пропускает ли сдающий розыгрыш.
 
-Стол поддерживает портретную и альбомную ориентации. Общий счёт, очки раздачи, взятки и статус собраны в карточке игрока. Козырь виден рядом с текущей взяткой. Действия начала партии, проверки руки и получения прикупа находятся в центре. Чтобы сыграть карту, выберите её и подтвердите ход кнопкой над рукой. Активный DangerZone отмечен предупреждающей плашкой.
+Стол помещается в экран в портретной и альбомной ориентации. Настройки, подготовка партии и итоги прокручиваются внутри своих окон. Общий счёт, очки раздачи, взятки и статус собраны в карточке игрока. Козырь виден рядом с текущей взяткой. Действия начала партии, проверки руки и получения прикупа находятся в центре. Чтобы сыграть карту, выберите её и подтвердите ход кнопкой над рукой. Активный DangerZone отмечен предупреждающей плашкой.
 
 В главном меню Enter запускает создание партии, S открывает **Настройки**. В разделе **Клавиатура** перечислены сочетания для меню, стола и руки. За столом этот раздел открывается по H.
 

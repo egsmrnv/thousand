@@ -96,7 +96,7 @@ export function OpponentSelection({ setup, onContinue, onBack }: OpponentSelecti
 
     return (
         <main className="game-table setup-screen" data-table-theme={appearance.theme} data-felt={appearance.felt}>
-            <section className="setup-panel">
+            <section className="setup-panel scroll-panel">
                 <header className="setup-header"><h1 tabIndex={-1}>{t("opponents")}</h1><p>{t("selectOpponents")}</p></header>
                 <div className="opponent-selection-header">
                     <span aria-live="polite">{t("selected", { count: selected.length, total: requiredCount })}</span>

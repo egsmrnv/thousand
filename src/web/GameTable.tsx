@@ -56,17 +56,20 @@ export function GameTable({ observation, players, tableRef, handInteraction, sel
                     <PreferencesPanel showKeyboardButton/>
                 </div>
             </header>
-            <div className="layout table-layout" data-results={observation.roundResult !== null} data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-player-count={players.length}>
+            {roundResults || (<div className="layout table-layout" data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-player-count={players.length}>
                 {players.map(player => (<PlayerSeat key={player.playerId} player={player}>{!player.isHuman && player.handSize > 0 && (<HiddenHand count={player.handSize}/>)}</PlayerSeat>))}
                 <div className="table-middle">
-                    {centerStatus}
-                    {centerActions}
-                    <TableCards observation={observation} players={players} style={appearance.style} compact={cardLayout !== "full"}/>
-                    {secondaryActions}
+                    <div className="table-display">
+                        {centerStatus}
+                        <TableCards observation={observation} players={players} style={appearance.style} compact={cardLayout !== "full"}/>
+                    </div>
+                    <div className="table-actions scroll-panel">
+                        {centerActions}
+                        {secondaryActions}
+                    </div>
                 </div>
                 <PlayerHand cards={observation.hand} style={appearance.style} compact={cardLayout === "compact"} selectedCardId={selectedCardId} legalCardIds={handInteraction.legalCardIds} canPlay={handInteraction.canPlay} onSelect={onSelectCard} onConfirm={onConfirmCard}>{cardActions}</PlayerHand>
-            </div>
-            {roundResults}
+            </div>)}
         </main>
     );
 }

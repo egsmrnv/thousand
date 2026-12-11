@@ -288,7 +288,7 @@ export function GameScreen({ configuration, onExit, onReplay }: GameScreenProps)
     );
 
     const roundResults = observation.roundResult !== null && (
-        <div className="game-controls round-controls">
+        <div className="game-controls round-controls scroll-panel">
             <ScoringControls observation={observation} players={players} onNextRound={game.start}/>
         </div>
     );

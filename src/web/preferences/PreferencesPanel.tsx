@@ -145,7 +145,7 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
             <button type="button" className={showLabel ? "settings-trigger menu-button" : "settings-trigger"} popoverTarget="user-preferences" aria-label={triggerLabel} aria-keyshortcuts={accessibility.enableLetterShortcuts ? "S" : undefined} title={triggerLabel}>
                 {showLabel ? <span>{triggerLabel}<KeyHint keyName="S"/></span> : <Icon name="settings"/>}
             </button>
-            <section popover="auto" id="user-preferences" className="preferences-panel" aria-labelledby="preferences-title" onToggle={event => { if (event.newState === "open" && category === "keyboard") keyboardCategory.current?.focus(); }}>
+            <section popover="auto" id="user-preferences" className="preferences-panel scroll-panel" aria-labelledby="preferences-title" onToggle={event => { if (event.newState === "open" && category === "keyboard") keyboardCategory.current?.focus(); }}>
                 <header>
                     <h2 id="preferences-title">{t("settings")}</h2>
                     <button type="button" popoverTarget="user-preferences" popoverTargetAction="hide" aria-label={t("closeSettings")}><Icon name="x"/></button>

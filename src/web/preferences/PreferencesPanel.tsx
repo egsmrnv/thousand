@@ -73,7 +73,7 @@ function KeyboardGuide(): ReactElement {
     );
 }
 
-export function PreferencesPanel({ showLabel = false, showKeyboardButton = false }: { readonly showLabel?: boolean; readonly showKeyboardButton?: boolean }): ReactElement {
+export function PreferencesPanel({ showLabel = false, showKeyboardButton = false, allowMarriageHighlights = true }: { readonly showLabel?: boolean; readonly showKeyboardButton?: boolean; readonly allowMarriageHighlights?: boolean }): ReactElement {
     const { preferences, onChange } = usePreferences();
     const { t } = useTranslation();
     const [category, setCategory] = useState<Category>("appearance");
@@ -114,6 +114,8 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
                 return (
                     <>
                         <Choice name="bot-speed" label={t("gameSpeed")} value={gameplay.botSpeed} options={[["slow", "0.5×"], ["normal", "1×"], ["fast", "2×"]]} onChange={botSpeed => update("gameplay", { ...gameplay, botSpeed })}/>
+                        <label className="preferences-toggle"><input type="checkbox" checked={allowMarriageHighlights && gameplay.highlightMarriages} disabled={!allowMarriageHighlights} aria-describedby={allowMarriageHighlights ? undefined : "marriage-highlight-restriction"} onChange={event => update("gameplay", { ...gameplay, highlightMarriages: event.target.checked })}/>{t("highlightMarriages")}</label>
+                        {!allowMarriageHighlights && (<p id="marriage-highlight-restriction" className="preferences-note">{t("marriageHighlightRestricted")}</p>)}
                         <Choice name="default-player-count" label={t("defaultPlayerCount")} value={gameplay.defaultPlayerCount} options={PLAYER_COUNTS.map(count => [count, String(count)] as const)} onChange={defaultPlayerCount => update("gameplay", { ...gameplay, defaultPlayerCount })}/>
                         <details className="preferred-rules">
                             <summary>{t("preferredRules")}</summary>
@@ -128,7 +130,6 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
                     <>
                         <Choice name="card-layout" label={t("cardLayout")} value={accessibility.cardLayout} options={CARD_LAYOUT_OPTIONS.map(([cardLayout, label]) => [cardLayout, t(label)])} onChange={cardLayout => update("accessibility", { ...accessibility, cardLayout })}/>
                         <label className="preferences-toggle"><input type="checkbox" checked={accessibility.showCardDecorations} onChange={event => update("accessibility", { ...accessibility, showCardDecorations: event.target.checked })}/>{t("cardDecorations")}</label>
-                        <label className="preferences-toggle"><input type="checkbox" checked={accessibility.highlightMarriages} onChange={event => update("accessibility", { ...accessibility, highlightMarriages: event.target.checked })}/>{t("highlightMarriages")}</label>
                         <label className="preferences-toggle"><input type="checkbox" checked={accessibility.reducedMotion} onChange={event => update("accessibility", { ...accessibility, reducedMotion: event.target.checked })}/>{t("reduceMotion")}</label>
                         <label className="preferences-toggle"><input type="checkbox" checked={accessibility.enableLetterShortcuts} onChange={event => update("accessibility", { ...accessibility, enableLetterShortcuts: event.target.checked })}/>{t("enableLetterShortcuts")}</label>
                         <label className="preferences-toggle"><input type="checkbox" checked={accessibility.showKeyHints} onChange={event => update("accessibility", { ...accessibility, showKeyHints: event.target.checked })}/>{t("showKeyHints")}</label>

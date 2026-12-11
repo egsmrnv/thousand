@@ -1823,3 +1823,16 @@ test("Hand interactions use the observed legal moves, and DangerZone still requi
     assert.equal(danger.legalCardIds, null);
     assert.deepEqual(playing.hand, [card]);
 });
+
+test("Marriage highlights follow the active game's penalty modes", () => {
+    const observation = createController().getObservation();
+    for (const enablePenalties of [true, false]) {
+        for (const enableDangerZone of [true, false]) {
+            for (const allowBidBluff of [true, false]) {
+                const rules = { ...observation.rules, enablePenalties, enableDangerZone, allowBidBluff };
+                const hand = getHandInteraction({ ...observation, rules });
+                assert.equal(hand.allowMarriageHighlights, !enablePenalties || (!enableDangerZone && !allowBidBluff));
+            }
+        }
+    }
+});

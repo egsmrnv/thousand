@@ -77,6 +77,7 @@ export const MESSAGES = {
     cardLayoutCompact: { ru: "Только мини", en: "Mini cards only" },
     cardDecorations: { ru: "Декоративные элементы", en: "Card decorations" },
     highlightMarriages: { ru: "Подсвечивать марьяжи", en: "Highlight marriages" },
+    marriageHighlightRestricted: { ru: "Подсветка недоступна в партиях с DangerZone или блефом в торгах при включённых штрафах.", en: "Highlights are unavailable when penalties are on and DangerZone or bidding bluff is active." },
     marriageCardHint: { ru: "Часть марьяжа", en: "Part of a marriage" },
     reduceMotion: { ru: "Уменьшить анимацию", en: "Reduce motion" },
     enableLetterShortcuts: { ru: "Буквенные горячие клавиши", en: "Letter shortcuts" },

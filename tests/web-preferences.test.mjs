@@ -56,11 +56,25 @@ test("Card presentation preferences survive saving and reading", () => {
             const preferences = {
                 ...DEFAULT_PREFERENCES,
                 appearance: { ...DEFAULT_PREFERENCES.appearance, style },
-                accessibility: { ...DEFAULT_PREFERENCES.accessibility, cardLayout, showCardDecorations: false, highlightMarriages: true }
+                gameplay: { ...DEFAULT_PREFERENCES.gameplay, highlightMarriages: false },
+                accessibility: { ...DEFAULT_PREFERENCES.accessibility, cardLayout, showCardDecorations: false }
             };
             storePreferences(preferences, storage);
             assert.deepEqual(readPreferences(storage), preferences);
         }
+    }
+});
+
+test("The marriage highlight preference moves from accessibility to gameplay", () => {
+    assert.equal(readPreferences(makeStorage()).gameplay.highlightMarriages, true);
+
+    for (const highlightMarriages of [true, false]) {
+        const storage = makeStorage([[key, JSON.stringify({ version: 1, preferences: { accessibility: { highlightMarriages } } })]]);
+        assert.equal(readPreferences(storage).gameplay.highlightMarriages, highlightMarriages);
+
+        const preferences = { ...DEFAULT_PREFERENCES, gameplay: { ...DEFAULT_PREFERENCES.gameplay, highlightMarriages: !highlightMarriages } };
+        storePreferences(preferences, storage);
+        assert.deepEqual(readPreferences(storage), preferences);
     }
 });
 

@@ -5,7 +5,7 @@ import type { UserPreferences } from "./types.ts";
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
     appearance: { felt: "green", theme: "light", deck: "auto", style: "mixed" },
-    gameplay: { botSpeed: "normal", defaultPlayerCount: DEFAULT_PLAYER_COUNT, preferredRules: createGameRules() },
+    gameplay: { botSpeed: "normal", highlightMarriages: true, defaultPlayerCount: DEFAULT_PLAYER_COUNT, preferredRules: createGameRules() },
     general: { language: DEFAULT_LANGUAGE },
-    accessibility: { cardLayout: "full", showCardDecorations: true, highlightMarriages: false, reducedMotion: false, enableLetterShortcuts: true, showKeyHints: true }
+    accessibility: { cardLayout: "full", showCardDecorations: true, reducedMotion: false, enableLetterShortcuts: true, showKeyHints: true }
 };

@@ -75,10 +75,12 @@ export function getHandInteraction(observation: TableObservation) {
     const isPlaying = observation.phase === GAME_PHASES.PLAYING;
     const canPlay = isPlaying && observation.currentPlayerId === observation.playerId && observation.resignationPlayerId === null && observation.lastTrick === null;
     const dangerZone = observation.rules.enablePenalties && observation.rules.enableDangerZone;
+    const penalizedBluff = observation.rules.enablePenalties && observation.rules.allowBidBluff;
 
     return {
         canPlay,
         dangerZone,
+        allowMarriageHighlights: !dangerZone && !penalizedBluff,
         legalCardIds: canPlay && !dangerZone ? new Set(observation.actions.legalMoves.map(getCardId)) : null,
         marriageCardIds: canPlay ? new Set(observation.actions.marriageMoves.map(getCardId)) : null
     };

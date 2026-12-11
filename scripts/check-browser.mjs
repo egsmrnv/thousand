@@ -164,13 +164,13 @@ async function checkPreferences() {
         }
         await option(page,"Синий");
         await selectCategory(page,"Игровой процесс");
+        const marriageHighlights = panel.getByRole("checkbox",{name:"Подсвечивать марьяжи"});
+        assert(await marriageHighlights.isChecked());
+        await press(marriageHighlights,"Space");
         await option(page,"2");
         await press(panel.getByText("Правила новых партий",{exact:true}));
         await press(panel.locator(".rule-option[data-warning=true] input"),"Space");
         await selectCategory(page,"Доступность");
-        const marriageHighlights = panel.getByRole("checkbox",{name:"Подсвечивать марьяжи"});
-        assert.equal(await marriageHighlights.isChecked(),false);
-        await press(marriageHighlights,"Space");
         const decorations = panel.getByRole("checkbox",{name:"Декоративные элементы"});
         assert(await decorations.isChecked());
         await press(decorations,"Space");
@@ -191,12 +191,13 @@ async function checkPreferences() {
         assert.equal(await page.locator(".main-menu").getAttribute("data-felt"),"blue");
         assert.equal(await settings.locator("kbd").count(),0);
         await settings.click();
+        await selectCategory(page,"Игровой процесс");
+        assert.equal(await marriageHighlights.isChecked(),false);
+        await press(marriageHighlights,"Space");
         await selectCategory(page,"Доступность");
-        assert(await marriageHighlights.isChecked());
         assert.equal(await decorations.isChecked(),false);
         assert(await panel.getByRole("radio",{name:"Только мини",exact:true}).isChecked());
         await panel.getByRole("button",{name:"Сбросить раздел",exact:true}).click();
-        assert.equal(await marriageHighlights.isChecked(),false);
         assert(await decorations.isChecked());
         assert(await panel.getByRole("radio",{name:"Только обычные",exact:true}).isChecked());
         assert.equal(await page.locator("html[data-reduced-motion]").count(),0);
@@ -250,7 +251,7 @@ async function checkPreferences() {
     console.log("Preferences, keyboard guide and storage fallback OK");
 }
 
-async function openSession({count, width, height, language, touch = false, danger, bananas, style, theme, speed}) {
+async function openSession({count, width, height, language, touch = false, danger, bluff = false, penalties = true, bananas, style, theme, speed}) {
     const ctx = await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch});
     await ctx.addInitScript(({language, style, theme, speed, count}) => {
         if (localStorage.getItem("thousand.table.design") === null)
@@ -299,6 +300,11 @@ async function openSession({count, width, height, language, touch = false, dange
     await page.keyboard.press("r");
     assert.equal(await dangerRule.isChecked(),defaultDanger);
     if (danger) await press(dangerRule,"Space");
+    if (bluff) await press(page.getByRole("checkbox",{name:/^(Блеф в торгах|Bidding bluff)/}),"Space");
+    if (!penalties) {
+        const rule = page.locator(".rule-option").filter({has:page.getByText(ru?"Штрафы":"Penalties",{exact:true})});
+        await press(rule.locator("input"),"Space");
+    }
     if (bananas) await press(page.getByRole("checkbox",{name:/Бананы|Bananas/}),"Space");
     await fit(page,"setup",width);
     await checkWindowScroll(page.locator(".setup-panel"));
@@ -325,7 +331,7 @@ async function openSession({count, width, height, language, touch = false, dange
     assert.equal(await page.locator(".player-seat").count(),count);
     assert.equal(await page.locator(".seat-bottom").count(),1);
     await checkTableComposition(page,width,height,count);
-    assert.equal(await page.locator(".danger-zone-label").count(),danger?1:0);
+    assert.equal(await page.locator(".danger-zone-label").count(),danger && penalties ? 1 : 0);
     await fit(page,"table waiting",width);
     const menu = page.getByRole("button",{name:ru?"В меню":"Menu",exact:true});
     assert.equal(await start.locator("kbd").textContent(),"Enter");
@@ -350,6 +356,12 @@ async function openSession({count, width, height, language, touch = false, dange
     assert.equal(await page.locator("#user-preferences:popover-open").count(),0);
     await page.keyboard.press("s");
     assert(await page.locator("#user-preferences:popover-open").isVisible());
+    await selectCategory(page,ru?"Игровой процесс":"Gameplay");
+    const marriageHighlights = page.getByRole("checkbox",{name:ru?"Подсвечивать марьяжи":"Highlight marriages",exact:true});
+    const allowMarriageHighlights = !penalties || (!danger && !bluff);
+    assert.equal(await marriageHighlights.isEnabled(),allowMarriageHighlights);
+    assert.equal(await marriageHighlights.isChecked(),allowMarriageHighlights);
+    if (!allowMarriageHighlights) assert(await page.locator("#marriage-highlight-restriction").isVisible());
     await selectCategory(page,ru?"Доступность":"Accessibility");
     const hints = page.getByRole("checkbox",{name:/Показывать подсказки клавиш|Show keyboard hints/});
     assert(await hints.isChecked());
@@ -413,6 +425,7 @@ async function run(config) {
     const {page,ctx,errors,ru} = await openSession(config);
     try {
         const {count,width,height,touch} = config;
+        const allowMarriageHighlights = config.penalties === false || (!config.danger && !config.bluff);
         let actions = 0;
         let completed = 0;
         let maxHandSize = 0;
@@ -467,7 +480,9 @@ async function run(config) {
                 checkedMarriage = true;
             }
             const handSize = await page.locator(".hand-slot").count();
-            if (preferencesVerified && !checkedMarriageHighlight && handSize > 0) {
+            if (!allowMarriageHighlights && handSize > 0)
+                assert.equal(await page.locator(".hand-slot[data-marriage]").count(),0);
+            if (allowMarriageHighlights && preferencesVerified && !checkedMarriageHighlight && handSize > 0) {
                 checkedMarriageHighlight = await checkMarriageHighlights(page.locator(".hand-slot"));
                 if (checkedMarriageHighlight) await page.screenshot({path:`${root}/marriage-highlight-${count}-${width}.png`});
             }
@@ -571,14 +586,19 @@ async function run(config) {
                 await press(page.getByRole("button",{name:/^(Game settings|Настройки игры)$/}));
                 assert(await page.locator("#user-preferences:popover-open").isVisible());
                 await selectCategory(page,ru?"Игровой процесс":"Gameplay");
+                const marriageHighlights = page.getByRole("checkbox",{name:/^(Подсвечивать марьяжи|Highlight marriages)$/});
+                assert.equal(await marriageHighlights.isEnabled(),allowMarriageHighlights);
+                if (allowMarriageHighlights) {
+                    await press(marriageHighlights,"Space");
+                    assert.equal(await page.locator(".hand-slot[data-marriage]").count(),0);
+                    await press(marriageHighlights,"Space");
+                }
                 for (const speed of ["0.5×","1×","2×"]) await option(page,speed);
                 await option(page,count === 2 ? "4" : "2");
                 await selectCategory(page,ru?"Оформление":"Appearance");
                 await option(page,ru?"Синий":"Blue");
                 await selectCategory(page,ru?"Доступность":"Accessibility");
                 await option(page,cardLayoutLabels[config.layout][ru ? 0 : 1]);
-                assert.equal(await page.locator(".hand-slot[data-marriage]").count(),0);
-                await press(page.getByRole("checkbox",{name:/^(Подсвечивать марьяжи|Highlight marriages)$/}),"Space");
                 await press(page.getByRole("checkbox",{name:/^(Декоративные элементы|Card decorations)$/}),"Space");
                 await checkCardFace(hand.first().locator(".playing-card"),config.layout === "compact",config.style,false);
                 await selectCategory(page,ru?"Общие":"General");
@@ -666,7 +686,7 @@ async function run(config) {
         assert(observedCardAction);
         assert(preferencesVerified);
         if (mode === "full") {
-            assert(checkedMarriageHighlight);
+            if (allowMarriageHighlights) assert(checkedMarriageHighlight);
             assert(finished);
             assert(checkedTrickCard);
             assert(checkedTalonCard);
@@ -689,7 +709,9 @@ try {
     } else {
         await checkPreferences();
         await run({count:4,width:320,height:600,language:"ru",speed:"slow",theme:"light",style:"mixed",layout:"compact-table",danger:true,bananas:true,touch:true});
-        await run({count:3,width:844,height:390,language:"en",speed:"normal",theme:"dark",style:"filled",layout:"compact",danger:false,bananas:false});
+        await run({count:3,width:844,height:390,language:"en",speed:"normal",theme:"dark",style:"filled",layout:"compact",danger:true,bluff:true,penalties:false,bananas:false});
+        const bluffSession = await openSession({count:3,width:844,height:480,language:"en",speed:"normal",theme:"dark",style:"filled",danger:false,bluff:true,bananas:false});
+        await bluffSession.ctx.close();
         const studio=await browser.newPage({viewport:{width:390,height:844}});
         const studioErrors=[];
         studio.on("pageerror",err=>studioErrors.push(err.message));

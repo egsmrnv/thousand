@@ -25,6 +25,7 @@ type GameResultsProps = {
     readonly headingRef: Ref<HTMLHeadingElement>;
     readonly observation: TableObservation;
     readonly players: readonly TablePlayer[];
+    readonly allowMarriageHighlights: boolean;
 
     readonly onReplay: () => void;
     readonly onExit: (event: MouseEvent<HTMLButtonElement>) => void;
@@ -35,7 +36,7 @@ type GameResultsProps = {
 // Результаты партии.
 // ##############
 
-export function GameResults({ headingRef, observation, players, onReplay, onExit }: GameResultsProps): ReactElement {
+export function GameResults({ headingRef, observation, players, allowMarriageHighlights, onReplay, onExit }: GameResultsProps): ReactElement {
     const { t } = useTranslation();
     const { preferences: { appearance, accessibility } } = usePreferences();
     const { winnerId, roundHistory } = observation;
@@ -168,7 +169,7 @@ export function GameResults({ headingRef, observation, players, onReplay, onExit
 
             </section>
 
-            <PreferencesPanel/>
+            <PreferencesPanel allowMarriageHighlights={allowMarriageHighlights}/>
         </main>
     );
 }

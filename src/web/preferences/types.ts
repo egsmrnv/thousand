@@ -27,6 +27,7 @@ export type UserPreferences = {
     };
     readonly gameplay: {
         readonly botSpeed: BotSpeed;
+        readonly highlightMarriages: boolean;
         readonly defaultPlayerCount: GameSetup["playerCount"];
         readonly preferredRules: Readonly<GameRules>;
     };
@@ -36,7 +37,6 @@ export type UserPreferences = {
     readonly accessibility: {
         readonly cardLayout: typeof CARD_LAYOUT_OPTIONS[number][0];
         readonly showCardDecorations: boolean;
-        readonly highlightMarriages: boolean;
         readonly reducedMotion: boolean;
         readonly enableLetterShortcuts: boolean;
         readonly showKeyHints: boolean;

@@ -83,6 +83,7 @@ type PlayerHandProps = {
     readonly cards: readonly Card[];
     readonly style: CardStyle;
     readonly compact: boolean;
+    readonly highlightMarriages: boolean;
 
     readonly selectedCardId: number | null;
     readonly legalCardIds: ReadonlySet<number> | null;
@@ -97,7 +98,7 @@ type PlayerHandProps = {
 // Рука игрока.
 // ##############
 
-export function PlayerHand({ cards, style, compact, selectedCardId, legalCardIds, canPlay, onSelect, onConfirm, children }: PlayerHandProps): ReactElement | null {
+export function PlayerHand({ cards, style, compact, highlightMarriages, selectedCardId, legalCardIds, canPlay, onSelect, onConfirm, children }: PlayerHandProps): ReactElement | null {
     const { language, t } = useTranslation();
     const { preferences: { accessibility } } = usePreferences();
     const [focusedCardId, setFocusedCardId] = useState<number | null>(null);
@@ -109,7 +110,7 @@ export function PlayerHand({ cards, style, compact, selectedCardId, legalCardIds
     if (cards.length === 0)
         return null;
 
-    const marriageSuits = accessibility.highlightMarriages ? findMarriages(cards) : [];
+    const marriageSuits = highlightMarriages ? findMarriages(cards) : [];
 
     function handleCardKey(event: KeyboardEvent<HTMLButtonElement>, card: Card): void {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.currentTarget.closest("main")?.querySelector(":popover-open"))

@@ -224,7 +224,7 @@ export function GameScreen({ configuration, onExit, onReplay }: GameScreenProps)
     // ##############
 
     if (observation.phase === GAME_PHASES.FINISHED)
-        return (<GameResults headingRef={resultsRef} observation={observation} players={players} onReplay={onReplay} onExit={exitGame}/>);
+        return (<GameResults headingRef={resultsRef} observation={observation} players={players} allowMarriageHighlights={handInteraction.allowMarriageHighlights} onReplay={onReplay} onExit={exitGame}/>);
 
     const toolbar = (
         <>

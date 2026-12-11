@@ -92,6 +92,22 @@ async function checkCardFace(card, compact, style, showDecorations = true) {
     assert.equal(await card.locator(".card-decoration").isVisible(),!compact && showDecorations);
 }
 
+async function checkMarriageHighlights(hand) {
+    const cards = await hand.evaluateAll(slots => slots.map(slot => ({
+        label: slot.getAttribute("aria-label"),
+        marked: slot.hasAttribute("data-marriage"),
+        glowing: getComputedStyle(slot.querySelector(".playing-card")).backgroundImage !== "none"
+    })));
+    const labels = new Set(cards.map(card=>card.label));
+    for (const card of cards) {
+        const [rank, suit] = card.label.split(" · ");
+        const paired = (rank === "K" && labels.has(`Q · ${suit}`)) || (rank === "Q" && labels.has(`K · ${suit}`));
+        assert.equal(card.marked,paired,card.label);
+        assert.equal(card.glowing,paired,card.label);
+    }
+    return cards.some(card=>card.marked);
+}
+
 function checkSuitIcon(href, style) {
     const match = href.match(/\/assets\/suits\.svg#(outline|filled)-(spade|heart|diamonds|clubs)$/);
     assert(match,href);
@@ -152,6 +168,9 @@ async function checkPreferences() {
         await press(panel.getByText("Правила новых партий",{exact:true}));
         await press(panel.locator(".rule-option[data-warning=true] input"),"Space");
         await selectCategory(page,"Доступность");
+        const marriageHighlights = panel.getByRole("checkbox",{name:"Подсвечивать марьяжи"});
+        assert.equal(await marriageHighlights.isChecked(),false);
+        await press(marriageHighlights,"Space");
         const decorations = panel.getByRole("checkbox",{name:"Декоративные элементы"});
         assert(await decorations.isChecked());
         await press(decorations,"Space");
@@ -173,9 +192,11 @@ async function checkPreferences() {
         assert.equal(await settings.locator("kbd").count(),0);
         await settings.click();
         await selectCategory(page,"Доступность");
+        assert(await marriageHighlights.isChecked());
         assert.equal(await decorations.isChecked(),false);
         assert(await panel.getByRole("radio",{name:"Только мини",exact:true}).isChecked());
         await panel.getByRole("button",{name:"Сбросить раздел",exact:true}).click();
+        assert.equal(await marriageHighlights.isChecked(),false);
         assert(await decorations.isChecked());
         assert(await panel.getByRole("radio",{name:"Только обычные",exact:true}).isChecked());
         assert.equal(await page.locator("html[data-reduced-motion]").count(),0);
@@ -402,6 +423,7 @@ async function run(config) {
         let checkedMarriage = false;
         let observedCardAction = false;
         let preferencesVerified = false;
+        let checkedMarriageHighlight = false;
         let checkedCut = false;
         let checkedContract = false;
         let finished = false;
@@ -445,6 +467,10 @@ async function run(config) {
                 checkedMarriage = true;
             }
             const handSize = await page.locator(".hand-slot").count();
+            if (preferencesVerified && !checkedMarriageHighlight && handSize > 0) {
+                checkedMarriageHighlight = await checkMarriageHighlights(page.locator(".hand-slot"));
+                if (checkedMarriageHighlight) await page.screenshot({path:`${root}/marriage-highlight-${count}-${width}.png`});
+            }
             maxHandSize = Math.max(maxHandSize, handSize);
             if (handSize === 12) {
                 await fit(page,"12-card hand",width);
@@ -551,6 +577,8 @@ async function run(config) {
                 await option(page,ru?"Синий":"Blue");
                 await selectCategory(page,ru?"Доступность":"Accessibility");
                 await option(page,cardLayoutLabels[config.layout][ru ? 0 : 1]);
+                assert.equal(await page.locator(".hand-slot[data-marriage]").count(),0);
+                await press(page.getByRole("checkbox",{name:/^(Подсвечивать марьяжи|Highlight marriages)$/}),"Space");
                 await press(page.getByRole("checkbox",{name:/^(Декоративные элементы|Card decorations)$/}),"Space");
                 await checkCardFace(hand.first().locator(".playing-card"),config.layout === "compact",config.style,false);
                 await selectCategory(page,ru?"Общие":"General");
@@ -638,6 +666,7 @@ async function run(config) {
         assert(observedCardAction);
         assert(preferencesVerified);
         if (mode === "full") {
+            assert(checkedMarriageHighlight);
             assert(finished);
             assert(checkedTrickCard);
             assert(checkedTalonCard);

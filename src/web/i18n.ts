@@ -76,6 +76,8 @@ export const MESSAGES = {
     cardLayoutCompactTable: { ru: "Стол — мини, рука — обычные", en: "Mini on table, full in hand" },
     cardLayoutCompact: { ru: "Только мини", en: "Mini cards only" },
     cardDecorations: { ru: "Декоративные элементы", en: "Card decorations" },
+    highlightMarriages: { ru: "Подсвечивать марьяжи", en: "Highlight marriages" },
+    marriageCardHint: { ru: "Часть марьяжа", en: "Part of a marriage" },
     reduceMotion: { ru: "Уменьшить анимацию", en: "Reduce motion" },
     enableLetterShortcuts: { ru: "Буквенные горячие клавиши", en: "Letter shortcuts" },
     resetPreferenceCategory: { ru: "Сбросить раздел", en: "Reset category" },

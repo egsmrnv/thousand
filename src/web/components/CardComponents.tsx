@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { CSSProperties, KeyboardEvent, ReactElement, ReactNode } from "react";
 
-import { getCardId } from "thousand-game";
+import { RANKS, findMarriages, getCardId } from "thousand-game";
 import type { Card } from "thousand-game";
 
 import { PlayingCard } from "../PlayingCard.tsx";
@@ -109,6 +109,8 @@ export function PlayerHand({ cards, style, compact, selectedCardId, legalCardIds
     if (cards.length === 0)
         return null;
 
+    const marriageSuits = accessibility.highlightMarriages ? findMarriages(cards) : [];
+
     function handleCardKey(event: KeyboardEvent<HTMLButtonElement>, card: Card): void {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.currentTarget.closest("main")?.querySelector(":popover-open"))
             return;
@@ -153,9 +155,10 @@ export function PlayerHand({ cards, style, compact, selectedCardId, legalCardIds
                         const cardId = getCardId(card);
                         const face = toCardFace(card, language);
                         const isLegal = legalCardIds === null || legalCardIds.has(cardId);
+                        const isMarriage = (card.rank === RANKS.KING || card.rank === RANKS.QUEEN) && marriageSuits.includes(card.suit);
 
                         return (
-                            <button type="button" className="hand-slot" key={cardId} aria-label={`${face.rank} · ${face.suit.name}`} aria-pressed={selectedCardId === cardId} data-legal={isLegal} disabled={!canPlay || !isLegal} tabIndex={cardId === tabCardId ? 0 : -1} onFocus={() => setFocusedCardId(cardId)} onKeyDown={event => handleCardKey(event, card)} onClick={() => onSelect(card)}>
+                            <button type="button" className="hand-slot" key={cardId} aria-label={`${face.rank} · ${face.suit.name}`} aria-description={isMarriage ? t("marriageCardHint") : undefined} aria-pressed={selectedCardId === cardId} data-marriage={isMarriage || undefined} data-legal={isLegal} disabled={!canPlay || !isLegal} tabIndex={cardId === tabCardId ? 0 : -1} onFocus={() => setFocusedCardId(cardId)} onKeyDown={event => handleCardKey(event, card)} onClick={() => onSelect(card)}>
                                 <PlayingCard {...face} style={style} compact={compact}/>
                             </button>
                         );

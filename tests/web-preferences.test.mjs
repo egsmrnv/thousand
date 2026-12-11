@@ -36,7 +36,7 @@ test("Preferences restore invalid fields and preserve independent valid values",
         appearance: { felt: "invalid", theme: "dark", deck: 123, style: ["filled"] },
         gameplay: { botSpeed: "slow", defaultPlayerCount: "2", preferredRules: { enableBananas: true, enableDangerZone: "true", mustTrump: false, unrelated: false } },
         general: null,
-        accessibility: { cardLayout: "unknown", showCardDecorations: "false", reducedMotion: true, enableLetterShortcuts: null, showKeyHints: false }
+        accessibility: { cardLayout: "unknown", showCardDecorations: "false", highlightMarriages: "true", reducedMotion: true, enableLetterShortcuts: null, showKeyHints: false }
     };
     const storage = makeStorage([[key, JSON.stringify({ version: 1, preferences })]]);
     const restored = readPreferences(storage);
@@ -49,14 +49,14 @@ test("Preferences restore invalid fields and preserve independent valid values",
     });
 });
 
-test("Card layouts, suit styles and hidden decorations survive saving and reading", () => {
+test("Card presentation preferences survive saving and reading", () => {
     const storage = makeStorage();
     for (const cardLayout of ["full", "compact-table", "compact"]) {
         for (const style of ["mixed", "outline", "filled"]) {
             const preferences = {
                 ...DEFAULT_PREFERENCES,
                 appearance: { ...DEFAULT_PREFERENCES.appearance, style },
-                accessibility: { ...DEFAULT_PREFERENCES.accessibility, cardLayout, showCardDecorations: false }
+                accessibility: { ...DEFAULT_PREFERENCES.accessibility, cardLayout, showCardDecorations: false, highlightMarriages: true }
             };
             storePreferences(preferences, storage);
             assert.deepEqual(readPreferences(storage), preferences);

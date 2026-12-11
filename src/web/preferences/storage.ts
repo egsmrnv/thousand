@@ -58,6 +58,7 @@ function validatePreferences(value: Record<string, unknown>): UserPreferences {
         accessibility: {
             cardLayout: choice(accessibility?.cardLayout, CARD_LAYOUT_OPTIONS.map(([layout]) => layout), defaults.accessibility.cardLayout),
             showCardDecorations: boolean(accessibility?.showCardDecorations, defaults.accessibility.showCardDecorations),
+            highlightMarriages: boolean(accessibility?.highlightMarriages, defaults.accessibility.highlightMarriages),
             reducedMotion: boolean(accessibility?.reducedMotion, defaults.accessibility.reducedMotion),
             enableLetterShortcuts: boolean(accessibility?.enableLetterShortcuts, defaults.accessibility.enableLetterShortcuts),
             showKeyHints: boolean(accessibility?.showKeyHints, defaults.accessibility.showKeyHints)

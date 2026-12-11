@@ -355,6 +355,12 @@ button { cursor: pointer; }
     filter: brightness(var(--brightness, 1));
     transition: transform var(--motion-duration) ease-out, box-shadow var(--motion-duration) ease-out, filter var(--motion-duration) ease-out, border-color var(--motion-duration) ease-out;
 }
+
+.hand-slot[data-marriage="true"] .playing-card {
+    --marriage-glow: color-mix(in srgb, var(--pigment) 65%, var(--highlight));
+    background-image: radial-gradient(ellipse 85% clamp(6px, 1.1vw, 13px) at bottom, color-mix(in srgb, var(--marriage-glow) 72%, transparent), transparent);
+}
+
 .player-hand {
     --raised: var(--card-lift);
     --halo: inset 0 1px 1px var(--bevel), 0 0 0 1px var(--highlight),

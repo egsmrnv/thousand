@@ -89,7 +89,9 @@ async function checkCardFace(card, compact, style, showDecorations = true) {
     assert.equal(await rank.evaluate(el=>getComputedStyle(el).fontWeight),compact ? "500" : "600");
     assert.match(await rank.evaluate(el=>getComputedStyle(el).fontFamily),/^Outfit/);
     checkSuitIcon(await card.locator("use").first().getAttribute("href"),style);
-    assert.equal(await card.locator(".card-decoration").isVisible(),!compact && showDecorations);
+    assert.equal(await card.locator(".card-decoration:visible").count(),!compact && showDecorations ? 2 : 0);
+    assert.equal(await card.locator("text:visible").count(),compact ? 1 : 2);
+    assert.equal(await card.locator("use:visible").count(),compact ? 1 : showDecorations ? 4 : 2);
 }
 
 async function checkMarriageHighlights(hand) {

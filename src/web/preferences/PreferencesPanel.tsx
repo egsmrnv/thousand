@@ -106,6 +106,7 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
                             ))}</div>
                         </fieldset>
                         <Choice name="deck-theme" label={t("deckTheme")} value={appearance.deck} options={[["auto", t("automaticTheme")], ["light", t("day")], ["dark", t("night")]]} onChange={deck => update("appearance", { ...appearance, deck })}/>
+                        <label className="preferences-toggle"><input type="checkbox" checked={appearance.showCardBackPattern} onChange={event => update("appearance", { ...appearance, showCardBackPattern: event.target.checked })}/>{t("cardBackPattern")}</label>
                         <Choice name="suit-style" label={t("suitStyle")} value={appearance.style} options={SUIT_STYLE_OPTIONS.map(([style, label]) => [style, t(label)])} onChange={style => update("appearance", { ...appearance, style })}/>
                         <p className="preferences-note">{t("mixedSuitStyleDescription")}</p>
                     </>

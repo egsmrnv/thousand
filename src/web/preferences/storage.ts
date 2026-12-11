@@ -47,7 +47,8 @@ function validatePreferences(value: Record<string, unknown>): UserPreferences {
             felt: FELT_OPTIONS.find(([felt]) => felt === appearance?.felt)?.[0] ?? defaults.appearance.felt,
             theme: choice(appearance?.theme, ["light", "dark"], defaults.appearance.theme),
             deck: choice(appearance?.deck, ["auto", "light", "dark"], defaults.appearance.deck),
-            style: choice(appearance?.style, SUIT_STYLE_OPTIONS.map(([style]) => style), defaults.appearance.style)
+            style: choice(appearance?.style, SUIT_STYLE_OPTIONS.map(([style]) => style), defaults.appearance.style),
+            showCardBackPattern: boolean(appearance?.showCardBackPattern, defaults.appearance.showCardBackPattern)
         },
         gameplay: {
             botSpeed: choice(gameplay?.botSpeed, ["slow", "normal", "fast"], defaults.gameplay.botSpeed),

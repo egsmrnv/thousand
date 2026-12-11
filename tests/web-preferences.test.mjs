@@ -21,7 +21,7 @@ test("Preferences migrate every saved design value and keep new defaults", () =>
     const preferences = readPreferences(storage);
 
     assert.deepEqual(preferences, {
-        appearance: { felt: "violet", theme: "dark", deck: "light", style: "filled" },
+        appearance: { felt: "violet", theme: "dark", deck: "light", style: "filled", showCardBackPattern: true },
         gameplay: { ...DEFAULT_PREFERENCES.gameplay, botSpeed: "fast" },
         general: { language: "en" },
         accessibility: { ...DEFAULT_PREFERENCES.accessibility, showKeyHints: false }
@@ -33,7 +33,7 @@ test("Preferences migrate every saved design value and keep new defaults", () =>
 
 test("Preferences restore invalid fields and preserve independent valid values", () => {
     const preferences = {
-        appearance: { felt: "invalid", theme: "dark", deck: 123, style: ["filled"] },
+        appearance: { felt: "invalid", theme: "dark", deck: 123, style: ["filled"], showCardBackPattern: "false" },
         gameplay: { botSpeed: "slow", defaultPlayerCount: "2", preferredRules: { enableBananas: true, enableDangerZone: "true", mustTrump: false, unrelated: false } },
         general: null,
         accessibility: { cardLayout: "unknown", showCardDecorations: "false", highlightMarriages: "true", reducedMotion: true, enableLetterShortcuts: null, showKeyHints: false }
@@ -55,7 +55,7 @@ test("Card presentation preferences survive saving and reading", () => {
         for (const style of ["mixed", "outline", "filled"]) {
             const preferences = {
                 ...DEFAULT_PREFERENCES,
-                appearance: { ...DEFAULT_PREFERENCES.appearance, style },
+                appearance: { ...DEFAULT_PREFERENCES.appearance, style, showCardBackPattern: false },
                 gameplay: { ...DEFAULT_PREFERENCES.gameplay, highlightMarriages: false },
                 accessibility: { ...DEFAULT_PREFERENCES.accessibility, cardLayout, showCardDecorations: false }
             };

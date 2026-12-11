@@ -159,6 +159,9 @@ async function checkPreferences() {
         await settings.waitFor();
         await page.keyboard.press("s");
         await panel.waitFor();
+        const backPattern = panel.getByRole("checkbox",{name:"Паттерн на рубашке"});
+        assert(await backPattern.isChecked());
+        await press(backPattern,"Space");
         const emblem = page.locator(".menu-emblem .playing-card").first();
         for (const [name, style] of [["Только обводка","outline"],["Только заливка","filled"],["Смешанный","mixed"]]) {
             await option(page,name);
@@ -193,6 +196,9 @@ async function checkPreferences() {
         assert.equal(await page.locator(".main-menu").getAttribute("data-felt"),"blue");
         assert.equal(await settings.locator("kbd").count(),0);
         await settings.click();
+        await selectCategory(page,"Оформление");
+        assert.equal(await backPattern.isChecked(),false);
+        await press(backPattern,"Space");
         await selectCategory(page,"Игровой процесс");
         assert.equal(await marriageHighlights.isChecked(),false);
         await press(marriageHighlights,"Space");
@@ -598,6 +604,24 @@ async function run(config) {
                 for (const speed of ["0.5×","1×","2×"]) await option(page,speed);
                 await option(page,count === 2 ? "4" : "2");
                 await selectCategory(page,ru?"Оформление":"Appearance");
+                const backPattern = page.getByRole("checkbox",{name:/^(Паттерн на рубашке|Card back pattern)$/});
+                const backs = page.locator(".hidden-hand .card-back, .talon-cards .card-back");
+                const backMasks = () => backs.evaluateAll(cards => cards.map(card => getComputedStyle(card,"::before").maskImage));
+                assert(await page.locator(".hidden-hand .card-back").count());
+                assert(await page.locator(".talon-cards .card-back").count());
+                assert(await backPattern.isChecked());
+                assert((await backMasks()).every(mask=>mask.includes("thnd-pattern.svg")));
+                const backColor = () => backs.first().evaluate(card=>getComputedStyle(card,"::before").backgroundColor);
+                const initialBackColor = await backColor();
+                const deckTheme = page.getByRole("group",{name:ru?"Тема колоды":"Deck theme",exact:true});
+                await press(deckTheme.getByRole("radio",{name:config.theme === "light" ? (ru?"Ночь":"Night") : (ru?"День":"Day"),exact:true}),"Space");
+                assert.notEqual(await backColor(),initialBackColor);
+                await press(deckTheme.getByRole("radio",{name:ru?"Как у стола":"Match table",exact:true}),"Space");
+                assert.equal(await backColor(),initialBackColor);
+                await press(backPattern,"Space");
+                assert((await backMasks()).every(mask=>mask === "none"));
+                await press(backPattern,"Space");
+                assert((await backMasks()).every(mask=>mask.includes("thnd-pattern.svg")));
                 await option(page,ru?"Синий":"Blue");
                 await selectCategory(page,ru?"Доступность":"Accessibility");
                 await option(page,cardLayoutLabels[config.layout][ru ? 0 : 1]);

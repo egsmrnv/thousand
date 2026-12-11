@@ -86,6 +86,7 @@ export const MESSAGES = {
     language: { ru: "Язык", en: "Language" },
     tableTheme: { ru: "Тема стола", en: "Table theme" },
     deckTheme: { ru: "Тема колоды", en: "Deck theme" },
+    cardBackPattern: { ru: "Паттерн на рубашке", en: "Card back pattern" },
     day: { ru: "День", en: "Day" },
     night: { ru: "Ночь", en: "Night" },
     automaticTheme: { ru: "Как у стола", en: "Match table" },

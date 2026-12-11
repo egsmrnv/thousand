@@ -4,7 +4,7 @@ import { DEFAULT_LANGUAGE } from "../i18n.ts";
 import type { UserPreferences } from "./types.ts";
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
-    appearance: { felt: "green", theme: "light", deck: "auto", style: "mixed" },
+    appearance: { felt: "green", theme: "light", deck: "auto", style: "mixed", showCardBackPattern: true },
     gameplay: { botSpeed: "normal", highlightMarriages: true, defaultPlayerCount: DEFAULT_PLAYER_COUNT, preferredRules: createGameRules() },
     general: { language: DEFAULT_LANGUAGE },
     accessibility: { cardLayout: "full", showCardDecorations: true, reducedMotion: false, enableLetterShortcuts: true, showKeyHints: true }

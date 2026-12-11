@@ -56,7 +56,7 @@ export function GameTable({ observation, players, tableRef, handInteraction, sel
                     <PreferencesPanel showKeyboardButton allowMarriageHighlights={handInteraction.allowMarriageHighlights}/>
                 </div>
             </header>
-            {roundResults || (<div className="layout table-layout" data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-player-count={players.length} data-card-decorations={showCardDecorations}>
+            {roundResults || (<div className="layout table-layout" data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-player-count={players.length} data-card-decorations={showCardDecorations} data-card-back-pattern={appearance.showCardBackPattern}>
                 {players.map(player => (<PlayerSeat key={player.playerId} player={player}>{!player.isHuman && player.handSize > 0 && (<HiddenHand count={player.handSize}/>)}</PlayerSeat>))}
                 <div className="table-middle">
                     <div className="table-display">

@@ -24,6 +24,7 @@ export type UserPreferences = {
         readonly theme: Theme;
         readonly deck: Theme | "auto";
         readonly style: CardStyle;
+        readonly showCardBackPattern: boolean;
     };
     readonly gameplay: {
         readonly botSpeed: BotSpeed;

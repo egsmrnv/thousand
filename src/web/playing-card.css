@@ -19,7 +19,8 @@
     --card-border: #d7d5cb;
     --card-border-active: #918d80;
     --mini-card-border-active: #5f5c51;
-    --back: linear-gradient(145deg, #e5e5e3, #dededc);
+    --back: #f5f3ee;
+    --back-pattern: #e0deda;
     --edge: #c7c7c4;
     --bevel: #fff;
     --card-ink: #1f2421;
@@ -30,7 +31,8 @@
     --card-border: #555d57;
     --card-border-active: #898f86;
     --mini-card-border-active: #b6bcb2;
-    --back: linear-gradient(145deg, #2c2c2d, #272728);
+    --back: #202421;
+    --back-pattern: #363a37;
     --edge: #222223;
     --bevel: #585859;
     --card-ink: #f3f2eb;

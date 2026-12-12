@@ -15,10 +15,11 @@ import "./history.css";
 type RoundHistoryTableProps = {
     readonly players: readonly HistoryPlayer[];
     readonly rounds: readonly HistoryRound[];
+    readonly humanPlayerId?: number;
     readonly finished?: boolean;
 };
 
-function RoundHistoryTable({ players, rounds, finished = false }: RoundHistoryTableProps): ReactElement {
+function RoundHistoryTable({ players, rounds, humanPlayerId, finished = false }: RoundHistoryTableProps): ReactElement {
     const { language, t } = useTranslation();
 
     if (rounds.length === 0)
@@ -34,7 +35,7 @@ function RoundHistoryTable({ players, rounds, finished = false }: RoundHistoryTa
                         {rounds.map(round => {
                             const contractor = players.find(player => player.playerId === round.contractorId);
                             return (
-                                <tr key={round.number}>
+                                <tr key={round.number} data-own-contract={round.contractorId === humanPlayerId || undefined}>
                                     <th scope="row">{round.number}</th>
                                     <td className="history-contract">{contractor && `${contractor.name[language]} — `}<strong data-outcome={round.outcome}>{round.amount}</strong></td>
                                     <td data-outcome={round.outcome}>{t(round.outcome)}</td>
@@ -56,7 +57,7 @@ function RoundHistoryTable({ players, rounds, finished = false }: RoundHistoryTa
 }
 
 export function CurrentRoundHistory({ observation, getBotId }: { readonly observation: TableObservation; readonly getBotId: GameController["getBotId"] }): ReactElement {
-    return (<RoundHistoryTable players={getHistoryPlayers(observation, getBotId)} rounds={getHistoryRounds(observation.roundHistory)}/>);
+    return (<RoundHistoryTable players={getHistoryPlayers(observation, getBotId)} rounds={getHistoryRounds(observation.roundHistory)} humanPlayerId={observation.playerId}/>);
 }
 
 // ##############

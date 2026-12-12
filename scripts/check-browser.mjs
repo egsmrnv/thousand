@@ -162,6 +162,9 @@ async function checkPreferences() {
     page.on("pageerror", error=>errors.push(error.message));
     try {
         await page.goto(base);
+        await page.getByRole("button",{name:"New game",exact:true}).waitFor();
+        assert.equal(await page.locator("html").getAttribute("lang"),"en");
+        await page.locator(".menu-language select").selectOption("ru");
         const settings = page.getByRole("button",{name:"Настройки",exact:true});
         const start = page.getByRole("button",{name:"Новая партия",exact:true});
         const panel = page.locator("#user-preferences:popover-open");
@@ -243,7 +246,9 @@ async function checkPreferences() {
         await panel.getByRole("button",{name:"Сбросить все настройки",exact:true}).click();
         await page.keyboard.press("Escape");
         assert.equal(await page.locator(".main-menu").getAttribute("data-felt"),"green");
-        await press(start);
+        await page.getByRole("button",{name:"New game",exact:true}).waitFor();
+        assert.equal(await page.locator("html").getAttribute("lang"),"en");
+        await press(page.getByRole("button",{name:"New game",exact:true}));
         assert(await page.getByRole("radio",{name:"4",exact:true}).isChecked());
         assert.equal(await danger.isChecked(),false);
         await page.emulateMedia({reducedMotion:"reduce"});
@@ -259,13 +264,16 @@ async function checkPreferences() {
             Object.defineProperty(window,"localStorage",{get() { throw new DOMException("Storage denied","SecurityError"); }});
         });
         await blocked.goto(base);
-        await blocked.getByRole("button",{name:"Настройки",exact:true}).click();
-        await selectCategory(blocked,"Общие");
-        await option(blocked,"English (Английский)");
+        await blocked.getByRole("button",{name:"New game",exact:true}).waitFor();
         assert.equal(await blocked.locator("html").getAttribute("lang"),"en");
-        await blocked.reload();
+        await blocked.getByRole("button",{name:"Settings",exact:true}).click();
+        await selectCategory(blocked,"General");
+        await option(blocked,"Русский (Russian)");
         await blocked.getByRole("button",{name:"Новая партия",exact:true}).waitFor();
         assert.equal(await blocked.locator("html").getAttribute("lang"),"ru");
+        await blocked.reload();
+        await blocked.getByRole("button",{name:"New game",exact:true}).waitFor();
+        assert.equal(await blocked.locator("html").getAttribute("lang"),"en");
     } finally {
         await blocked.close();
     }

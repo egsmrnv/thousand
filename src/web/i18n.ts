@@ -8,7 +8,7 @@ import type { GamePhase, GameRules } from "thousand-game";
 
 export type Language = "ru" | "en";
 
-export const DEFAULT_LANGUAGE: Language = "ru";
+export const DEFAULT_LANGUAGE: Language = "en";
 
 type LocalizedText = Readonly<Record<Language, string>>;
 

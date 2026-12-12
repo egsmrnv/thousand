@@ -15,6 +15,13 @@ function makeStorage(entries = []) {
     };
 }
 
+test("New preferences default to English and preserve a saved Russian language", () => {
+    const storage = makeStorage();
+    assert.equal(readPreferences(storage).general.language, "en");
+    storePreferences({ ...DEFAULT_PREFERENCES, general: { language: "ru" } }, storage);
+    assert.equal(readPreferences(storage).general.language, "ru");
+});
+
 test("Preferences migrate every saved design value and keep new defaults", () => {
     const legacy = { felt: "violet", theme: "dark", deck: "light", style: "filled", botSpeed: "fast", language: "en", showKeyHints: false };
     const storage = makeStorage([[legacyKey, JSON.stringify(legacy)], [key, "{"]]);

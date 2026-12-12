@@ -60,10 +60,10 @@ test("Table displays existing bot profiles", () => {
         controller.getBotId
     );
 
-    assert.equal(players[1].name, "Овен");
+    assert.equal(players[1].name, "Aries");
     assert.equal(players[1].symbol, "♈");
 
-    assert.equal(players[2].name, "Телец");
+    assert.equal(players[2].name, "Taurus");
 });
 
 test("Table marks current player and dealer", () => {

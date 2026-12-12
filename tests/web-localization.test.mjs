@@ -13,8 +13,8 @@ import { getTablePlayers } from "../src/web/game/table-model.ts";
 // Проверка локализации браузерного клиента.
 // ##############
 
-test("Default browser language is Russian", () => {
-    assert.equal(DEFAULT_LANGUAGE, "ru");
+test("Default browser language is English", () => {
+    assert.equal(DEFAULT_LANGUAGE, "en");
 });
 
 test("Every translation supports both languages", () => {
@@ -102,13 +102,13 @@ test("Table displays localized player names", () => {
     assert.deepEqual(english.map(player => player.name), ["You", "Aries", "Taurus"]);
 });
 
-test("Default table language preserves Russian player names", () => {
+test("Default table language uses English player names", () => {
     const controller = createController();
 
     const players = getTablePlayers(controller.getObservation(), controller.getBotId);
 
-    assert.equal(players[0].name, "Вы");
-    assert.equal(players[1].name, "Овен");
+    assert.equal(players[0].name, "You");
+    assert.equal(players[1].name, "Aries");
 });
 
 test("Localization does not modify player identities or game state", () => {

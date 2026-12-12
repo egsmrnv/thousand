@@ -170,7 +170,11 @@ async function checkPreferences() {
         await panel.waitFor();
         const backPattern = panel.getByRole("checkbox",{name:"Паттерн на рубашке"});
         assert(await backPattern.isChecked());
+        const emblemBack = page.locator(".menu-emblem > .card-back");
+        assert.equal(await emblemBack.count(),1);
+        assert.notEqual(await emblemBack.evaluate(el=>getComputedStyle(el,"::before").content),"none");
         await press(backPattern,"Space");
+        assert.equal(await emblemBack.evaluate(el=>getComputedStyle(el,"::before").content),"none");
         const emblem = page.locator(".menu-emblem .playing-card").first();
         for (const [name, style] of [["Только обводка","outline"],["Только заливка","filled"],["Смешанный","mixed"]]) {
             await option(page,name);
@@ -257,7 +261,7 @@ async function checkPreferences() {
         await blocked.goto(base);
         await blocked.getByRole("button",{name:"Настройки",exact:true}).click();
         await selectCategory(blocked,"Общие");
-        await option(blocked,"English");
+        await option(blocked,"English (Английский)");
         assert.equal(await blocked.locator("html").getAttribute("lang"),"en");
         await blocked.reload();
         await blocked.getByRole("button",{name:"Новая партия",exact:true}).waitFor();
@@ -285,7 +289,25 @@ async function openSession({count, width, height, language, touch = false, dange
     await page.clock.install();
     await page.goto(base);
     await page.getByRole("heading",{name:"Thousand",exact:true}).waitFor();
-    await checkCardFace(page.locator(".menu-emblem .playing-card").first(),false,style);
+    const menuEmblem = page.locator(".menu-emblem");
+    assert.equal(await menuEmblem.locator(":scope > *").count(),3);
+    assert.equal(await menuEmblem.locator(":scope > .card-back:first-child").count(),1);
+    const menuKing = menuEmblem.locator(".playing-card").first();
+    const menuQueen = menuEmblem.locator(".playing-card").last();
+    assert.equal(await menuKing.locator("text").first().textContent(),"K");
+    assert.match(await menuKing.locator("use").first().getAttribute("href"),/-clubs$/);
+    assert.equal(await menuQueen.locator("text").first().textContent(),"Q");
+    assert.match(await menuQueen.locator("use").first().getAttribute("href"),/-heart$/);
+    await checkCardFace(menuKing,false,style);
+    await checkCardFace(menuQueen,false,style);
+    assert.deepEqual(await page.locator(".menu-language option").allTextContents(),["Русский (Russian)","English (Английский)"]);
+    assert(await page.locator(".main-menu").evaluate(menu=>{
+        const frame = getComputedStyle(menu,"::after");
+        const bounds = menu.getBoundingClientRect();
+        const language = menu.querySelector(".menu-language").getBoundingClientRect();
+        const footer = menu.querySelector(".menu-footer").getBoundingClientRect();
+        return language.top > bounds.top + parseFloat(frame.top) && language.right < bounds.right - parseFloat(frame.right) && footer.left > bounds.left + parseFloat(frame.left) && footer.right < bounds.right - parseFloat(frame.right) && footer.bottom < bounds.bottom - parseFloat(frame.bottom);
+    }));
     const outfitLoaded = await page.evaluate(async () => (await document.fonts.load("600 24px Outfit")).some(font=>font.status === "loaded"));
     assert(outfitLoaded);
     await page.waitForFunction(() => JSON.parse(localStorage.getItem("thousand.preferences"))?.version === 1);
@@ -301,7 +323,12 @@ async function openSession({count, width, height, language, touch = false, dange
     assert.equal(await menuSettings.locator("kbd").textContent(),"(S)");
     await page.keyboard.press("Tab");
     assert.equal(await page.getByRole("button",{name:ru?"История игр":"Game history",exact:true}).evaluate(el=>el === document.activeElement),true);
-    await menuSettings.focus();
+    await page.keyboard.press("Tab");
+    assert.equal(await menuSettings.evaluate(el=>el === document.activeElement),true);
+    await page.keyboard.press("Tab");
+    assert.equal(await page.getByRole("button",{name:ru?"Правила игры":"Game rules",exact:true}).evaluate(el=>el === document.activeElement),true);
+    await page.keyboard.press("Shift+Tab");
+    assert.equal(await menuSettings.evaluate(el=>el === document.activeElement),true);
     await page.keyboard.press("Enter");
     assert(await page.locator("#user-preferences:popover-open").isVisible());
     await page.keyboard.press("Escape");
@@ -359,7 +386,7 @@ async function openSession({count, width, height, language, touch = false, dange
     await confirmKeyboardExit(page,true);
     const resume = page.getByRole("button",{name:ru?"Продолжить партию":"Continue game",exact:true});
     assert(await resume.isVisible());
-    assert.equal(await resume.locator(".menu-session-score").innerText(),ru ? "Ваш счёт: 0" : "Your score: 0");
+    assert.equal((await resume.locator(".menu-session-score").innerText()).trim(),ru ? "· Счёт: 0" : "· Score: 0");
     assert.equal(await resume.getAttribute("aria-describedby"),"menu-session-summary");
     assert(await newGame.isVisible());
     assert.equal(await resume.getAttribute("aria-keyshortcuts"),"Enter");
@@ -379,7 +406,7 @@ async function openSession({count, width, height, language, touch = false, dange
     await page.waitForFunction(() => document.activeElement.matches(".preferences-categories button[aria-pressed=true]"));
     assert.equal(await keyboardCategory.evaluate(el=>el === document.activeElement),true);
     await selectCategory(page,ru?"Общие":"General");
-    await page.getByRole("radio",{name:ru?"Русский":"English",exact:true}).focus();
+    await page.getByRole("radio",{name:ru?"Русский (Russian)":"English (Английский)",exact:true}).focus();
     await page.keyboard.press("h");
     assert.equal(await keyboardCategory.evaluate(el=>el === document.activeElement),true);
     await page.keyboard.press("q");
@@ -668,7 +695,7 @@ async function run(config) {
                 await press(page.getByRole("checkbox",{name:/^(Декоративные элементы|Card decorations)$/}),"Space");
                 await checkCardFace(hand.first().locator(".playing-card"),config.layout === "compact",config.style,false);
                 await selectCategory(page,ru?"Общие":"General");
-                await option(page,ru?"English":"Русский");
+                await option(page,ru?"English (Английский)":"Русский (Russian)");
                 await page.keyboard.press("Escape");
                 assert.equal(await hand.count(), handSize);
                 assert.equal(await page.locator(".player-seat").count(),count);

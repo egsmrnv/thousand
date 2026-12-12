@@ -125,7 +125,7 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
                     </>
                 );
             case "general":
-                return (<Choice name="language" label={t("language")} value={general.language} options={[["ru", "Русский"], ["en", "English"]]} onChange={language => update("general", { language })}/>);
+                return (<Choice name="language" label={t("language")} value={general.language} options={[["ru", "Русский (Russian)"], ["en", "English (Английский)"]]} onChange={language => update("general", { language })}/>);
             case "accessibility":
                 return (
                     <>

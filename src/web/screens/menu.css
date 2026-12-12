@@ -8,7 +8,9 @@
     grid-template-rows: auto minmax(0, 1fr) auto;
     place-items: center;
 
-    padding: max(var(--gutter), env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(var(--gutter), env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    --menu-inset: calc(var(--gutter) + clamp(16px, 2.5vmin, 28px));
+
+    padding: max(var(--menu-inset), env(safe-area-inset-top)) max(var(--menu-inset), env(safe-area-inset-right)) max(var(--menu-inset), env(safe-area-inset-bottom)) max(var(--menu-inset), env(safe-area-inset-left));
 }
 
 .menu-content {
@@ -37,29 +39,35 @@
 .menu-emblem {
     position: relative;
 
-    width: 140px;
-    height: 124px;
+    width: 190px;
+    height: 132px;
 
     pointer-events: none;
 }
 
-.menu-emblem .playing-card {
+.menu-emblem > :is(.playing-card, .card-back) {
     position: absolute;
 
     width: 80px;
-    top: 4px;
+    top: 8px;
 
     box-shadow: 0 8px 24px #0003;
 }
 
-.menu-emblem .playing-card:first-child {
-    left: 10px;
-    transform: rotate(-15deg);
+.menu-emblem > :first-child {
+    left: 8px;
+    transform: rotate(-19deg);
 }
 
-.menu-emblem .playing-card:last-child {
-    right: 10px;
-    transform: rotate(9deg);
+.menu-emblem > :nth-child(2) {
+    left: 50%;
+    top: 2px;
+    transform: translateX(-50%) rotate(-2deg);
+}
+
+.menu-emblem > :last-child {
+    right: 8px;
+    transform: rotate(15deg);
 }
 
 /* ############## */
@@ -131,7 +139,6 @@
     color: var(--table-text);
 }
 
-.menu-toolbar .settings-trigger,
 .menu-language {
     position: static;
     display: flex;
@@ -148,11 +155,27 @@
     font-size: 13px;
 }
 
-.menu-toolbar .settings-trigger:hover,
 .menu-language:hover { background: color-mix(in srgb, var(--table-text) 10%, transparent); }
-.menu-toolbar .settings-label { display: flex; align-items: center; gap: 6px; }
+.menu-actions .settings-trigger {
+    position: static;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+
+    width: 100%;
+    height: auto;
+    min-height: 46px;
+
+    border-radius: 12px;
+}
+
+.menu-actions .settings-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
 .menu-toolbar .icon, .menu-actions .icon { width: 18px; height: 18px; flex: none; }
-.menu-language select { color: inherit; background: transparent; border: 0; font: inherit; cursor: pointer; }
+.menu-language select { min-width: 0; max-width: 100%; color: inherit; background: transparent; border: 0; font: inherit; cursor: pointer; }
 .menu-language option { color: var(--ink); background: var(--panel); }
 
 .start-menu-button {
@@ -198,8 +221,9 @@
 .menu-footer a:hover { text-decoration: underline; }
 
 @media (max-height: 460px) {
-    .menu-emblem { width: 100px; height: 85px; }
-    .menu-emblem .playing-card { width: 53px; }
+    .menu-emblem { width: 130px; height: 85px; }
+    .menu-emblem > :is(.playing-card, .card-back) { width: 53px; }
+    .menu-actions .settings-trigger { min-height: 44px; }
     .menu-title h1 { font-size: 36px; }
     .menu-actions { gap: 6px; }
     .menu-button { min-height: 44px; padding-block: 6px; }

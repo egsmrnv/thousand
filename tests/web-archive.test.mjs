@@ -42,6 +42,16 @@ test("Archive ignores invalid or incompatible stored records", () => {
     withStorage({ getItem: () => "{" }, () => assert.deepEqual(readGameArchive(), []));
 });
 
+test("Archive leaves records written by a newer version intact", () => {
+    const saved = JSON.stringify({ version: 99, games: [entry] });
+    let data = saved;
+    withStorage({ getItem: () => data, setItem: (_, value) => { data = value; } }, () => {
+        assert.deepEqual(readGameArchive(), []);
+        storeGameArchive([entry]);
+        assert.equal(data, saved);
+    });
+});
+
 test("Archive handles unavailable browser storage", () => {
     withStorage({ getItem: () => { throw new Error("Unavailable"); }, setItem: () => { throw new Error("Unavailable"); } }, () => {
         assert.deepEqual(readGameArchive(), []);

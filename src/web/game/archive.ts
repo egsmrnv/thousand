@@ -85,17 +85,27 @@ function isArchiveEntry(value: unknown): value is ArchiveEntry {
     return isRecord(value) && typeof value.id === "string" && isInteger(value.finishedAt) && value.finishedAt >= 0 && value.finishedAt <= 8_640_000_000_000_000 && isInteger(value.winnerId) && Array.isArray(value.players) && value.players.length >= 2 && value.players.length <= 4 && value.players.every(isHistoryPlayer) && value.players.some((player: unknown) => isHistoryPlayer(player) && player.playerId === value.winnerId) && Array.isArray(value.rounds) && value.rounds.every(isHistoryRound);
 }
 
+function parseGameArchive(raw: string | null): Record<string, unknown> | null {
+    try
+    {
+        if (raw === null)
+            return null;
+
+        const stored: unknown = JSON.parse(raw);
+        return isRecord(stored) ? stored : null;
+    }
+    catch
+    {
+        return null;
+    }
+}
+
 export function readGameArchive(): ArchiveEntry[] {
     try
     {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw === null)
+        const stored = parseGameArchive(localStorage.getItem(STORAGE_KEY));
+        if (stored?.version !== STORAGE_VERSION || !Array.isArray(stored.games))
             return [];
-
-        const stored: unknown = JSON.parse(raw);
-        if (!isRecord(stored) || stored.version !== STORAGE_VERSION || !Array.isArray(stored.games))
-            return [];
-
         return stored.games.filter(isArchiveEntry);
     }
     catch
@@ -109,6 +119,10 @@ export function storeGameArchive(games: readonly ArchiveEntry[]): void {
     // (!) Сохраняем только публичные результаты, не контроллер и закрытые руки.
     try
     {
+        const stored = parseGameArchive(localStorage.getItem(STORAGE_KEY));
+        if (typeof stored?.version === "number" && stored.version > STORAGE_VERSION)
+            return;
+
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: STORAGE_VERSION, games }));
     }
     catch

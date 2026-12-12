@@ -50,20 +50,19 @@ export function applyScoreReset(points: number, enabled: boolean): number {
  * Применяет штраф к игроку.
  * Applies penalty to a player.
 */
-export function applyPenalty(game: GameState, player: PlayerState): void {
+export function applyPenalty(game: GameState, player: PlayerState): number {
     if (!game.rules.enablePenalties)
-        return;
+        return 0;
 
-    if (player.totalPoints === BARREL_SCORE)
-    {
-        player.totalPoints -= BARREL_PENALTY_POINTS;
+    const onBarrel = player.totalPoints === BARREL_SCORE;
+    const points = onBarrel ? BARREL_PENALTY_POINTS : PENALTY_POINTS;
+    player.totalPoints -= points;
+    if (onBarrel)
         player.barrelAttemptsUsed = 0;
-    }
-    else
-        player.totalPoints -= PENALTY_POINTS;
 
     // Score reset (+/- 555)
     player.totalPoints = applyScoreReset(player.totalPoints, game.rules.enableScoreReset);
+    return points;
 }
 
 /**

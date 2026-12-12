@@ -85,6 +85,11 @@ export type CuttingState = {
 export type CutResult = {
     readonly revealedCard: Card;
     readonly outcome: 0 | 1 | 2; // "success" | "retry" | "dealerChanged";
+    readonly dealerChange?: {
+        readonly jackCount: number;
+        readonly nineCount: number;
+        readonly penalty: { readonly playerId: number; readonly points: number } | null;
+    };
 };
 
 /**

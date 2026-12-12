@@ -63,6 +63,7 @@ export type TableObservation = PlayerObservation & {
     readonly deckCount: number;
     readonly talonCounts: readonly [number, number];
     readonly selectedTalonIndex: 0 | 1 | null;
+    readonly lastCut: Omit<CutResult, "revealedCard"> | null;
 
     readonly handReviewPlayerId: number | null;
 

@@ -105,7 +105,11 @@ export function getAutomaticDelay(action: AutomaticAction, observation: TableObs
     if (observation.lastPlayPenalized || observation.lastChallenge !== null || observation.lastMarriage !== null)
         delay = Math.max(delay, 1600);
 
-    return Math.round(delay / SPEED_MULTIPLIERS[speed]);
+    const scaledDelay = Math.round(delay / SPEED_MULTIPLIERS[speed]);
+    if (observation.lastCut !== null && (action === "cut" || action === "deal"))
+        return Math.max(scaledDelay, observation.lastCut.outcome === 2 ? 2400 : 1400);
+
+    return scaledDelay;
 }
 
 // ##############

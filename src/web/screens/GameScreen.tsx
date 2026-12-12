@@ -187,12 +187,6 @@ export function GameScreen({ controller, onExit, onReplay, onHistory, onFinished
         const name = currentPlayer?.name ?? t("opponent");
 
         switch (automaticAction) {
-            case "cut":
-                return t("botCut", { name });
-
-            case "deal":
-                return t("dealingCards");
-
             case "handReview":
                 return t("botReviewHand", { name });
 
@@ -242,12 +236,13 @@ export function GameScreen({ controller, onExit, onReplay, onHistory, onFinished
         </>
     );
 
+    const automaticStatus = getAutomaticStatus();
     const centerStatus = (
         <>
-            {automaticAction !== null && (
+            {automaticStatus !== null && (
                 <div className="automatic-status" role="status">
                     <span className="thinking-indicator" aria-hidden="true"><i/><i/><i/></span>
-                    <span>{getAutomaticStatus()}</span>
+                    <span>{automaticStatus}</span>
                 </div>
             )}
             {error !== null && (<div className="game-error" role="alert">{t("gameError")}</div>)}
@@ -263,7 +258,7 @@ export function GameScreen({ controller, onExit, onReplay, onHistory, onFinished
                     <select aria-label={t("cutCount")} aria-keyshortcuts="ArrowUp ArrowDown Enter" value={Math.min(cutCount, maxCutCount)} onChange={event => setCutCount(Number(event.target.value))}>
                         {Array.from({ length: maxCutCount }, (_, index) => index + 1).map(count => (<option key={count} value={count}>{count}</option>))}
                     </select>
-                    <button type="button" className="primary-table-action" aria-keyshortcuts="Enter" onClick={() => game.cut(Math.min(cutCount, maxCutCount))}>{t("cutDeck")}<KeyHint keyName="Enter" stacked/></button>
+                    <button type="button" className="primary-table-action" aria-keyshortcuts="Enter" onClick={() => game.cut(Math.min(cutCount, maxCutCount))}>{t(observation.lastCut?.outcome === 1 ? "cutAgain" : "cutDeck")}<KeyHint keyName="Enter" stacked/></button>
                 </div>
             )}
 

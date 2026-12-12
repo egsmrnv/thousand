@@ -34,6 +34,13 @@ export function TableCards({ observation, players, style, compact }: TableCardsP
     const isCutting = observation.phase === GAME_PHASES.CUTTING || (observation.phase === GAME_PHASES.DEALING && observation.deckCount > 0);
     const isTwoPlayerGame = observation.players.length === 2;
 
+    const cutter = observation.phase === GAME_PHASES.CUTTING ? players.find(player => player.playerId === observation.currentPlayerId) : undefined;
+    const dealerChange = observation.lastCut?.dealerChange;
+    const counts = dealerChange ?? observation.cutting;
+    const nextDealer = dealerChange === undefined ? undefined : players.find(player => player.playerId === observation.dealerId);
+    const penalty = dealerChange?.penalty ?? null;
+    const penalizedPlayer = penalty === null ? undefined : players.find(player => player.playerId === penalty.playerId);
+
     const lastTrick = observation.lastTrick;
     const displayedTrick = lastTrick?.cards ?? observation.currentTrick;
     const showTrick = displayedTrick.length > 0 || observation.phase === GAME_PHASES.PLAYING || lastTrick !== null || observation.lastPlayPenalized;
@@ -43,7 +50,20 @@ export function TableCards({ observation, players, style, compact }: TableCardsP
 
     return (
         <section className="table-center" aria-label={t("tableCenter")}>
-            {isCutting && (<DeckPile count={observation.deckCount} revealedCard={observation.cutting.revealedCard} style={style} compact={compact}/>)}
+            {isCutting && (
+                <div className="cut-display" role="status">
+                    <div className="cut-status">
+                        <div className="cut-summary">
+                            {cutter !== undefined && (<strong>{t("cuttingPlayer", { name: cutter.name })}</strong>)}
+                            <span>{t("cutJacks", { count: counts.jackCount })} · {t("cutNines", { count: counts.nineCount })}</span>
+                        </div>
+                        {observation.lastCut?.outcome === 0 && (<span>{t("cutSucceeded")}</span>)}
+                        {observation.lastCut?.outcome === 1 && (<span>{t("cutRetry")}</span>)}
+                        {nextDealer !== undefined && (<span>{penalty !== null && penalizedPlayer !== undefined ? t("cutPenalty", { name: penalizedPlayer.name, points: penalty.points }) : t("cutNoPenalty")} {t("cutNewDealer", { name: nextDealer.name })}</span>)}
+                    </div>
+                    <DeckPile count={observation.deckCount} revealedCard={observation.cutting.revealedCard} style={style} compact={compact}/>
+                </div>
+            )}
 
             {observation.talonCounts.map((count, index) => (<TalonPile key={index} count={count} label={isTwoPlayerGame ? `${t("talon")} ${index + 1}` : t("talon")} style={style} compact={compact}/>))}
 

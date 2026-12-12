@@ -191,7 +191,12 @@ export function cutDeck(game: GameState, cutCount: number): CutResult {
 
     // (!) Penalty limit reached
     if (penalizedPlayer !== null) {
-        applyPenalty(game, penalizedPlayer);
+        const points = applyPenalty(game, penalizedPlayer);
+        const dealerChange = {
+            jackCount: game.cutting.jackCount,
+            nineCount: game.cutting.nineCount,
+            penalty: points === 0 ? null : { playerId: penalizedPlayer.id, points }
+        };
 
         // Rotate the dealer
         game.dealerId = cutter.id;
@@ -210,7 +215,8 @@ export function cutDeck(game: GameState, cutCount: number): CutResult {
 
         return {
             revealedCard,
-            outcome: 2
+            outcome: 2,
+            dealerChange
         };
     }
 

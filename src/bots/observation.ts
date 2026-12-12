@@ -52,8 +52,6 @@ function getPublicPlayers(game: GameState): PublicPlayerState[] {
  */
 function getPlayerActions(game: GameState, playerId: number): PlayerActions {
     const bidding = game.bidding;
-    const activePlayers = getActivePlayers(game);
-    const isActive = activePlayers.some(player => player.id === playerId);
     const isCurrent = game.currentPlayerId === playerId;
 
     // ##############
@@ -93,7 +91,12 @@ function getPlayerActions(game: GameState, playerId: number): PlayerActions {
     // Обмен картами.
     // ##############
 
-    const exchangeRecipients = game.phase === GAME_PHASES.EXCHANGING && game.exchange !== null && bidding?.highestBidderId === playerId && isCurrent && isActive ? activePlayers.filter(player => player.id !== playerId).map(player => player.id) : [];
+    let exchangeRecipients: number[] = [];
+    if (game.phase === GAME_PHASES.EXCHANGING && game.exchange !== null && bidding?.highestBidderId === playerId && isCurrent) {
+        const activePlayers = getActivePlayers(game);
+        if (activePlayers.some(player => player.id === playerId))
+            exchangeRecipients = activePlayers.filter(player => player.id !== playerId).map(player => player.id);
+    }
 
     // ##############
     // Card play and marriages.

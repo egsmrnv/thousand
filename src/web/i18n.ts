@@ -198,6 +198,15 @@ export const MESSAGES = {
     // Cutting and dealing. / Снятие и раздача.
 
     cutDeck: { ru: "Снять колоду", en: "Cut deck" },
+    cutAgain: { ru: "Снять ещё раз", en: "Cut again" },
+    cuttingPlayer: { ru: "Снимает: {name}", en: "Cutter: {name}" },
+    cutJacks: { ru: "Валеты: {count}", en: "Jacks: {count}" },
+    cutNines: { ru: "Девятки: {count}", en: "Nines: {count}" },
+    cutSucceeded: { ru: "Колода снята. Следом раздача.", en: "Cut complete. Dealing next." },
+    cutRetry: { ru: "Колода перемешана. Нужно повторить снятие.", en: "Deck shuffled. Cut again." },
+    cutPenalty: { ru: "Штраф: {name} (−{points}).", en: "Penalty: {name} (−{points})." },
+    cutNoPenalty: { ru: "Без списания очков.", en: "No points deducted." },
+    cutNewDealer: { ru: "Сдаёт: {name}.", en: "New dealer: {name}." },
     cutCount: { ru: "Количество снимаемых карт", en: "Number of cards to cut" },
     reviewHand: { ru: "Проверьте свою руку", en: "Review your hand" },
     redeal: { ru: "Пересдача", en: "Redeal" },
@@ -269,8 +278,6 @@ export const MESSAGES = {
 
     // Automatic actions. / Автоматические действия.
 
-    botCut: { ru: "{name} снимает колоду", en: "{name} is cutting the deck" },
-    dealingCards: { ru: "Раздача карт", en: "Dealing cards" },
     botReviewHand: { ru: "{name} проверяет руку", en: "{name} is reviewing their hand" },
     botChallenge: { ru: "{name} проверяет ставку", en: "{name} is reviewing the bid" },
     botBid: { ru: "{name} думает над ставкой", en: "{name} is considering a bid" },

@@ -786,6 +786,14 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 /* Колода. */
 /* ############## */
 
+.cut-display { display: grid; justify-items: center; gap: 4px; min-width: 0; }
+.cut-status { display: grid; gap: 2px; padding: 3px 8px; border-radius: 8px; background: var(--panel); color: var(--ink); font-size: clamp(11px, 2vw, 13px); line-height: 1.2; }
+.cut-summary { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 8px; }
+
+@media (max-height: 500px) and (orientation: landscape) {
+    .cut-display { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+}
+
 .deck-pile {
     position: relative;
 

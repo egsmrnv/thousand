@@ -480,7 +480,7 @@ const choices = {
     review: /^(Continue|Продолжить)$/,
     challenge: /^(Skip|Пропустить)$/,
     pass: /^(Pass|Пас)$/,
-    cut: /^(Cut deck|Снять колоду)$/,
+    cut: /^(Cut deck|Cut again|Снять колоду|Снять ещё раз)$/,
     take: /^(Take talon|Взять прикуп)( 1)?$/,
     give: /^(Transfer cards|Передать карты)$/,
     order: /^(Declare |Заказать )\d+$/,

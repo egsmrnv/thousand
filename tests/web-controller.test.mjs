@@ -67,16 +67,41 @@ test("Browser controller cuts and deals cards", () => {
     const result = controller.cut(1);
 
     assert.equal(result.outcome, 0);
+    const cut = controller.getObservation();
+    assert.equal(cut.lastCut.outcome, 0);
+    assert.deepEqual(cut.cutting.revealedCard, result.revealedCard);
+    assert.equal(getAutomaticDelay("deal", cut, "fast"), 1400);
 
     controller.deal();
 
     const observation = controller.getObservation();
 
     assert.equal(observation.phase, GAME_PHASES.DEALING);
+    assert.equal(observation.lastCut, null);
     assert.equal(observation.hand.length, 7);
     assert.ok(
         observation.players.every(player => player.handSize === 7)
     );
+});
+
+test("Browser controller preserves the dealer change independently of the reset cut counters", () => {
+    const controller = createController();
+    controller.start();
+
+    // With an identity shuffle, consecutive jacks are six cards apart.
+    // При перемешивании без перестановок валеты идут через шесть карт.
+    for (const count of [5, 6, 6]) controller.cut(count);
+
+    const observation = controller.getObservation();
+    assert.equal(observation.cutting.jackCount, 0);
+    assert.equal(observation.cutting.nineCount, 0);
+    assert.equal(observation.dealerId, 0);
+    assert.equal(observation.currentPlayerId, 1);
+    assert.deepEqual(observation.lastCut, { outcome: 2, dealerChange: { jackCount: 3, nineCount: 0, penalty: { playerId: 2, points: 100 } } });
+    assert.equal(getAutomaticDelay("cut", observation, "fast"), 2400);
+
+    observation.lastCut.dealerChange.penalty.points = 999;
+    assert.equal(controller.getObservation().lastCut.dealerChange.penalty.points, 100);
 });
 
 test("Browser controller rejects repeated dealing", () => {

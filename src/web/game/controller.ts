@@ -54,6 +54,7 @@ export function createGameController(configuration: GameConfiguration, random: G
     // ##############
 
     const handReviews = new Set<number>();
+    let lastCut: TableObservation["lastCut"] = null;
 
     // ##############
     // Bid challenge state.
@@ -169,6 +170,7 @@ export function createGameController(configuration: GameConfiguration, random: G
             deckCount: game.deck.length,
             talonCounts: [game.talon.length, game.secondTalon.length],
             selectedTalonIndex: game.exchange?.talonIndex ?? null,
+            lastCut: lastCut === null ? null : copyCutOutcome(lastCut),
             handReviewPlayerId: getHandReviewPlayerId(),
             challengePlayerId: getChallengePlayerId(),
             lastChallenge: lastChallenge === null ? null : { ...lastChallenge },
@@ -187,6 +189,20 @@ export function createGameController(configuration: GameConfiguration, random: G
         lastPlayPenalized = false;
     }
 
+    function copyCutOutcome({ outcome, dealerChange }: Omit<CutResult, "revealedCard">): Omit<CutResult, "revealedCard"> {
+        return dealerChange === undefined ? { outcome } : {
+            outcome,
+            dealerChange: { ...dealerChange, penalty: dealerChange.penalty === null ? null : { ...dealerChange.penalty } }
+        };
+    }
+
+    function recordCut(result: CutResult): CutResult {
+        lastCut = copyCutOutcome(result);
+        lastChallenge = null;
+        resetTrickState();
+        return result;
+    }
+
     // ##############
     // Round initialization.
     // Начало раздачи.
@@ -198,6 +214,7 @@ export function createGameController(configuration: GameConfiguration, random: G
 
         startRound(game);
 
+        lastCut = null;
         resetTrickState();
     }
 
@@ -210,10 +227,7 @@ export function createGameController(configuration: GameConfiguration, random: G
         if (game.phase !== GAME_PHASES.CUTTING || game.currentPlayerId !== humanPlayerId)
             throw new Error("Human player cannot cut.");
 
-        const result = cutDeck(game, count);
-        lastChallenge = null;
-        resetTrickState();
-        return result;
+        return recordCut(cutDeck(game, count));
     }
 
     // ##############
@@ -233,9 +247,7 @@ export function createGameController(configuration: GameConfiguration, random: G
         if (result.kind !== "cut")
             throw new Error("Invalid bot cut result.");
 
-        lastChallenge = null;
-        resetTrickState();
-        return result.result;
+        return recordCut(result.result);
     }
 
     // ##############
@@ -249,6 +261,7 @@ export function createGameController(configuration: GameConfiguration, random: G
 
         dealRound(game);
 
+        lastCut = null;
         handReviews.clear();
         challengeReviews.clear();
         lastChallenge = null;

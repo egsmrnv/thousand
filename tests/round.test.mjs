@@ -85,6 +85,13 @@ test('third jack penalizes the dealer, third nine the cutter; either rotates the
                 const result = cutDeck(game, count);
                 assert.equal(result.outcome, outcome);
                 assert.deepEqual(game.cutting.revealedCard, result.revealedCard);
+                if (outcome === 2) {
+                    assert.deepEqual(result.dealerChange, {
+                        jackCount: finalRank === JACK ? 3 : 2,
+                        nineCount: finalRank === NINE ? 3 : 2,
+                        penalty: enablePenalties ? { playerId: finalRank === JACK ? 0 : 1, points: 100 } : null
+                    });
+                }
             }
             const penalizedId = finalRank === JACK ? 0 : 1;
             for (const player of game.players)
@@ -94,6 +101,20 @@ test('third jack penalizes the dealer, third nine the cutter; either rotates the
             assert.equal(game.cutting.jackCount, 0);
             assert.equal(game.cutting.nineCount, 0);
         }
+    }
+});
+
+test("Cut results report the penalty itself before any score reset", () => {
+    for (const [initial, points, total] of [[880, 120, 760], [-455, 100, 0]]) {
+        const game = createGame(4, createGameRules({ enablePenalties: true, enableScoreReset: true }), () => 0);
+        startRound(game);
+        game.players[0].totalPoints = initial;
+        for (let i = 0; i < 3; i++) {
+            game.deck = createDeck();
+            const result = cutDeck(game, game.deck.findIndex(card => card.rank === JACK) + 1);
+            if (i === 2) assert.deepEqual(result.dealerChange.penalty, { playerId: 0, points });
+        }
+        assert.equal(game.players[0].totalPoints, total);
     }
 });
 

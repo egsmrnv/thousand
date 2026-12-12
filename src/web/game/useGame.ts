@@ -1,10 +1,9 @@
 import { useState, useLayoutEffect, useRef, useCallback } from "react";
 import type { CardTransfer, Card } from "thousand-game";
 
-import { createGameController } from "./controller.ts";
 import { getAutomaticAction, getAutomaticDelay, runAutomaticAction } from "./automation.ts";
 
-import type { GameConfiguration, TableObservation } from "./types.ts";
+import type { GameController, TableObservation } from "./types.ts";
 
 import type { BotSpeed } from "./automation.ts";
 
@@ -20,8 +19,7 @@ import type { BotSpeed } from "./automation.ts";
  * (!) The complete GameState remains inside the controller.
  * (!) Полное состояние партии остаётся внутри контроллера.
  */
-export function useGame(configuration: GameConfiguration, botSpeed: BotSpeed = "normal") {
-    const [controller] = useState(() => createGameController(configuration));
+export function useGame(controller: GameController, botSpeed: BotSpeed = "normal") {
     const [observation, setObservation] = useState(() => controller.getObservation());
     const [error, setError] = useState<string | null>(null);
 

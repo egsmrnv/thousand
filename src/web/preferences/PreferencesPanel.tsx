@@ -147,7 +147,7 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
         <>
             {showKeyboardButton && (<button type="button" className="keyboard-trigger" popoverTarget="user-preferences" popoverTargetAction="show" aria-label={t("keyboardHelp")} aria-keyshortcuts={accessibility.enableLetterShortcuts ? "H" : undefined} title={t("keyboardHelp")} onClick={openKeyboardGuide}>?</button>)}
             <button type="button" className={showLabel ? "settings-trigger menu-button" : "settings-trigger"} popoverTarget="user-preferences" aria-label={triggerLabel} aria-keyshortcuts={accessibility.enableLetterShortcuts ? "S" : undefined} title={triggerLabel}>
-                {showLabel ? <span>{triggerLabel}<KeyHint keyName="S"/></span> : <Icon name="settings"/>}
+                {showLabel ? <span className="settings-label"><Icon name="settings"/>{triggerLabel}<KeyHint keyName="S"/></span> : <Icon name="settings"/>}
             </button>
             <section popover="auto" id="user-preferences" className="preferences-panel scroll-panel" aria-labelledby="preferences-title" onToggle={event => { if (event.newState === "open" && category === "keyboard") keyboardCategory.current?.focus(); }}>
                 <header>

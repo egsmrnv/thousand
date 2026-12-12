@@ -1,14 +1,19 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import type { ReactElement } from "react";
 
 import type { BotId } from "../bots/index.ts";
+import { GAME_PHASES } from "thousand-game";
 
 import { MainMenu } from "./screens/MainMenu.tsx";
 import { ConfigurationScreen } from "./screens/ConfigurationScreen.tsx";
 import { OpponentSelection } from "./screens/OpponentSelection.tsx";
 import { GameScreen } from "./screens/GameScreen.tsx";
+import { GameHistoryScreen, RoundHistoryScreen } from "./screens/HistoryScreens.tsx";
+import { InformationScreen } from "./screens/InformationScreen.tsx";
 
-import type { GameConfiguration, GameSetup } from "./game/types.ts";
+import type { GameConfiguration, GameSetup, GameController, TableObservation } from "./game/types.ts";
+import { createGameController } from "./game/controller.ts";
+import { createArchiveEntry, readGameArchive, storeGameArchive } from "./game/archive.ts";
 
 import { PreferencesContext } from "./preferences/context.ts";
 import { readPreferences, storePreferences } from "./preferences/storage.ts";
@@ -20,7 +25,18 @@ import { translate } from "./i18n.ts";
 // Навигация приложения.
 // ##############
 
-type AppScreen = | { readonly kind: "menu" } | { readonly kind: "configuration" } | { readonly kind: "opponents" } | { readonly kind: "game"; readonly configuration: GameConfiguration; };
+type AppScreen = | { readonly kind: "menu" } | { readonly kind: "configuration" } | { readonly kind: "opponents" } | { readonly kind: "game" } | { readonly kind: "roundHistory" } | { readonly kind: "history" } | { readonly kind: "rules" } | { readonly kind: "about" };
+
+type GameSession = {
+    readonly id: string;
+    readonly configuration: GameConfiguration;
+    readonly controller: GameController;
+};
+
+function createSession(configuration: GameConfiguration): GameSession {
+    const values = crypto.getRandomValues(new Uint32Array(4));
+    return { id: Array.from(values, value => value.toString(16).padStart(8, "0")).join(""), configuration, controller: createGameController(configuration) };
+}
 
 function handleShortcut(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
@@ -74,7 +90,8 @@ export function App(): ReactElement {
     const [screen, setScreen] = useState<AppScreen>({ kind: "menu" });
     const [preferences, setPreferences] = useState(readPreferences);
     const [setup, setSetup] = useState<GameSetup>(() => createSetup(preferences));
-    const [gameVersion, setGameVersion] = useState(0);
+    const [session, setSession] = useState<GameSession | null>(null);
+    const [archive, setArchive] = useState(readGameArchive);
     const { general: { language }, accessibility: { reducedMotion } } = preferences;
 
     // ##############
@@ -110,13 +127,33 @@ export function App(): ReactElement {
         storePreferences(preferences);
     }, [preferences]);
 
+    useEffect(() => {
+        storeGameArchive(archive);
+    }, [archive]);
+
+    const archiveFinishedGame = useCallback((observation: TableObservation): void => {
+        if (session === null || observation.phase !== GAME_PHASES.FINISHED)
+            return;
+
+        const entry = createArchiveEntry(session.id, observation, session.controller.getBotId);
+        setArchive(current => current.some(game => game.id === entry.id) ? current : [entry, ...current]);
+    }, [session]);
+
     // ##############
     // Application navigation.
     // Навигация приложения.
     // ##############
 
     function openMenu(): void {
+        if (session?.controller.getObservation().phase === GAME_PHASES.FINISHED)
+            setSession(null);
+
         setScreen({ kind: "menu" });
+    }
+
+    function continueGame(): void {
+        if (session !== null && session.controller.getObservation().phase !== GAME_PHASES.FINISHED)
+            setScreen({ kind: "game" });
     }
 
     function openConfiguration(): void {
@@ -133,7 +170,13 @@ export function App(): ReactElement {
     }
 
     function openGame(opponents: readonly BotId[]): void {
-        setScreen({ kind: "game", configuration: { playerCount: setup.playerCount, rules: { ...setup.rules }, opponents: [...opponents] } });
+        // (!) Replace the current session only after confirmation and successful initialization.
+        // (!) Заменяем текущую сессию только после подтверждения и успешной инициализации.
+        if (session !== null && session.controller.getObservation().phase !== GAME_PHASES.FINISHED && !window.confirm(translate(language, "confirmReplaceGame")))
+            return;
+
+        setSession(createSession({ playerCount: setup.playerCount, rules: { ...setup.rules }, opponents: [...opponents] }));
+        setScreen({ kind: "game" });
     }
 
     /**
@@ -141,7 +184,8 @@ export function App(): ReactElement {
      * Создаёт новую игровую сессию с прежней конфигурацией.
      */
     function replayGame(): void {
-        setGameVersion(current => current + 1);
+        if (session !== null)
+            setSession(createSession(session.configuration));
     }
 
     // ##############
@@ -151,8 +195,11 @@ export function App(): ReactElement {
 
     function renderScreen(): ReactElement {
         switch (screen.kind) {
-            case "menu":
-                return (<MainMenu onNewGame={openNewGame}/>);
+            case "menu": {
+                const observation = session?.controller.getObservation();
+                const activeGame = observation !== undefined && observation.phase !== GAME_PHASES.FINISHED ? { playerCount: observation.players.length, roundNumber: Math.max(1, observation.roundNumber) } : null;
+                return (<MainMenu activeGame={activeGame} onContinue={continueGame} onNewGame={openNewGame} onHistory={() => setScreen({ kind: "history" })} onRules={() => setScreen({ kind: "rules" })} onAbout={() => setScreen({ kind: "about" })}/>);
+            }
 
             case "configuration":
                 return (<ConfigurationScreen setup={setup} onChange={setSetup} onContinue={openOpponents} onBack={openMenu}/>);
@@ -161,7 +208,23 @@ export function App(): ReactElement {
                 return (<OpponentSelection setup={setup} onContinue={openGame} onBack={openConfiguration}/>);
 
             case "game":
-                return (<GameScreen key={gameVersion} configuration={screen.configuration} onExit={openMenu} onReplay={replayGame}/>);
+                if (session === null)
+                    throw new Error("Game session not found.");
+
+                return (<GameScreen key={session.id} controller={session.controller} onExit={openMenu} onReplay={replayGame} onHistory={() => setScreen({ kind: "roundHistory" })} onFinished={archiveFinishedGame}/>);
+
+            case "roundHistory":
+                if (session === null)
+                    throw new Error("Game session not found.");
+
+                return (<RoundHistoryScreen controller={session.controller} onBack={continueGame}/>);
+
+            case "history":
+                return (<GameHistoryScreen archive={archive} onBack={openMenu}/>);
+
+            case "rules":
+            case "about":
+                return (<InformationScreen kind={screen.kind} onBack={openMenu}/>);
         }
     }
 

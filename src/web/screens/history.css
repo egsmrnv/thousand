@@ -1,0 +1,12 @@
+/* ############## */
+/* Game history. */
+/* История партий. */
+/* ############## */
+
+.history-note { margin: 0; font-size: 13px; opacity: .7; }
+.history-delta { display: block; font-size: 11px; font-weight: 400; }
+.history-delta[data-delta="-1"] { color: var(--table-red); }
+.history-table tfoot { border-top: 1px solid var(--seam); }
+.history-entry summary > span, .history-entry summary > small { display: block; font-weight: 400; opacity: .75; }
+.history-entry summary > strong { display: block; margin-block: 4px; }
+.history-entry .results-section { margin-top: 16px; }

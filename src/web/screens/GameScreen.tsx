@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, MouseEvent, ReactElement } from "react";
 
 import { GAME_PHASES, getCardId } from "thousand-game";
@@ -7,7 +7,7 @@ import type { Card } from "thousand-game";
 import { GameTable } from "../GameTable.tsx";
 import { useGame } from "../game/useGame.ts";
 
-import type { GameConfiguration, TableObservation } from "../game/types.ts";
+import type { GameController, TableObservation } from "../game/types.ts";
 import { usePreferences } from "../preferences/context.ts";
 
 import { getHandInteraction, getTablePlayers } from "../game/table-model.ts";
@@ -39,10 +39,12 @@ type CardSelection = {
 // ##############
 
 type GameScreenProps = {
-    readonly configuration: GameConfiguration;
+    readonly controller: GameController;
 
     readonly onExit: () => void;
     readonly onReplay: () => void;
+    readonly onHistory: () => void;
+    readonly onFinished: (observation: TableObservation) => void;
 };
 
 // ##############
@@ -50,11 +52,11 @@ type GameScreenProps = {
 // Игровой экран.
 // ##############
 
-export function GameScreen({ configuration, onExit, onReplay }: GameScreenProps): ReactElement {
+export function GameScreen({ controller, onExit, onReplay, onHistory, onFinished }: GameScreenProps): ReactElement {
     const { language, t } = useTranslation();
 
     const { preferences: { gameplay, accessibility } } = usePreferences();
-    const game = useGame(configuration, gameplay.botSpeed);
+    const game = useGame(controller, gameplay.botSpeed);
     const { observation, error, automaticAction } = game;
     const [cutCount, setCutCount] = useState(12);
     const [selection, setSelection] = useState<CardSelection | null>(null);
@@ -74,6 +76,11 @@ export function GameScreen({ configuration, onExit, onReplay }: GameScreenProps)
     const players = getTablePlayers(observation, game.getBotId, language);
     const isHumanReviewing = observation.handReviewPlayerId === observation.playerId;
     const humanPlayer = players.find(player => player.isHuman);
+
+    useEffect(() => {
+        if (observation.phase === GAME_PHASES.FINISHED)
+            onFinished(observation);
+    }, [observation, onFinished]);
 
     useLayoutEffect(() => {
         if (resultsRef.current !== null)
@@ -146,8 +153,8 @@ export function GameScreen({ configuration, onExit, onReplay }: GameScreenProps)
     }
 
     // ##############
-    // Game session termination.
-    // Завершение игровой сессии.
+    // Game session navigation.
+    // Навигация игровой сессии.
     // ##############
 
     function exitGame(event: MouseEvent<HTMLButtonElement>): void {
@@ -230,6 +237,7 @@ export function GameScreen({ configuration, onExit, onReplay }: GameScreenProps)
         <>
             <button type="button" aria-keyshortcuts={accessibility.enableLetterShortcuts ? "Q" : undefined} onClick={exitGame}>{t("exit")}<KeyHint keyName="Q"/></button>
             <div className="table-phase">{t("roundNumber", { number: observation.roundNumber })} · {phaseName}</div>
+            <button type="button" className="round-history-trigger" onClick={onHistory}>{t("roundHistory")}</button>
             {handInteraction.dangerZone && (<strong className="danger-zone-label"><span aria-hidden="true">⚠</span> {t("dangerActive")}</strong>)}
         </>
     );

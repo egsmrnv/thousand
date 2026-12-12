@@ -163,7 +163,7 @@ async function checkPreferences() {
     try {
         await page.goto(base);
         const settings = page.getByRole("button",{name:"Настройки",exact:true});
-        const start = page.getByRole("button",{name:"Начать игру",exact:true});
+        const start = page.getByRole("button",{name:"Новая партия",exact:true});
         const panel = page.locator("#user-preferences:popover-open");
         await settings.waitFor();
         await page.keyboard.press("s");
@@ -260,7 +260,7 @@ async function checkPreferences() {
         await option(blocked,"English");
         assert.equal(await blocked.locator("html").getAttribute("lang"),"en");
         await blocked.reload();
-        await blocked.getByRole("button",{name:"Начать игру",exact:true}).waitFor();
+        await blocked.getByRole("button",{name:"Новая партия",exact:true}).waitFor();
         assert.equal(await blocked.locator("html").getAttribute("lang"),"ru");
     } finally {
         await blocked.close();
@@ -293,14 +293,15 @@ async function openSession({count, width, height, language, touch = false, dange
     assert.equal(await page.locator("html").getAttribute("lang"), language);
     await fit(page,"menu",width);
     const ru = language === "ru";
-    const newGame = page.getByRole("button",{name:ru?"Начать игру":"Start game",exact:true});
+    const newGame = page.getByRole("button",{name:ru?"Новая партия":"New game",exact:true});
     await newGame.waitFor();
     assert.equal(await newGame.evaluate(el=>el === document.activeElement),true);
     const menuSettings = page.getByRole("button",{name:ru?"Настройки":"Settings",exact:true});
     assert.equal(await newGame.locator("kbd").textContent(),"Enter");
     assert.equal(await menuSettings.locator("kbd").textContent(),"(S)");
     await page.keyboard.press("Tab");
-    assert.equal(await menuSettings.evaluate(el=>el === document.activeElement),true);
+    assert.equal(await page.getByRole("button",{name:ru?"История игр":"Game history",exact:true}).evaluate(el=>el === document.activeElement),true);
+    await menuSettings.focus();
     await page.keyboard.press("Enter");
     assert(await page.locator("#user-preferences:popover-open").isVisible());
     await page.keyboard.press("Escape");
@@ -354,6 +355,18 @@ async function openSession({count, width, height, language, touch = false, dange
     assert.equal(await start.locator("kbd").textContent(),"Enter");
     assert.equal(await menu.locator("kbd").textContent(),"(Q)");
     await confirmKeyboardExit(page,false);
+    assert(await start.isVisible());
+    await confirmKeyboardExit(page,true);
+    const resume = page.getByRole("button",{name:ru?"Продолжить партию":"Continue game",exact:true});
+    assert(await resume.isVisible());
+    assert(await newGame.isVisible());
+    assert.equal(await resume.getAttribute("aria-keyshortcuts"),"Enter");
+    await page.keyboard.press("Enter");
+    assert(await start.isVisible());
+    assert.equal(await page.locator(".player-seat").count(),count);
+    await page.getByRole("button",{name:ru?"История раздач":"Round history",exact:true}).click();
+    await page.getByRole("heading",{name:ru?"История раздач":"Round history",exact:true}).waitFor();
+    await page.keyboard.press("q");
     assert(await start.isVisible());
     await start.focus();
     await page.keyboard.press("h");

@@ -5,7 +5,7 @@
 
 .main-menu {
     display: grid;
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
     place-items: center;
 
     padding: max(var(--gutter), env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(var(--gutter), env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
@@ -19,7 +19,12 @@
     align-items: center;
 
     width: min(100%, 420px);
-    gap: clamp(8px, 3dvh, 24px);
+    max-block-size: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    justify-content: safe center;
+    gap: clamp(8px, 2.4dvh, 24px);
 
     text-align: center;
 }
@@ -94,7 +99,8 @@
     flex-direction: column;
     gap: 12px;
 
-    width: min(100%, 280px);
+    width: min(100%, 300px);
+    flex-shrink: 0;
 }
 
 .menu-button {
@@ -114,25 +120,62 @@
     background: var(--active);
 }
 
-.menu-actions .settings-trigger {
+.menu-toolbar {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    color: var(--table-text);
+}
+
+.menu-toolbar .settings-trigger,
+.menu-language {
     position: static;
+    display: flex;
+    align-items: center;
+    gap: 6px;
     width: auto;
     height: auto;
-    color: var(--ink);
-    background: var(--track);
+    min-height: 44px;
+    padding: 6px 10px;
+    color: inherit;
+    background: transparent;
+    border: 1px solid var(--seam);
+    border-radius: 10px;
+    font-size: 13px;
 }
 
-.menu-actions .settings-trigger:hover {
-    background: var(--active);
-}
+.menu-toolbar .settings-trigger:hover,
+.menu-language:hover { background: color-mix(in srgb, var(--table-text) 10%, transparent); }
+.menu-toolbar .settings-label { display: flex; align-items: center; gap: 6px; }
+.menu-toolbar .icon, .menu-actions .icon { width: 18px; height: 18px; flex: none; }
+.menu-language select { color: inherit; background: transparent; border: 0; font: inherit; cursor: pointer; }
+.menu-language option { color: var(--ink); background: var(--panel); }
 
-.menu-actions p {
-    margin: 0;
-
-    font-size: 12px;
-    color: #f3f3ed;
-    opacity: .65;
+.start-menu-button {
+    min-height: 64px;
+    color: var(--table-accent-ink);
+    background: var(--table-accent);
+    border-color: var(--highlight);
+    font-weight: 600;
 }
+.start-menu-button:hover { background: color-mix(in srgb, var(--table-accent) 94%, var(--table-accent-ink)); }
+.menu-action-title { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.menu-session-summary { display: block; margin-top: 5px; font-size: 12px; font-weight: 400; opacity: .75; }
+
+.menu-button:not(.start-menu-button) {
+    color: var(--table-text);
+    background: color-mix(in srgb, var(--table-text) 8%, transparent);
+    border-color: color-mix(in srgb, var(--table-text) 22%, transparent);
+}
+.menu-button:not(.start-menu-button):hover,
+.menu-about:hover { background: color-mix(in srgb, var(--table-text) 15%, transparent); }
+.menu-secondary { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: 46px; }
+.menu-about { min-height: 44px; color: var(--table-text); background: transparent; border: 0; border-radius: 10px; font-size: 13px; }
+.menu-emblem, .menu-title { flex-shrink: 0; }
 
 /* ############## */
 /* Menu footer. */
@@ -140,12 +183,18 @@
 /* ############## */
 
 .menu-footer {
-    color: #f3f3ed;
-
-    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    color: var(--table-text);
     font-size: 12px;
-    opacity: .5;
+    opacity: .75;
 }
+
+.menu-footer a { color: inherit; text-decoration: none; }
+.menu-footer a:hover { text-decoration: underline; }
 
 @media (max-height: 460px) {
     .menu-emblem { width: 100px; height: 85px; }
@@ -153,12 +202,15 @@
     .menu-title h1 { font-size: 36px; }
     .menu-actions { gap: 6px; }
     .menu-button { min-height: 44px; padding-block: 6px; }
+    .menu-content { gap: 6px; }
+    .menu-about { min-height: 44px; }
+    .menu-footer { font-size: 11px; }
 }
 
 /* Neutral felt in light mode. */
 /* Нейтральное сукно в светлой теме. */
 
 .main-menu[data-table-theme="light"][data-felt="neutral"]
-:is(.menu-title, .menu-actions p, .menu-footer) {
+:is(.menu-title, .menu-footer) {
     color: var(--ink);
 }

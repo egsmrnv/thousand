@@ -29,22 +29,26 @@ function RoundHistoryTable({ players, rounds, finished = false }: RoundHistoryTa
             <p className="history-note">{t("roundHistoryNote")}</p>
             <div className="results-table-scroll" tabIndex={0} role="region" aria-label={t("roundHistory")}>
                 <table className="results-table history-table">
-                    <thead><tr><th scope="col">№</th><th scope="col">{t("contractor")}</th><th scope="col">{t("contract")}</th><th scope="col">{t("result")}</th>{players.map(player => (<th key={player.playerId} scope="col">{player.name[language]}</th>))}</tr></thead>
+                    <thead><tr><th scope="col">№</th><th scope="col">{t("contract")}</th><th scope="col">{t("result")}</th>{players.map(player => (<th key={player.playerId} scope="col">{player.name[language]}</th>))}</tr></thead>
                     <tbody>
-                        {rounds.map(round => (
-                            <tr key={round.number}>
-                                <th scope="row">{round.number}</th>
-                                <td>{players.find(player => player.playerId === round.contractorId)?.name[language]}</td>
-                                <td>{round.amount}</td>
-                                <td>{t(round.outcome)}</td>
-                                {players.map(player => {
-                                    const score = round.scores.find(score => score.playerId === player.playerId);
-                                    return (<td key={player.playerId}>{score === undefined ? "—" : <><strong>{score.total}</strong><small className="history-delta" data-delta={Math.sign(score.delta)} aria-label={`${t("scoreChange")}: ${score.delta}`}>{score.delta > 0 ? `+${score.delta}` : score.delta}</small></>}</td>);
-                                })}
-                            </tr>
-                        ))}
+                        {rounds.map(round => {
+                            const contractor = players.find(player => player.playerId === round.contractorId);
+                            return (
+                                <tr key={round.number}>
+                                    <th scope="row">{round.number}</th>
+                                    <td className="history-contract">{contractor && `${contractor.name[language]} — `}<strong data-outcome={round.outcome}>{round.amount}</strong></td>
+                                    <td data-outcome={round.outcome}>{t(round.outcome)}</td>
+                                    {players.map(player => {
+                                        const score = round.scores.find(score => score.playerId === player.playerId);
+                                        const delta = score?.delta ?? 0;
+                                        const signedDelta = delta > 0 ? `+${delta}` : `−${Math.abs(delta)}`;
+                                        return (<td key={player.playerId}>{score === undefined ? "—" : <><strong className="history-score">{score.total}</strong>{delta !== 0 && (<small className="history-delta" data-delta={Math.sign(delta)} aria-label={`${t("scoreChange")}: ${signedDelta}`}>{signedDelta}</small>)}</>}</td>);
+                                    })}
+                                </tr>
+                            );
+                        })}
                     </tbody>
-                    <tfoot><tr><th scope="row" colSpan={4}>{t(finished ? "finalScore" : "currentScore")}</th>{players.map(player => (<td key={player.playerId}><strong>{player.points}</strong></td>))}</tr></tfoot>
+                    <tfoot><tr><th scope="row" colSpan={3}>{t(finished ? "finalScore" : "currentScore")}</th>{players.map(player => (<td key={player.playerId}>{player.points}</td>))}</tr></tfoot>
                 </table>
             </div>
         </section>

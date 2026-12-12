@@ -4,8 +4,13 @@
 /* ############## */
 
 .history-note { margin: 0; font-size: 13px; opacity: .7; }
-.history-delta { display: block; font-size: 11px; font-weight: 400; }
-.history-delta[data-delta="-1"] { color: var(--table-red); }
+.history-table tr > :is(th, td) { text-align: left; }
+.history-table .history-contract, .history-table tfoot td { font-weight: 400; }
+.history-table .history-contract strong, .history-table .history-score { font-weight: 600; }
+.history-table .history-score, .history-table tfoot { font-size: 15px; }
+.history-table .history-delta { display: block; font-size: 11px; font-weight: 400; }
+.history-table :is([data-outcome="fulfilled"], [data-delta="1"]) { color: var(--table-green); }
+.history-table :is([data-outcome="failed"], [data-delta="-1"]) { color: var(--table-red); }
 .history-table tfoot { border-top: 1px solid var(--seam); }
 .history-entry summary > span, .history-entry summary > small { display: block; font-weight: 400; opacity: .75; }
 .history-entry summary > strong { display: block; margin-block: 4px; }

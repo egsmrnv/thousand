@@ -36,6 +36,7 @@ button { cursor: pointer; }
     --warning-surface: #ffead3;
     --table-text: #f3f3ed;
     --table-red: #bd2d3a;
+    --table-green: #23643e;
     --table-accent: color-mix(in srgb, var(--pigment) 29%, #f4faf6);
     --table-accent-ink: #18241e;
     position: relative;
@@ -56,6 +57,7 @@ button { cursor: pointer; }
     --track: color-mix(in srgb, var(--pigment) 8%, #181818);
     --active: color-mix(in srgb, var(--pigment) 28%, #313131);
     --table-red: #ff8790;
+    --table-green: #8bdca7;
     --table-accent: color-mix(in srgb, var(--pigment) 34%, #202221);
     --table-accent-ink: var(--ink);
     --warning: #ffd1a5;

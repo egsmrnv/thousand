@@ -35,6 +35,7 @@ export const MESSAGES = {
     winnerName: { ru: "Победитель: {name}", en: "Winner: {name}" },
     dealer: { ru: "Сдающий", en: "Dealer" },
     contractor: { ru: "Заказчик", en: "Contract player" },
+    trickInitiative: { ru: "Игровая инициатива", en: "Trick initiative" },
     contract: { ru: "Заказ", en: "Contract" },
     contractProgress: { ru: "Прогресс заказа", en: "Contract progress" },
     contractPoints: { ru: "Набрано {points} из {amount}", en: "{points} of {amount} points" },

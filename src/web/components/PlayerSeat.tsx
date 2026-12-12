@@ -23,13 +23,13 @@ export function PlayerSeat({ player, children }: PlayerSeatProps): ReactElement 
     const progress = player.contractProgress;
 
     return (
-        <section className={`player-seat seat-${player.seat}`} data-current={player.isCurrent} data-active={player.isActive} data-human={player.isHuman} data-winner={player.isWinner} aria-label={player.name} data-passed={player.hasPassed} data-bidder={player.isHighestBidder} data-contractor={progress !== null}>
+        <section className={`player-seat seat-${player.seat}`} data-current={player.isCurrent} data-active={player.isActive} data-human={player.isHuman} data-winner={player.isWinner} aria-label={player.name} data-passed={player.hasPassed} data-bidder={player.isHighestBidder} data-contractor={progress !== null} data-initiative={player.hasInitiative}>
             <div className="seat-info">
                 <div className="seat-heading">
                     <div className="seat-avatar">
                         <span aria-hidden="true">{player.symbol}</span>
                         {player.isDealer && (<span className="dealer-indicator" role="img" aria-label={t("dealer")} title={t("dealer")}><Icon name="cards"/></span>)}
-                        {progress !== null && (<span className="contractor-indicator" role="img" aria-label={t("contractor")} title={t("contractor")}><Icon name="target"/></span>)}
+                        {player.hasInitiative && (<span className="initiative-indicator" role="img" aria-label={t("trickInitiative")} title={t("trickInitiative")}><Icon name="target"/></span>)}
                     </div>
                     <div className="seat-details">
                         <strong>{player.name}</strong>

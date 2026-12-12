@@ -583,9 +583,12 @@ async function run(config) {
                     const contractor = page.locator('.player-seat[data-contractor="true"]');
                     assert.equal(await contractor.count(), 1);
                     assert.equal(await contractor.locator(".seat-contract").count(), 1);
-                    assert.equal(await contractor.locator(".contractor-indicator").count(), 1);
-                    assert.match(await contractor.locator(".contractor-indicator").getAttribute("aria-label"), /^(Contract player|Заказчик)$/);
-                    assert.match(await contractor.locator(".contractor-indicator use").getAttribute("href"), /#outline-target$/);
+                    const initiative = page.locator('.player-seat[data-initiative="true"]');
+                    assert.equal(await initiative.count(), 1);
+                    assert.equal(await page.locator(".initiative-indicator").count(), 1);
+                    assert.equal(await initiative.locator(".initiative-indicator").count(), 1);
+                    assert.match(await initiative.locator(".initiative-indicator").getAttribute("aria-label"), /^(Trick initiative|Игровая инициатива)$/);
+                    assert.match(await initiative.locator(".initiative-indicator use").getAttribute("href"), /#outline-target$/);
                     const current = page.locator('.player-seat[data-current="true"] .seat-info');
                     assert.notEqual(await current.evaluate(el => getComputedStyle(el).boxShadow), "none");
                     const [points, amount] = (await progress.locator("strong").innerText()).split(" / ").map(Number);

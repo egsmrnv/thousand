@@ -24,6 +24,7 @@ export type TablePlayer = PublicPlayerState & {
     readonly isWinner: boolean;
     readonly isHighestBidder: boolean;
     readonly isContractor: boolean;
+    readonly hasInitiative: boolean;
     readonly contractProgress: {
         readonly amount: number;
         readonly remaining: number;
@@ -49,6 +50,10 @@ export function getTablePlayers(observation: TableObservation, getBotId: (player
     const orderedPlayers = [ ...players.slice(humanIndex), ...players.slice(0, humanIndex) ];
     const seats: readonly TableSeat[] = players.length === 2 ? ["bottom", "top"] : players.length === 3 ? ["bottom", "left", "right"] : ["bottom", "left", "top", "right"];
 
+    // (!) The initiative follows the completed trick winner, not the current turn.
+    // (!) Инициатива принадлежит победителю завершённой взятки, а не текущему игроку.
+    const initiativePlayerId = observation.phase === GAME_PHASES.PLAYING ? observation.lastTrick?.winnerId ?? observation.currentTrick[0]?.playerId ?? observation.currentPlayerId : observation.phase === GAME_PHASES.SCORING ? observation.lastTrick?.winnerId ?? null : null;
+
     return orderedPlayers.map((player, index) => {
         const isHuman = player.playerId === observation.playerId;
         const contract = observation.contract?.playerId === player.playerId ? observation.contract : null;
@@ -66,6 +71,7 @@ export function getTablePlayers(observation: TableObservation, getBotId: (player
             isWinner: player.playerId === observation.winnerId,
             isHighestBidder: observation.phase === GAME_PHASES.BIDDING && observation.bidding?.highestBidderId === player.playerId,
             isContractor: contract !== null,
+            hasInitiative: player.playerId === initiativePlayerId,
             contractProgress: contract !== null && !contract.resigned && observation.roundResult === null ? {
                 amount: contract.amount,
                 remaining: Math.max(0, contract.amount - player.roundPoints)

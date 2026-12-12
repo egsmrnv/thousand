@@ -570,11 +570,11 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     font-size: 22px;
 }
 
-/* Dealer badge and contract progress. */
-/* Значок сдающего и прогресс заказа. */
+/* Dealer and initiative badges, contract progress. */
+/* Значки сдающего и инициативы, прогресс заказа. */
 .seat-heading .seat-avatar { position: relative; }
 .dealer-indicator,
-.contractor-indicator {
+.initiative-indicator {
     position: absolute;
     right: -4px;
     bottom: -3px;
@@ -586,13 +586,13 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     box-shadow: 0 0 0 1px #241d0db3;
 }
 .dealer-indicator { background: var(--gold); color: #242014; }
-.contractor-indicator { background: var(--highlight); color: #18241e; }
+.initiative-indicator { background: var(--highlight); color: #18241e; }
 .dealer-indicator .icon,
-.contractor-indicator .icon { width: 15px; height: 15px; }
+.initiative-indicator .icon { width: 15px; height: 15px; }
 
-/* Both roles may belong to one player. */
-/* Один игрок может быть и сдающим, и заказчиком. */
-.seat-avatar:has(.dealer-indicator) .contractor-indicator {
+/* The dealer may also have the initiative. */
+/* Сдающий также может владеть инициативой. */
+.seat-avatar:has(.dealer-indicator) .initiative-indicator {
     inset: -3px auto auto -4px;
 }
 
@@ -670,7 +670,7 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 /* Current and inactive players. */
 /* Текущий и неактивный игроки. */
 
-.player-seat[data-contractor="true"] .seat-info {
+.player-seat[data-initiative="true"] .seat-info {
     border-color: color-mix(in srgb, var(--highlight) 75%, transparent);
 }
 
@@ -712,10 +712,10 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     .seat-heading { gap: 4px; }
     .seat-avatar { width: 26px; height: 26px; font-size: 16px; }
     .dealer-indicator,
-    .contractor-indicator { right: -3px; width: 15px; height: 15px; }
+    .initiative-indicator { right: -3px; width: 15px; height: 15px; }
     .dealer-indicator .icon,
-    .contractor-indicator .icon { width: 13px; height: 13px; }
-    .seat-avatar:has(.dealer-indicator) .contractor-indicator { left: -3px; }
+    .initiative-indicator .icon { width: 13px; height: 13px; }
+    .seat-avatar:has(.dealer-indicator) .initiative-indicator { left: -3px; }
     .seat-details strong { font-size: 12px; }
     .seat-score { font-size: 19px; }
     .seat-status, .seat-round { gap: 3px 6px; font-size: 10px; }

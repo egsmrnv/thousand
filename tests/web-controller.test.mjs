@@ -960,12 +960,20 @@ for (const playerCount of [2, 3, 4]) {
         controller.reviewResignation(false);
 
         const completedTricks = [];
+        let initiativePlayerId = controller.getObservation().contract.playerId;
 
         const expectedTrickCount = playerCount === 2 ? 11 : 8;
         const activeCount = playerCount === 2 ? 2 : 3;
 
         for (let step = 0; step < expectedTrickCount * activeCount + expectedTrickCount; step++) {
             const observation = controller.getObservation();
+
+            if (observation.lastTrick !== null)
+                initiativePlayerId = observation.lastTrick.winnerId;
+
+            const players = getTablePlayers(observation, controller.getBotId);
+            const expected = observation.phase === GAME_PHASES.PLAYING || observation.lastTrick !== null ? [initiativePlayerId] : [];
+            assert.deepEqual(players.filter(player => player.hasInitiative).map(player => player.playerId), expected);
 
             if (observation.lastTrick !== null)
             {
@@ -988,6 +996,7 @@ for (const playerCount of [2, 3, 4]) {
         assert.equal(after.phase, GAME_PHASES.SCORING);
         assert.equal(completedTricks.length, expectedTrickCount);
         assert.ok(after.players.every(player => player.handSize === 0));
+        assert.ok(getTablePlayers(after, controller.getBotId).every(player => !player.hasInitiative));
 
         const totalPoints = completedTricks.reduce((sum, trick) => sum + trick.points, 0);
 
@@ -1044,6 +1053,42 @@ test("Browser declares a marriage and exposes the new trump", () => {
     assert.deepEqual(after.lastMarriage, { playerId: 0, card: marriageCard });
 });
 
+test("Trick initiative transfers from the contractor to the trick winner", () => {
+    const controller = createPlayingController(2, { enablePenalties: true, enableDangerZone: false });
+
+    function getPlayers() {
+        return getTablePlayers(controller.getObservation(), controller.getBotId);
+    }
+
+    function checkInitiative(playerId) {
+        const players = getPlayers();
+        assert.deepEqual(players.filter(player => player.hasInitiative).map(player => player.playerId), [playerId]);
+        assert.deepEqual(players.filter(player => player.contractProgress !== null).map(player => player.playerId), [0]);
+    }
+
+    controller.reviewResignation(false);
+    checkInitiative(0);
+
+    const firstCard = controller.getObservation().hand.find(card => card.suit === SUITS.HEARTS && card.rank === RANKS.QUEEN);
+    assert.ok(firstCard);
+    controller.play(firstCard);
+    checkInitiative(0);
+    assert.equal(getPlayers().find(player => player.isCurrent).playerId, 1);
+
+    controller.playBot();
+    assert.equal(controller.getObservation().lastTrick.winnerId, 1);
+    checkInitiative(1);
+    assert.ok(getPlayers().every(player => !player.isCurrent));
+
+    controller.continueTrick();
+    checkInitiative(1);
+    assert.equal(getPlayers().find(player => player.isCurrent).playerId, 1);
+
+    controller.playBot();
+    checkInitiative(1);
+    assert.equal(getPlayers().find(player => player.isCurrent).playerId, 0);
+});
+
 function createIllegalPlayScenario(dangerZone) {
     const controller = createPlayingController(2, { enablePenalties: true, enableDangerZone: dangerZone });
 
@@ -1093,6 +1138,7 @@ test("DangerZone penalizes an illegal card play", () => {
     assert.equal(after.lastPlayPenalized, true);
     assert.equal(after.lastTrick, null);
     assert.equal(after.lastMarriage, null);
+    assert.ok(getTablePlayers(after, controller.getBotId).every(player => !player.hasInitiative));
     assert.ok(after.players.every(player => player.handSize === 0));
 });
 

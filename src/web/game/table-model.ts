@@ -100,3 +100,24 @@ export function getHandInteraction(observation: TableObservation) {
         marriageCardIds: canPlay ? new Set(observation.actions.marriageMoves.map(getCardId)) : null
     };
 }
+
+export function getTableDecision(observation: TableObservation): "review" | "bid" | "challenge" | "take" | "exchange" | "contract" | "resignation" | null {
+    const { phase, playerId, currentPlayerId, actions } = observation;
+    if (phase === GAME_PHASES.DEALING && observation.handReviewPlayerId === playerId && actions.canRequestRedeal)
+        return "review";
+
+    if (phase === GAME_PHASES.BIDDING && observation.bidding !== null) {
+        if (observation.challengePlayerId === playerId && actions.canChallenge) return "challenge";
+        if (observation.challengePlayerId === null && currentPlayerId === playerId && (actions.nextBid !== null || actions.canPass)) return "bid";
+    }
+
+    if (phase === GAME_PHASES.EXCHANGING && currentPlayerId === playerId) {
+        if (actions.talonChoices.length > 0) return "take";
+        if (observation.selectedTalonIndex !== null && actions.exchangeRecipients.length > 0) return "exchange";
+    }
+
+    if (phase === GAME_PHASES.CONTRACT && currentPlayerId === playerId && actions.minContract !== null && actions.maxContract !== null)
+        return "contract";
+
+    return phase === GAME_PHASES.PLAYING && observation.resignationPlayerId === playerId ? "resignation" : null;
+}

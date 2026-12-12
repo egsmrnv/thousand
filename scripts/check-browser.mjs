@@ -167,7 +167,7 @@ async function checkPreferences() {
         await page.locator(".menu-language select").selectOption("ru");
         const settings = page.getByRole("button",{name:"Настройки",exact:true});
         const start = page.getByRole("button",{name:"Новая партия",exact:true});
-        const panel = page.locator("#user-preferences:popover-open");
+        const panel = page.locator("#user-preferences[open]");
         await settings.waitFor();
         await page.keyboard.press("s");
         await panel.waitFor();
@@ -338,7 +338,7 @@ async function openSession({count, width, height, language, touch = false, dange
     await page.keyboard.press("Shift+Tab");
     assert.equal(await menuSettings.evaluate(el=>el === document.activeElement),true);
     await page.keyboard.press("Enter");
-    assert(await page.locator("#user-preferences:popover-open").isVisible());
+    assert(await page.locator("#user-preferences[open]").isVisible());
     await page.keyboard.press("Escape");
     await press(newGame);
     assert(await page.getByRole("radio",{name:"4",exact:true}).isChecked());
@@ -402,12 +402,15 @@ async function openSession({count, width, height, language, touch = false, dange
     assert(await start.isVisible());
     assert.equal(await page.locator(".player-seat").count(),count);
     await page.getByRole("button",{name:ru?"История раздач":"Round history",exact:true}).click();
-    await page.getByRole("heading",{name:ru?"История раздач":"Round history",exact:true}).waitFor();
+    const history = page.locator("#round-history[open]");
+    await history.getByRole("heading",{name:ru?"История раздач":"Round history",exact:true}).waitFor();
+    assert.equal(await page.locator(".player-seat").count(),count);
     await page.keyboard.press("q");
+    assert.equal(await history.count(),0);
     assert(await start.isVisible());
     await start.focus();
     await page.keyboard.press("h");
-    assert(await page.locator("#user-preferences:popover-open").isVisible());
+    assert(await page.locator("#user-preferences[open]").isVisible());
     assert(await page.locator(".keyboard-guide").isVisible());
     assert.match(await page.locator(".keyboard-guide").innerText(), /Q[\s\S]*S \/ H/);
     const keyboardCategory = page.locator(".preferences-categories").getByRole("button",{name:ru?"Клавиатура":"Keyboard",exact:true});
@@ -420,9 +423,9 @@ async function openSession({count, width, height, language, touch = false, dange
     await page.keyboard.press("q");
     assert(await start.isVisible());
     await page.keyboard.press("Escape");
-    assert.equal(await page.locator("#user-preferences:popover-open").count(),0);
+    assert.equal(await page.locator("#user-preferences[open]").count(),0);
     await page.keyboard.press("s");
-    assert(await page.locator("#user-preferences:popover-open").isVisible());
+    assert(await page.locator("#user-preferences[open]").isVisible());
     await selectCategory(page,ru?"Игровой процесс":"Gameplay");
     const marriageHighlights = page.getByRole("checkbox",{name:ru?"Подсвечивать марьяжи":"Highlight marriages",exact:true});
     const allowMarriageHighlights = !penalties || (!danger && !bluff);
@@ -437,7 +440,7 @@ async function openSession({count, width, height, language, touch = false, dange
     assert.equal(await menu.locator("kbd").count(),0);
     await page.keyboard.press("Escape");
     await page.keyboard.press("h");
-    assert(await page.locator("#user-preferences:popover-open").isVisible());
+    assert(await page.locator("#user-preferences[open]").isVisible());
     await page.keyboard.press("Escape");
 
     const settingsPage = await ctx.newPage();
@@ -503,6 +506,7 @@ async function run(config) {
         let checkedMarriage = false;
         let observedCardAction = false;
         let preferencesVerified = false;
+        let checkedPause = false;
         let checkedMarriageHighlight = false;
         let checkedCut = false;
         let checkedContract = false;
@@ -527,6 +531,19 @@ async function run(config) {
             assert.equal(await page.locator(".game-error").count(), 0);
             const phase = await page.locator(".table-phase").evaluateAll(phases=>phases[0]?.textContent ?? null);
             if (phase === null) continue;
+            if (!checkedPause && !(await page.locator("#game-decision[open]").count()) && await page.locator(".automatic-status").count()) {
+                await page.locator(".round-history-trigger").click();
+                const history = page.locator("#round-history[open]");
+                assert(await history.isVisible());
+                const table = page.locator(".table-layout");
+                const before = await table.innerText();
+                await page.clock.runFor(6000);
+                assert.equal(await table.innerText(),before);
+                await page.mouse.click(3,3);
+                assert.equal(await history.count(),0);
+                assert.equal(await table.innerText(),before);
+                checkedPause = true;
+            }
             if (!checkedPhases.has(phase)) {
                 checkedPhases.add(phase);
                 await fit(page, phase, width);
@@ -670,7 +687,7 @@ async function run(config) {
                 if (config.bananas)
                     assert.match(await page.locator(".banana-status").innerText(), /3/);
                 await press(page.getByRole("button",{name:/^(Game settings|Настройки игры)$/}));
-                assert(await page.locator("#user-preferences:popover-open").isVisible());
+                assert(await page.locator("#user-preferences[open]").isVisible());
                 await selectCategory(page,ru?"Игровой процесс":"Gameplay");
                 const marriageHighlights = page.getByRole("checkbox",{name:/^(Подсвечивать марьяжи|Highlight marriages)$/});
                 assert.equal(await marriageHighlights.isEnabled(),allowMarriageHighlights);
@@ -745,8 +762,23 @@ async function run(config) {
                 const canIncrease = await page.locator(".contract-stepper button").last().isEnabled();
                 assert.equal(await order.locator("kbd").textContent(),"Enter");
                 await press(order,"ArrowUp");
-                assert.equal(Number(await amount.textContent()),canIncrease ? initial + 5 : initial);
-                await page.keyboard.press("ArrowDown");
+                const draft = canIncrease ? initial + 5 : initial;
+                assert.equal(Number(await amount.textContent()),draft);
+                const decision = page.locator("#game-decision[open]");
+                await page.keyboard.press("Escape");
+                await page.mouse.click(3,3);
+                assert(await decision.isVisible());
+                const viewTable = decision.locator(".table-view-toggle");
+                await press(viewTable);
+                assert.equal(await decision.getAttribute("data-preview"),"true");
+                await press(viewTable);
+                await decision.locator(".round-history-trigger").click();
+                assert(await page.locator("#round-history[open]").isVisible());
+                await page.keyboard.press("q");
+                assert.equal(await page.locator("#round-history[open]").count(),0);
+                assert(await decision.isVisible());
+                assert.equal(Number(await amount.textContent()),draft);
+                await press(order,"ArrowDown");
                 assert.equal(Number(await amount.textContent()),initial);
                 await page.keyboard.press("Enter");
                 assert.equal(await order.count(),0);
@@ -789,6 +821,7 @@ async function run(config) {
         assert.equal(errors.length,0,errors.join("\n"));
         assert(observedCardAction);
         assert(preferencesVerified);
+        assert(checkedPause);
         if (mode === "full") {
             if (allowMarriageHighlights) assert(checkedMarriageHighlight);
             assert(finished);

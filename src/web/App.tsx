@@ -8,7 +8,7 @@ import { MainMenu } from "./screens/MainMenu.tsx";
 import { ConfigurationScreen } from "./screens/ConfigurationScreen.tsx";
 import { OpponentSelection } from "./screens/OpponentSelection.tsx";
 import { GameScreen } from "./screens/GameScreen.tsx";
-import { GameHistoryScreen, RoundHistoryScreen } from "./screens/HistoryScreens.tsx";
+import { GameHistoryScreen } from "./screens/HistoryScreens.tsx";
 import { InformationScreen } from "./screens/InformationScreen.tsx";
 
 import type { GameConfiguration, GameSetup, GameController, TableObservation } from "./game/types.ts";
@@ -25,7 +25,7 @@ import { translate } from "./i18n.ts";
 // Навигация приложения.
 // ##############
 
-type AppScreen = | { readonly kind: "menu" } | { readonly kind: "configuration" } | { readonly kind: "opponents" } | { readonly kind: "game" } | { readonly kind: "roundHistory" } | { readonly kind: "history" } | { readonly kind: "rules" } | { readonly kind: "about" };
+type AppScreen = | { readonly kind: "menu" } | { readonly kind: "configuration" } | { readonly kind: "opponents" } | { readonly kind: "game" } | { readonly kind: "history" } | { readonly kind: "rules" } | { readonly kind: "about" };
 
 type GameSession = {
     readonly id: string;
@@ -70,14 +70,12 @@ function handleShortcut(event: KeyboardEvent): void {
             shortcut = "Enter";
     }
 
-    const button = main.querySelector<HTMLButtonElement>(`button[aria-keyshortcuts="${shortcut}"]:not(:disabled)`);
-    const openPopover = main.querySelector(":popover-open");
-    if (button === null || (openPopover !== null && button.popoverTargetElement !== openPopover))
+    const scope = main.querySelector("dialog[open][data-auxiliary]") ?? main.querySelector("dialog[open]") ?? main;
+    const button = scope.querySelector<HTMLButtonElement>(`button[aria-keyshortcuts="${shortcut}"]:not(:disabled, [inert] *, dialog:not([open]) *)`);
+    if (button === null)
         return;
 
     event.preventDefault();
-    if (button.popoverTargetElement !== null && openPopover === null)
-        button.focus();
     button.click();
 }
 
@@ -216,13 +214,7 @@ export function App(): ReactElement {
                 if (session === null)
                     throw new Error("Game session not found.");
 
-                return (<GameScreen key={session.id} controller={session.controller} onExit={openMenu} onReplay={replayGame} onHistory={() => setScreen({ kind: "roundHistory" })} onFinished={archiveFinishedGame}/>);
-
-            case "roundHistory":
-                if (session === null)
-                    throw new Error("Game session not found.");
-
-                return (<RoundHistoryScreen controller={session.controller} onBack={continueGame}/>);
+                return (<GameScreen key={session.id} controller={session.controller} onExit={openMenu} onReplay={replayGame} onFinished={archiveFinishedGame}/>);
 
             case "history":
                 return (<GameHistoryScreen archive={archive} onBack={openMenu}/>);

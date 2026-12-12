@@ -20,6 +20,7 @@ import { KeyHint } from "./KeyHint.tsx";
 type ExchangeControlsProps = {
     readonly observation: TableObservation;
     readonly players: readonly TablePlayer[];
+    readonly interactive?: boolean;
 
     readonly onTake: (index: 0 | 1) => void;
     readonly onRedeal: () => void;
@@ -31,7 +32,7 @@ type ExchangeControlsProps = {
 // Управление прикупом и обменом.
 // ##############
 
-export function ExchangeControls({ observation, players, onTake, onRedeal, onExchange }: ExchangeControlsProps): ReactElement | null {
+export function ExchangeControls({ observation, players, interactive = false, onTake, onRedeal, onExchange }: ExchangeControlsProps): ReactElement | null {
     const { language, t } = useTranslation();
     const [selected, setSelected] = useState<ReadonlyMap<number, number>>(() => new Map());
     const { actions, hand, bidding, selectedTalonIndex, visibleTalon } = observation;
@@ -40,7 +41,7 @@ export function ExchangeControls({ observation, players, onTake, onRedeal, onExc
         return null;
 
     const winner = players.find(player => player.playerId === bidding.highestBidderId);
-    const isHuman = bidding.highestBidderId === observation.playerId;
+    const isHuman = interactive && bidding.highestBidderId === observation.playerId;
 
     const transfers: CardTransfer[] = [];
 

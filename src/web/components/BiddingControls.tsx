@@ -15,6 +15,7 @@ import { useTranslation } from "../locale-context.ts";
 type BiddingControlsProps = {
     readonly observation: TableObservation;
     readonly players: readonly TablePlayer[];
+    readonly decision?: "bid" | "challenge";
 
     readonly onRaise: (amount: number) => void;
     readonly onPass: () => void;
@@ -26,26 +27,23 @@ type BiddingControlsProps = {
 // Управление торговлей.
 // ##############
 
-export function BiddingControls({ observation, players, onRaise, onPass, onChallenge }: BiddingControlsProps): ReactElement | null {
+export function BiddingControls({ observation, players, decision, onRaise, onPass, onChallenge }: BiddingControlsProps): ReactElement | null {
     const { t } = useTranslation();
-    const { bidding, actions, lastChallenge, challengePlayerId } = observation;
+    const { bidding, actions, lastChallenge } = observation;
 
     function getPlayerName(playerId: number): string {
         return players.find(player => player.playerId === playerId)?.name ?? t("player", { number: playerId + 1 });
     }
 
     const isBidding = observation.phase === GAME_PHASES.BIDDING && bidding !== null;
-    const isHumanTurn = observation.currentPlayerId === observation.playerId;
-    const isHumanChallenge = challengePlayerId === observation.playerId;
-
-    const maxBid = getMaxBid(observation.hand, observation.rules);
+    const maxBid = decision === "bid" ? getMaxBid(observation.hand, observation.rules) : 0;
 
     if (!isBidding && lastChallenge === null)
         return null;
 
     return (
-        <section className="bidding-controls" aria-label={t("phaseBidding")}>
-            {lastChallenge !== null && (
+        <section className="bidding-controls" data-compact={decision === undefined} aria-label={t("phaseBidding")}>
+            {decision === undefined && lastChallenge !== null && (
                 <div role="status" className="challenge-result">
                     <strong>{lastChallenge.confirmed ? t("bluffConfirmed") : t("bidJustified")}</strong>
                     <span>{getPlayerName(lastChallenge.bidderId)} · {lastChallenge.amount}</span>
@@ -59,14 +57,13 @@ export function BiddingControls({ observation, players, onRaise, onPass, onChall
                         <strong>{bidding.currentBid}</strong>
                         <span>{getPlayerName(bidding.highestBidderId)}</span>
                     </div>
-                    {isHumanChallenge && (
+                    {decision === "challenge" && (
                         <div className="bidding-actions">
-                            <span>{t("challengePrompt")}</span>
                             <button type="button" onClick={() => onChallenge(true)}>{t("challenge")}</button>
                             <button type="button" onClick={() => onChallenge(false)}>{t("skip")}</button>
                         </div>
                     )}
-                    {challengePlayerId === null && isHumanTurn && (
+                    {decision === "bid" && (
                         <div className="bidding-actions">
                             <small>{t("justifiedBid", { amount: maxBid })}</small>
                             {actions.nextBid !== null && (<button type="button" onClick={() => onRaise(actions.nextBid!)}>{actions.nextBid}{actions.nextBid > maxBid ? ` · ${t("bluff")}` : ""}</button>)}

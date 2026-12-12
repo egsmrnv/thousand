@@ -17,6 +17,7 @@ import { KeyHint } from "./KeyHint.tsx";
 type ContractControlsProps = {
     readonly observation: TableObservation;
     readonly players: readonly TablePlayer[];
+    readonly interactive?: boolean;
 
     readonly onOrder: (amount: number) => void;
     readonly onResignation: (resign: boolean) => void;
@@ -36,7 +37,7 @@ function ContractAmount({ min, max, onOrder }: { readonly min: number; readonly 
     }
 
     function handleAmountKey(event: KeyboardEvent<HTMLDivElement>): void {
-        if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.nativeEvent.isComposing || event.currentTarget.closest("main")?.querySelector(":popover-open"))
+        if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.nativeEvent.isComposing)
             return;
 
         if (event.key === "ArrowUp" || event.key === "ArrowDown")
@@ -72,7 +73,7 @@ function ContractAmount({ min, max, onOrder }: { readonly min: number; readonly 
 // Управление заказом и росписью.
 // ##############
 
-export function ContractControls({ observation, players, onOrder, onResignation }: ContractControlsProps): ReactElement | null {
+export function ContractControls({ observation, players, interactive = false, onOrder, onResignation }: ContractControlsProps): ReactElement | null {
     const { t } = useTranslation();
     const { bidding, contract, actions, resignationPlayerId } = observation;
 
@@ -96,7 +97,7 @@ export function ContractControls({ observation, players, onOrder, onResignation 
             <section className="contract-controls" aria-label={t("finalContract")}>
                 <strong>{t("contractor")}: {bidder?.name}</strong>
                 <span>{t("winningBid", { amount: bidding.currentBid })}</span>
-                {isHuman && min !== null && max !== null && (<ContractAmount min={min} max={max} onOrder={onOrder}/>)}
+                {interactive && isHuman && min !== null && max !== null && (<ContractAmount min={min} max={max} onOrder={onOrder}/>)}
             </section>
         );
     }
@@ -111,7 +112,7 @@ export function ContractControls({ observation, players, onOrder, onResignation 
 
     return (
         <section className="contract-controls" aria-label={t("declaredContract")}>
-            {resignationPlayerId === observation.playerId && (
+            {interactive && resignationPlayerId === observation.playerId && (
                 <div className="contract-actions">
                     <button type="button" onClick={() => onResignation(false)}>{t("startPlaying")}</button>
                     <button type="button" onClick={() => onResignation(true)}>{t("resign")}</button>

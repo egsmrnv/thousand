@@ -19,7 +19,7 @@ import type { BotSpeed } from "./automation.ts";
  * (!) The complete GameState remains inside the controller.
  * (!) Полное состояние партии остаётся внутри контроллера.
  */
-export function useGame(controller: GameController, botSpeed: BotSpeed = "normal") {
+export function useGame(controller: GameController, botSpeed: BotSpeed = "normal", paused = false) {
     const [observation, setObservation] = useState(() => controller.getObservation());
     const [error, setError] = useState<string | null>(null);
 
@@ -71,7 +71,7 @@ export function useGame(controller: GameController, botSpeed: BotSpeed = "normal
     const automaticAction = error === null ? getAutomaticAction(observation) : null;
 
     useLayoutEffect(() => {
-        if (automaticAction === null)
+        if (paused || automaticAction === null)
             return;
 
         const timer = window.setTimeout(() => {
@@ -79,11 +79,11 @@ export function useGame(controller: GameController, botSpeed: BotSpeed = "normal
         }, getAutomaticDelay(automaticAction, observation, botSpeed));
 
         // (!) Cancel pending actions when the observation or speed changes
-        // or the game screen is unmounted.
+        // the game is paused or the game screen is unmounted.
         // (!) Отменяем ожидающие действия при изменении наблюдения, скорости
-        // или выходе из игрового экрана.
+        // паузе или выходе из игрового экрана.
         return () => window.clearTimeout(timer);
-    }, [controller, observation, automaticAction, execute, botSpeed]);
+    }, [controller, observation, automaticAction, execute, botSpeed, paused]);
 
     // ##############
     // Public React game API.

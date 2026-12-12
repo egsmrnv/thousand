@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import { Icon } from "../PlayingCard.tsx";
 import { KeyHint } from "../components/KeyHint.tsx";
 import { RuleOptions } from "../components/RuleOptions.tsx";
+import { ModalDialog } from "../components/ModalDialog.tsx";
 import { PLAYER_COUNTS } from "../game/types.ts";
 import { useTranslation } from "../locale-context.ts";
 
@@ -73,10 +74,11 @@ function KeyboardGuide(): ReactElement {
     );
 }
 
-export function PreferencesPanel({ showLabel = false, showKeyboardButton = false, allowMarriageHighlights = true }: { readonly showLabel?: boolean; readonly showKeyboardButton?: boolean; readonly allowMarriageHighlights?: boolean }): ReactElement {
+export function PreferencesPanel({ showLabel = false, showKeyboardButton = false, allowMarriageHighlights = true, onOpenChange }: { readonly showLabel?: boolean; readonly showKeyboardButton?: boolean; readonly allowMarriageHighlights?: boolean; readonly onOpenChange?: (open: boolean) => void }): ReactElement {
     const { preferences, onChange } = usePreferences();
     const { t } = useTranslation();
     const [category, setCategory] = useState<Category>("appearance");
+    const [open, setOpen] = useState(false);
     const keyboardCategory = useRef<HTMLButtonElement>(null);
     const { appearance, gameplay, general, accessibility } = preferences;
     const triggerLabel = t(showLabel ? "settings" : "gameSettings");
@@ -85,8 +87,14 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
         onChange({ ...preferences, [key]: next });
     }
 
+    function changeOpen(next: boolean): void {
+        setOpen(next);
+        onOpenChange?.(next);
+    }
+
     function openKeyboardGuide(): void {
         setCategory("keyboard");
+        changeOpen(true);
         keyboardCategory.current?.focus();
     }
 
@@ -146,17 +154,18 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
 
     return (
         <>
-            {showKeyboardButton && (<button type="button" className="keyboard-trigger" popoverTarget="user-preferences" popoverTargetAction="show" aria-label={t("keyboardHelp")} aria-keyshortcuts={accessibility.enableLetterShortcuts ? "H" : undefined} title={t("keyboardHelp")} onClick={openKeyboardGuide}>?</button>)}
-            <button type="button" className={showLabel ? "settings-trigger menu-button" : "settings-trigger"} popoverTarget="user-preferences" aria-label={triggerLabel} aria-keyshortcuts={accessibility.enableLetterShortcuts ? "S" : undefined} title={triggerLabel}>
+            {showKeyboardButton && (<button type="button" className="keyboard-trigger" aria-haspopup="dialog" aria-controls="user-preferences" aria-label={t("keyboardHelp")} aria-keyshortcuts={accessibility.enableLetterShortcuts ? "H" : undefined} title={t("keyboardHelp")} onClick={openKeyboardGuide}>?</button>)}
+            <button type="button" className={showLabel ? "settings-trigger menu-button" : "settings-trigger"} aria-haspopup="dialog" aria-controls="user-preferences" aria-label={triggerLabel} aria-keyshortcuts={accessibility.enableLetterShortcuts ? "S" : undefined} title={triggerLabel} onClick={() => changeOpen(true)}>
                 {showLabel ? <span className="settings-label"><Icon name="settings"/>{triggerLabel}<KeyHint keyName="S"/></span> : <Icon name="settings"/>}
             </button>
-            <section popover="auto" id="user-preferences" className="preferences-panel scroll-panel" aria-labelledby="preferences-title" onToggle={event => { if (event.newState === "open" && category === "keyboard") keyboardCategory.current?.focus(); }}>
-                <header>
-                    <h2 id="preferences-title">{t("settings")}</h2>
-                    <button type="button" popoverTarget="user-preferences" popoverTargetAction="hide" aria-label={t("closeSettings")}><Icon name="x"/></button>
-                </header>
+            <ModalDialog id="user-preferences" className="preferences-panel" title={t("settings")} open={open} onDismiss={() => changeOpen(false)} closeLabel={t("closeSettings")} onKeyDown={event => {
+                if (!showKeyboardButton || !accessibility.enableLetterShortcuts || event.repeat || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.code !== "KeyH" || (event.target instanceof HTMLElement && event.target.matches("select, textarea, input:not([type=radio], [type=checkbox])")))
+                    return;
+                event.preventDefault();
+                openKeyboardGuide();
+            }}>
                 <div className="preferences-categories" role="group" aria-label={t("preferencesCategories")}>
-                    {CATEGORIES.map(id => (<button type="button" key={id} ref={id === "keyboard" ? keyboardCategory : undefined} aria-pressed={category === id} onClick={() => setCategory(id)}>{t(CATEGORY_LABELS[id])}</button>))}
+                    {CATEGORIES.map(id => (<button type="button" key={id} ref={id === "keyboard" ? keyboardCategory : undefined} data-modal-initial-focus={id === "keyboard" && category === id ? "" : undefined} aria-pressed={category === id} onClick={() => setCategory(id)}>{t(CATEGORY_LABELS[id])}</button>))}
                 </div>
                 <section className="preferences-category" aria-label={t(CATEGORY_LABELS[category])}>
                     {renderCategory()}
@@ -165,7 +174,7 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
                     {category !== "keyboard" && category !== "audio" && (<button type="button" onClick={() => update(category, DEFAULT_PREFERENCES[category])}>{t("resetPreferenceCategory")}</button>)}
                     <button type="button" onClick={() => onChange(DEFAULT_PREFERENCES)}>{t("resetAllPreferences")}</button>
                 </footer>
-            </section>
+            </ModalDialog>
         </>
     );
 }

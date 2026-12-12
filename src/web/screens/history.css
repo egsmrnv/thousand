@@ -4,6 +4,7 @@
 /* ############## */
 
 .history-note { margin: 0; font-size: calc(13px * var(--text-scale)); opacity: .7; }
+.history-modal { width: min(100%, 760px); }
 .history-table tr > :is(th, td) { text-align: left; }
 .history-table .history-contract, .history-table tfoot td { font-weight: 400; }
 .history-table .history-contract strong, .history-table .history-score { font-weight: 600; }

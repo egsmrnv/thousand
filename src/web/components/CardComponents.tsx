@@ -113,7 +113,7 @@ export function PlayerHand({ cards, style, compact, highlightMarriages, selected
     const marriageSuits = highlightMarriages ? findMarriages(cards) : [];
 
     function handleCardKey(event: KeyboardEvent<HTMLButtonElement>, card: Card): void {
-        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.currentTarget.closest("main")?.querySelector(":popover-open"))
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
             return;
 
         if (event.key === "ArrowLeft" || event.key === "ArrowRight")

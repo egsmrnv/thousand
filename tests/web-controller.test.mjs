@@ -9,7 +9,7 @@ import { getAutomaticAction, getAutomaticDelay, getAutomaticPlayerId, runAutomat
 
 import { getGameStatistics } from "../src/web/game/results-model.ts";
 import { DEFAULT_PLAYER_COUNT, TABLE_DISTRIBUTION } from "../src/web/game/types.ts";
-import { getHandInteraction, getTablePlayers } from "../src/web/game/table-model.ts";
+import { getHandInteraction, getTableDecision, getTablePlayers } from "../src/web/game/table-model.ts";
 
 // ##############
 // Browser game controller tests.
@@ -1194,6 +1194,30 @@ test("Automation waits for the human player to start", () => {
     const controller = createController();
 
     assert.equal(getAutomaticAction(controller.getObservation()), null);
+});
+
+test("Decision windows follow the human invitation rather than the phase alone", () => {
+    const observation = createController().getObservation();
+    const playerId = observation.playerId;
+    const bidding = { ...observation, phase: GAME_PHASES.BIDDING, bidding: { currentBid: 100 }, currentPlayerId: playerId, actions: { ...observation.actions, canPass: true, canChallenge: true } };
+    assert.equal(getTableDecision(observation), null);
+    assert.equal(getTableDecision(bidding), "bid");
+    assert.equal(getTableDecision({ ...bidding, challengePlayerId: 1 }), null);
+    assert.equal(getTableDecision({ ...bidding, challengePlayerId: playerId, currentPlayerId: 1 }), "challenge");
+
+    const exchange = { ...observation, phase: GAME_PHASES.EXCHANGING, currentPlayerId: playerId };
+    assert.equal(getTableDecision({ ...exchange, actions: { ...exchange.actions, talonChoices: [0, 1] } }), "take");
+    assert.equal(getTableDecision({ ...exchange, selectedTalonIndex: 0, actions: { ...exchange.actions, exchangeRecipients: [1] } }), "exchange");
+
+    const contract = { ...observation, phase: GAME_PHASES.CONTRACT, currentPlayerId: playerId };
+    assert.equal(getTableDecision(contract), null);
+    assert.equal(getTableDecision({ ...contract, actions: { ...contract.actions, minContract: 100, maxContract: 120 } }), "contract");
+
+    const review = { ...observation, phase: GAME_PHASES.DEALING, handReviewPlayerId: playerId };
+    assert.equal(getTableDecision(review), null);
+    assert.equal(getTableDecision({ ...review, actions: { ...review.actions, canRequestRedeal: true } }), "review");
+    assert.equal(getTableDecision({ ...observation, phase: GAME_PHASES.PLAYING, currentPlayerId: playerId }), null);
+    assert.equal(getTableDecision({ ...observation, phase: GAME_PHASES.PLAYING, resignationPlayerId: playerId }), "resignation");
 });
 
 test("Automatic activity belongs to the player invited to act", () => {

@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import type { GameController } from "../game/types.ts";
+import type { GameController, TableObservation } from "../game/types.ts";
 import type { ArchiveEntry, HistoryPlayer, HistoryRound } from "../game/archive.ts";
 import { getHistoryPlayers, getHistoryRounds } from "../game/archive.ts";
 import { useTranslation } from "../locale-context.ts";
@@ -55,11 +55,8 @@ function RoundHistoryTable({ players, rounds, finished = false }: RoundHistoryTa
     );
 }
 
-export function RoundHistoryScreen({ controller, onBack }: { readonly controller: GameController; readonly onBack: () => void }): ReactElement {
-    const { t } = useTranslation();
-    const observation = controller.getObservation();
-
-    return (<ScreenFrame title={t("roundHistory")} onBack={onBack}><RoundHistoryTable players={getHistoryPlayers(observation, controller.getBotId)} rounds={getHistoryRounds(observation.roundHistory)}/></ScreenFrame>);
+export function CurrentRoundHistory({ observation, getBotId }: { readonly observation: TableObservation; readonly getBotId: GameController["getBotId"] }): ReactElement {
+    return (<RoundHistoryTable players={getHistoryPlayers(observation, getBotId)} rounds={getHistoryRounds(observation.roundHistory)}/>);
 }
 
 // ##############

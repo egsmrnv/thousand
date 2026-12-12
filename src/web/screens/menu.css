@@ -165,6 +165,7 @@
 .start-menu-button:hover { background: color-mix(in srgb, var(--table-accent) 94%, var(--table-accent-ink)); }
 .menu-action-title { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .menu-session-summary { display: block; margin-top: 5px; font-size: 12px; font-weight: 400; opacity: .75; }
+.menu-session-score { display: block; margin-top: 3px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .menu-button:not(.start-menu-button) {
     color: var(--table-text);

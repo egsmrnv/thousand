@@ -359,6 +359,8 @@ async function openSession({count, width, height, language, touch = false, dange
     await confirmKeyboardExit(page,true);
     const resume = page.getByRole("button",{name:ru?"Продолжить партию":"Continue game",exact:true});
     assert(await resume.isVisible());
+    assert.equal(await resume.locator(".menu-session-score").innerText(),ru ? "Ваш счёт: 0" : "Your score: 0");
+    assert.equal(await resume.getAttribute("aria-describedby"),"menu-session-summary");
     assert(await newGame.isVisible());
     assert.equal(await resume.getAttribute("aria-keyshortcuts"),"Enter");
     await page.keyboard.press("Enter");
@@ -543,6 +545,14 @@ async function run(config) {
                 if (!observedCardAction) {
                     const progress = page.locator(".player-seat .seat-contract");
                     assert.equal(await progress.count(), 1);
+                    const contractor = page.locator('.player-seat[data-contractor="true"]');
+                    assert.equal(await contractor.count(), 1);
+                    assert.equal(await contractor.locator(".seat-contract").count(), 1);
+                    assert.equal(await contractor.locator(".contractor-indicator").count(), 1);
+                    assert.match(await contractor.locator(".contractor-indicator").getAttribute("aria-label"), /^(Contract player|Заказчик)$/);
+                    assert.match(await contractor.locator(".contractor-indicator use").getAttribute("href"), /#outline-target$/);
+                    const current = page.locator('.player-seat[data-current="true"] .seat-info');
+                    assert.notEqual(await current.evaluate(el => getComputedStyle(el).boxShadow), "none");
                     const [points, amount] = (await progress.locator("strong").innerText()).split(" / ").map(Number);
                     assert.equal(await progress.locator("progress").getAttribute("max"), String(amount));
                     assert.equal(await progress.locator("progress").getAttribute("value"), String(Math.min(points, amount)));

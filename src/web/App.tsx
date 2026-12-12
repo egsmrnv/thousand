@@ -197,7 +197,8 @@ export function App(): ReactElement {
         switch (screen.kind) {
             case "menu": {
                 const observation = session?.controller.getObservation();
-                const activeGame = observation !== undefined && observation.phase !== GAME_PHASES.FINISHED ? { playerCount: observation.players.length, roundNumber: Math.max(1, observation.roundNumber) } : null;
+                const humanPlayer = observation?.players.find(player => player.playerId === observation.playerId);
+                const activeGame = observation !== undefined && humanPlayer !== undefined && observation.phase !== GAME_PHASES.FINISHED ? { playerCount: observation.players.length, roundNumber: Math.max(1, observation.roundNumber), score: humanPlayer.totalPoints } : null;
                 return (<MainMenu activeGame={activeGame} onContinue={continueGame} onNewGame={openNewGame} onHistory={() => setScreen({ kind: "history" })} onRules={() => setScreen({ kind: "rules" })} onAbout={() => setScreen({ kind: "about" })}/>);
             }
 

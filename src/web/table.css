@@ -573,7 +573,8 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 /* Dealer badge and contract progress. */
 /* Значок сдающего и прогресс заказа. */
 .seat-heading .seat-avatar { position: relative; }
-.dealer-indicator {
+.dealer-indicator,
+.contractor-indicator {
     position: absolute;
     right: -4px;
     bottom: -3px;
@@ -582,11 +583,18 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: var(--gold);
-    color: #242014;
     box-shadow: 0 0 0 1px #241d0db3;
 }
-.dealer-indicator .icon { width: 15px; height: 15px; }
+.dealer-indicator { background: var(--gold); color: #242014; }
+.contractor-indicator { background: var(--highlight); color: #18241e; }
+.dealer-indicator .icon,
+.contractor-indicator .icon { width: 15px; height: 15px; }
+
+/* Both roles may belong to one player. */
+/* Один игрок может быть и сдающим, и заказчиком. */
+.seat-avatar:has(.dealer-indicator) .contractor-indicator {
+    inset: -3px auto auto -4px;
+}
 
 .seat-round:has(.seat-contract) {
     justify-content: space-between;
@@ -662,6 +670,10 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 /* Current and inactive players. */
 /* Текущий и неактивный игроки. */
 
+.player-seat[data-contractor="true"] .seat-info {
+    border-color: color-mix(in srgb, var(--highlight) 75%, transparent);
+}
+
 .player-seat[data-current="true"] .seat-info {
     border-color: var(--highlight);
     box-shadow: 0 0 14px
@@ -699,8 +711,11 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     .seat-info { gap: 4px; padding: 5px 6px; }
     .seat-heading { gap: 4px; }
     .seat-avatar { width: 26px; height: 26px; font-size: 16px; }
-    .dealer-indicator { right: -3px; width: 15px; height: 15px; }
-    .dealer-indicator .icon { width: 13px; height: 13px; }
+    .dealer-indicator,
+    .contractor-indicator { right: -3px; width: 15px; height: 15px; }
+    .dealer-indicator .icon,
+    .contractor-indicator .icon { width: 13px; height: 13px; }
+    .seat-avatar:has(.dealer-indicator) .contractor-indicator { left: -3px; }
     .seat-details strong { font-size: 12px; }
     .seat-score { font-size: 19px; }
     .seat-status, .seat-round { gap: 3px 6px; font-size: 10px; }

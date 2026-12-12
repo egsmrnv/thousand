@@ -16,7 +16,7 @@ import "./menu.css";
 // ##############
 
 type MainMenuProps = {
-    readonly activeGame: { readonly playerCount: number; readonly roundNumber: number } | null;
+    readonly activeGame: { readonly playerCount: number; readonly roundNumber: number; readonly score: number } | null;
     readonly onContinue: () => void;
     readonly onNewGame: () => void;
     readonly onHistory: () => void;
@@ -56,9 +56,9 @@ export function MainMenu({ activeGame, onContinue, onNewGame, onHistory, onRules
                 </header>
 
                 <nav className="menu-actions" aria-label={t("gameMenu")}>
-                    <button type="button" className="menu-button start-menu-button" aria-keyshortcuts="Enter" onClick={activeGame === null ? onNewGame : onContinue}>
+                    <button type="button" className="menu-button start-menu-button" aria-keyshortcuts="Enter" aria-label={t(activeGame === null ? "newGame" : "continueGame")} aria-describedby={activeGame === null ? undefined : "menu-session-summary"} onClick={activeGame === null ? onNewGame : onContinue}>
                         <span className="menu-action-title"><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M9 5l11 7l-11 7z"/></svg>{t(activeGame === null ? "newGame" : "continueGame")}<KeyHint keyName="Enter" stacked/></span>
-                        {activeGame !== null && (<small className="menu-session-summary" aria-hidden="true">{t("menuGameSummary", { count: activeGame.playerCount, number: activeGame.roundNumber })}</small>)}
+                        {activeGame !== null && (<small id="menu-session-summary" className="menu-session-summary">{t("menuGameSummary", { count: activeGame.playerCount, number: activeGame.roundNumber })}<span className="menu-session-score">{t("menuGameScore", { score: activeGame.score })}</span></small>)}
                     </button>
                     {activeGame !== null && (<button type="button" className="menu-button menu-secondary" onClick={onNewGame}><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>{t("newGame")}</button>)}
                     <button type="button" className="menu-button menu-secondary" onClick={onHistory}><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11a9 9 0 1 1 2.6 7.4M3 5v6h6M12 7v5l3 2"/></svg>{t("gameHistory")}</button>

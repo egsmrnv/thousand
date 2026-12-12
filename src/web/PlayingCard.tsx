@@ -4,7 +4,7 @@ import "./playing-card.css";
 export type CardStyle = "mixed" | "outline" | "filled";
 export type SuitIcon = "spade" | "heart" | "diamonds" | "clubs";
 type SuitStyle = Exclude<CardStyle, "mixed">;
-type IconName = SuitIcon | "cards" | "sun" | "moon" | "plus" | "chevron-down" | "settings" | "x";
+type IconName = SuitIcon | "cards" | "sun" | "moon" | "plus" | "chevron-down" | "settings" | "x" | "target";
 
 export interface VisualSuit {
     name: string;

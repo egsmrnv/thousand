@@ -10,6 +10,7 @@ import { useTranslation } from "../locale-context.ts";
 
 type PlayerSeatProps = {
     readonly player: TablePlayer;
+    readonly activity?: ReactNode;
     readonly children?: ReactNode;
 };
 
@@ -18,48 +19,51 @@ type PlayerSeatProps = {
 // Место игрока.
 // ##############
 
-export function PlayerSeat({ player, children }: PlayerSeatProps): ReactElement {
+export function PlayerSeat({ player, activity, children }: PlayerSeatProps): ReactElement {
     const { t } = useTranslation();
     const progress = player.contractProgress;
 
     return (
         <section className={`player-seat seat-${player.seat}`} data-current={player.isCurrent} data-active={player.isActive} data-human={player.isHuman} data-winner={player.isWinner} aria-label={player.name} data-passed={player.hasPassed} data-bidder={player.isHighestBidder} data-contractor={progress !== null} data-initiative={player.hasInitiative}>
-            <div className="seat-info">
-                <div className="seat-heading">
-                    <div className="seat-avatar">
-                        <span aria-hidden="true">{player.symbol}</span>
-                        {player.isDealer && (<span className="dealer-indicator" role="img" aria-label={t("dealer")} title={t("dealer")}><Icon name="cards"/></span>)}
-                        {player.hasInitiative && (<span className="initiative-indicator" role="img" aria-label={t("trickInitiative")} title={t("trickInitiative")}><Icon name="target"/></span>)}
+            {!player.isHuman && (<div className="seat-activity" role="status" aria-label={player.name}>{activity}</div>)}
+            <div className="seat-body">
+                <div className="seat-info">
+                    <div className="seat-heading">
+                        <div className="seat-avatar">
+                            <span aria-hidden="true">{player.symbol}</span>
+                            {player.isDealer && (<span className="dealer-indicator" role="img" aria-label={t("dealer")} title={t("dealer")}><Icon name="cards"/></span>)}
+                            {player.hasInitiative && (<span className="initiative-indicator" role="img" aria-label={t("trickInitiative")} title={t("trickInitiative")}><Icon name="target"/></span>)}
+                        </div>
+                        <div className="seat-details">
+                            <strong>{player.name}</strong>
+                            <span className="seat-score">{player.totalPoints}</span>
+                        </div>
                     </div>
-                    <div className="seat-details">
-                        <strong>{player.name}</strong>
-                        <span className="seat-score">{player.totalPoints}</span>
-                    </div>
-                </div>
-                <div className="seat-round">
-                    {progress === null ? (<span>{t("seatRoundPoints")}: {player.roundPoints}</span>) : (
-                        <>
-                            <div className="seat-contract" data-reached={progress.remaining === 0}>
-                                <div className="contract-count">
-                                    <span>{t("contract")}</span>
-                                    <strong>{player.roundPoints} / {progress.amount}</strong>
+                    <div className="seat-round">
+                        {progress === null ? (<span>{t("seatRoundPoints")}: {player.roundPoints}</span>) : (
+                            <>
+                                <div className="seat-contract" data-reached={progress.remaining === 0}>
+                                    <div className="contract-count">
+                                        <span>{t("contract")}</span>
+                                        <strong>{player.roundPoints} / {progress.amount}</strong>
+                                    </div>
+                                    <progress max={progress.amount} value={Math.min(player.roundPoints, progress.amount)} aria-label={t("contractProgress")} aria-valuetext={t("contractPoints", { points: player.roundPoints, amount: progress.amount })}/>
                                 </div>
-                                <progress max={progress.amount} value={Math.min(player.roundPoints, progress.amount)} aria-label={t("contractProgress")} aria-valuetext={t("contractPoints", { points: player.roundPoints, amount: progress.amount })}/>
-                            </div>
-                            <span>{progress.remaining === 0 ? t("contractTargetReached") : t("contractRemaining", { count: progress.remaining })}</span>
-                        </>
-                    )}
-                    <span>{t("tricks")}: {player.tricksWon}</span>
+                                <span>{progress.remaining === 0 ? t("contractTargetReached") : t("contractRemaining", { count: progress.remaining })}</span>
+                            </>
+                        )}
+                        <span>{t("tricks")}: {player.tricksWon}</span>
+                    </div>
+                    <div className="seat-status">
+                        {!player.isActive && (<span>{t("inactivePlayer")}</span>)}
+                        {player.isCurrent && (<span>{t("turn")}</span>)}
+                        {player.isWinner && (<span>{t("winner")}</span>)}
+                        {player.isHighestBidder && (<span>{t("leadingBidder")}</span>)}
+                        {player.hasPassed && (<span>{t("pass")}</span>)}
+                    </div>
                 </div>
-                <div className="seat-status">
-                    {!player.isActive && (<span>{t("inactivePlayer")}</span>)}
-                    {player.isCurrent && (<span>{t("turn")}</span>)}
-                    {player.isWinner && (<span>{t("winner")}</span>)}
-                    {player.isHighestBidder && (<span>{t("leadingBidder")}</span>)}
-                    {player.hasPassed && (<span>{t("pass")}</span>)}
-                </div>
+                {children}
             </div>
-            {children}
         </section>
     );
 }

@@ -1,6 +1,6 @@
 import { PLAYER_COUNTS } from "../game/types.ts";
 import { DEFAULT_PREFERENCES } from "./defaults.ts";
-import { CARD_LAYOUT_OPTIONS, FELT_OPTIONS, SUIT_STYLE_OPTIONS } from "./types.ts";
+import { CARD_LAYOUT_OPTIONS, FELT_OPTIONS, SUIT_STYLE_OPTIONS, TEXT_SIZE_OPTIONS } from "./types.ts";
 import type { UserPreferences } from "./types.ts";
 
 const STORAGE_KEY = "thousand.preferences";
@@ -58,6 +58,7 @@ function validatePreferences(value: Record<string, unknown>): UserPreferences {
         },
         general: { language: choice(general?.language, ["ru", "en"], defaults.general.language) },
         accessibility: {
+            textSize: choice(accessibility?.textSize, TEXT_SIZE_OPTIONS.map(([size]) => size), defaults.accessibility.textSize),
             cardLayout: choice(accessibility?.cardLayout, CARD_LAYOUT_OPTIONS.map(([layout]) => layout), defaults.accessibility.cardLayout),
             showCardDecorations: boolean(accessibility?.showCardDecorations, defaults.accessibility.showCardDecorations),
             reducedMotion: boolean(accessibility?.reducedMotion, defaults.accessibility.reducedMotion),

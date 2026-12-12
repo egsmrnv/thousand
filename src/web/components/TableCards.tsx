@@ -25,16 +25,17 @@ type TableCardsProps = {
     readonly players: readonly TablePlayer[];
     readonly style: CardStyle;
     readonly compact: boolean;
+    readonly showCutter: boolean;
 };
 
-export function TableCards({ observation, players, style, compact }: TableCardsProps): ReactElement | null {
+export function TableCards({ observation, players, style, compact, showCutter }: TableCardsProps): ReactElement | null {
     const { language, t } = useTranslation();
 
     const isExchange = observation.phase === GAME_PHASES.EXCHANGING;
     const isCutting = observation.phase === GAME_PHASES.CUTTING || (observation.phase === GAME_PHASES.DEALING && observation.deckCount > 0);
     const isTwoPlayerGame = observation.players.length === 2;
 
-    const cutter = observation.phase === GAME_PHASES.CUTTING ? players.find(player => player.playerId === observation.currentPlayerId) : undefined;
+    const cutter = showCutter && observation.phase === GAME_PHASES.CUTTING ? players.find(player => player.playerId === observation.currentPlayerId) : undefined;
     const dealerChange = observation.lastCut?.dealerChange;
     const counts = dealerChange ?? observation.cutting;
     const nextDealer = dealerChange === undefined ? undefined : players.find(player => player.playerId === observation.dealerId);

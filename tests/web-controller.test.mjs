@@ -5,7 +5,7 @@ import { GAME_PHASES, SUITS, RANKS, getCardId } from "thousand-game";
 
 import { createGameController } from "../src/web/game/controller.ts";
 
-import { getAutomaticAction, getAutomaticDelay, runAutomaticAction } from "../src/web/game/automation.ts";
+import { getAutomaticAction, getAutomaticDelay, getAutomaticPlayerId, runAutomaticAction } from "../src/web/game/automation.ts";
 
 import { getGameStatistics } from "../src/web/game/results-model.ts";
 import { DEFAULT_PLAYER_COUNT, TABLE_DISTRIBUTION } from "../src/web/game/types.ts";
@@ -1194,6 +1194,19 @@ test("Automation waits for the human player to start", () => {
     const controller = createController();
 
     assert.equal(getAutomaticAction(controller.getObservation()), null);
+});
+
+test("Automatic activity belongs to the player invited to act", () => {
+    const observation = { ...createController().getObservation(), currentPlayerId: 1, handReviewPlayerId: 2, challengePlayerId: 2, resignationPlayerId: 2 };
+
+    for (const action of ["handReview", "challenge", "resignation"])
+        assert.equal(getAutomaticPlayerId(action, observation), 2);
+
+    for (const action of ["cut", "bid", "exchange", "contract", "play"])
+        assert.equal(getAutomaticPlayerId(action, observation), 1);
+
+    for (const action of [null, "deal", "continueTrick", "score"])
+        assert.equal(getAutomaticPlayerId(action, observation), null);
 });
 
 test("Automation waits for the human player to cut", () => {

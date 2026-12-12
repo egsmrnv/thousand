@@ -9,7 +9,7 @@ import { useTranslation } from "../locale-context.ts";
 
 import { usePreferences } from "./context.ts";
 import { DEFAULT_PREFERENCES } from "./defaults.ts";
-import { CARD_LAYOUT_OPTIONS, FELT_OPTIONS, SUIT_STYLE_OPTIONS } from "./types.ts";
+import { CARD_LAYOUT_OPTIONS, FELT_OPTIONS, SUIT_STYLE_OPTIONS, TEXT_SIZE_OPTIONS } from "./types.ts";
 import type { UserPreferences } from "./types.ts";
 
 const CATEGORY_LABELS = {
@@ -129,6 +129,7 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
             case "accessibility":
                 return (
                     <>
+                        <Choice name="text-size" label={t("textSize")} value={accessibility.textSize} options={TEXT_SIZE_OPTIONS.map(([size, label]) => [size, t(label)])} onChange={textSize => update("accessibility", { ...accessibility, textSize })}/>
                         <Choice name="card-layout" label={t("cardLayout")} value={accessibility.cardLayout} options={CARD_LAYOUT_OPTIONS.map(([cardLayout, label]) => [cardLayout, t(label)])} onChange={cardLayout => update("accessibility", { ...accessibility, cardLayout })}/>
                         <label className="preferences-toggle"><input type="checkbox" checked={accessibility.showCardDecorations} onChange={event => update("accessibility", { ...accessibility, showCardDecorations: event.target.checked })}/>{t("cardDecorations")}</label>
                         <label className="preferences-toggle"><input type="checkbox" checked={accessibility.reducedMotion} onChange={event => update("accessibility", { ...accessibility, reducedMotion: event.target.checked })}/>{t("reduceMotion")}</label>

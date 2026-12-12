@@ -38,13 +38,13 @@
 
 .setup-header h1 {
     margin: 0;
-    font-size: 28px;
+    font-size: calc(28px * var(--text-scale));
     font-weight: 600;
 }
 
 .setup-header p {
     margin: 6px 0 0;
-    font-size: 14px;
+    font-size: calc(14px * var(--text-scale));
     opacity: .65;
 }
 
@@ -57,7 +57,7 @@
 
 .setup-group legend {
     margin-bottom: 10px;
-    font-size: 15px;
+    font-size: calc(15px * var(--text-scale));
     font-weight: 600;
 }
 
@@ -87,12 +87,12 @@
 }
 
 .rule-description strong {
-    font-size: 14px;
+    font-size: calc(14px * var(--text-scale));
     font-weight: 600;
 }
 
 .rule-description small {
-    font-size: 12px;
+    font-size: calc(12px * var(--text-scale));
     opacity: .7;
 }
 
@@ -180,7 +180,7 @@
     align-items: center;
     gap: 10px;
 
-    font-size: 14px;
+    font-size: calc(14px * var(--text-scale));
 }
 
 .opponent-grid {
@@ -229,7 +229,7 @@
 }
 
 .opponent-name {
-    font-size: 14px;
+    font-size: calc(14px * var(--text-scale));
     font-weight: 600;
 }
 
@@ -240,7 +240,7 @@
 }
 
 .opponent-traits small {
-    font-size: 11px;
+    font-size: calc(11px * var(--text-scale));
     color: color-mix(in srgb, var(--ink) 75%, var(--track));
 }
 
@@ -266,7 +266,7 @@
     color: var(--ink);
     background: var(--track);
     border-radius: 9px;
-    font-size: .875rem;
+    font-size: calc(.875rem * var(--text-scale));
     list-style: none;
 }
 

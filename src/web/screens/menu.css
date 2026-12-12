@@ -82,7 +82,7 @@
 .menu-title h1 {
     margin: 0;
 
-    font-size: clamp(36px, 9vw, 64px);
+    font-size: calc(clamp(36px, 9vw, 64px) * var(--text-scale));
     font-weight: 500;
     letter-spacing: .035em;
 }
@@ -90,7 +90,7 @@
 .menu-title p {
     margin: 4px 0 0;
 
-    font-size: 12px;
+    font-size: calc(12px * var(--text-scale));
     letter-spacing: .2em;
     text-transform: uppercase;
 
@@ -152,7 +152,7 @@
     background: transparent;
     border: 1px solid var(--seam);
     border-radius: 10px;
-    font-size: 13px;
+    font-size: calc(13px * var(--text-scale));
 }
 
 .menu-language:hover { background: color-mix(in srgb, var(--table-text) 10%, transparent); }
@@ -187,7 +187,7 @@
 }
 .start-menu-button:hover { background: color-mix(in srgb, var(--table-accent) 94%, var(--table-accent-ink)); }
 .menu-action-title { display: flex; align-items: center; justify-content: center; gap: 8px; }
-.menu-session-summary { display: block; margin-top: 5px; font-size: 12px; font-weight: 400; opacity: .75; }
+.menu-session-summary { display: block; margin-top: 5px; font-size: calc(12px * var(--text-scale)); font-weight: 400; opacity: .75; }
 .menu-session-score { font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .menu-button:not(.start-menu-button) {
@@ -198,7 +198,7 @@
 .menu-button:not(.start-menu-button):hover,
 .menu-about:hover { background: color-mix(in srgb, var(--table-text) 15%, transparent); }
 .menu-secondary { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: 46px; }
-.menu-about { min-height: 44px; color: var(--table-text); background: transparent; border: 0; border-radius: 10px; font-size: 13px; }
+.menu-about { min-height: 44px; color: var(--table-text); background: transparent; border: 0; border-radius: 10px; font-size: calc(13px * var(--text-scale)); }
 .menu-emblem, .menu-title { flex-shrink: 0; }
 
 /* ############## */
@@ -213,7 +213,7 @@
     gap: 12px;
     width: 100%;
     color: var(--table-text);
-    font-size: 12px;
+    font-size: calc(12px * var(--text-scale));
     opacity: .75;
 }
 
@@ -224,12 +224,12 @@
     .menu-emblem { width: 130px; height: 85px; }
     .menu-emblem > :is(.playing-card, .card-back) { width: 53px; }
     .menu-actions .settings-trigger { min-height: 44px; }
-    .menu-title h1 { font-size: 36px; }
+    .menu-title h1 { font-size: calc(36px * var(--text-scale)); }
     .menu-actions { gap: 6px; }
     .menu-button { min-height: 44px; padding-block: 6px; }
     .menu-content { gap: 6px; }
     .menu-about { min-height: 44px; }
-    .menu-footer { font-size: 11px; }
+    .menu-footer { font-size: calc(11px * var(--text-scale)); }
 }
 
 /* Neutral felt in light mode. */

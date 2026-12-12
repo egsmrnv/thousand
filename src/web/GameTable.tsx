@@ -32,6 +32,7 @@ type GameTableProps = {
     readonly onConfirmCard: (declareMarriage: boolean) => void;
     readonly onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
     readonly toolbar: ReactNode;
+    readonly playerActivity: { readonly playerId: number; readonly status: ReactNode } | null;
     readonly centerStatus: ReactNode;
     readonly centerActions: ReactNode;
     readonly secondaryActions: ReactNode;
@@ -44,7 +45,7 @@ type GameTableProps = {
 // Игровой стол.
 // ##############
 
-export function GameTable({ observation, players, tableRef, handInteraction, selectedCardId, onSelectCard, onConfirmCard, onKeyDown, toolbar, centerStatus, centerActions, secondaryActions, cardActions, roundResults }: GameTableProps): ReactElement {
+export function GameTable({ observation, players, tableRef, handInteraction, selectedCardId, onSelectCard, onConfirmCard, onKeyDown, toolbar, playerActivity, centerStatus, centerActions, secondaryActions, cardActions, roundResults }: GameTableProps): ReactElement {
     const { t } = useTranslation();
     const { preferences: { appearance, gameplay, accessibility: { cardLayout, showCardDecorations } } } = usePreferences();
 
@@ -57,11 +58,11 @@ export function GameTable({ observation, players, tableRef, handInteraction, sel
                 </div>
             </header>
             {roundResults || (<div className="layout table-layout" data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-player-count={players.length} data-card-decorations={showCardDecorations} data-card-back-pattern={appearance.showCardBackPattern}>
-                {players.map(player => (<PlayerSeat key={player.playerId} player={player}>{!player.isHuman && player.handSize > 0 && (<HiddenHand count={player.handSize}/>)}</PlayerSeat>))}
+                {players.map(player => (<PlayerSeat key={player.playerId} player={player} activity={playerActivity?.playerId === player.playerId ? playerActivity.status : undefined}>{!player.isHuman && player.handSize > 0 && (<HiddenHand count={player.handSize}/>)}</PlayerSeat>))}
                 <div className="table-middle">
                     <div className="table-display">
                         {centerStatus}
-                        <TableCards observation={observation} players={players} style={appearance.style} compact={cardLayout !== "full"}/>
+                        <TableCards observation={observation} players={players} style={appearance.style} compact={cardLayout !== "full"} showCutter={playerActivity?.playerId !== observation.currentPlayerId}/>
                     </div>
                     <div className="table-actions scroll-panel">
                         {centerActions}

@@ -92,6 +92,20 @@ export function getAutomaticAction(observation: TableObservation): AutomaticActi
     }
 }
 
+export function getAutomaticPlayerId(action: AutomaticAction | null, observation: TableObservation): number | null {
+    switch (action) {
+        case "handReview": return observation.handReviewPlayerId;
+        case "challenge": return observation.challengePlayerId;
+        case "resignation": return observation.resignationPlayerId;
+        case "cut":
+        case "bid":
+        case "exchange":
+        case "contract":
+        case "play": return observation.currentPlayerId;
+        default: return null;
+    }
+}
+
 // ##############
 // Automatic action delay.
 // Задержка автоматического действия.

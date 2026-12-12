@@ -6,6 +6,7 @@ import type { Card } from "thousand-game";
 
 import { GameTable } from "../GameTable.tsx";
 import { useGame } from "../game/useGame.ts";
+import { getAutomaticPlayerId } from "../game/automation.ts";
 
 import type { GameController, TableObservation } from "../game/types.ts";
 import { usePreferences } from "../preferences/context.ts";
@@ -107,8 +108,6 @@ export function GameScreen({ controller, onExit, onReplay, onHistory, onFinished
     // Отображение автоматического действия.
     // ##############
 
-    const currentPlayer = players.find(player => player.isCurrent);
-
     // ##############
     // Card selection.
     // Выбор карты.
@@ -184,29 +183,33 @@ export function GameScreen({ controller, onExit, onReplay, onHistory, onFinished
     }
 
     function getAutomaticStatus(): string | null {
-        const name = currentPlayer?.name ?? t("opponent");
-
         switch (automaticAction) {
+            case "cut":
+                return t("activityCut");
+
+            case "deal":
+                return t("dealingCards");
+
             case "handReview":
-                return t("botReviewHand", { name });
+                return t("activityReviewHand");
 
             case "challenge":
-                return t("botChallenge", { name });
+                return t("activityChallenge");
 
             case "bid":
-                return t("botBid", { name });
+                return t("activityBid");
 
             case "exchange":
-                return t(observation.selectedTalonIndex === null ? "botTakeTalon" : "botExchange", { name });
+                return t(observation.selectedTalonIndex === null ? "activityTakeTalon" : "activityExchange");
 
             case "contract":
-                return t("botContract", { name });
+                return t("activityContract");
 
             case "resignation":
-                return t("botResignation", { name });
+                return t("activityResignation");
 
             case "play":
-                return t("botPlay", { name });
+                return t("activityPlay");
 
             case "continueTrick":
                 return t("collectingTrick");
@@ -237,14 +240,17 @@ export function GameScreen({ controller, onExit, onReplay, onHistory, onFinished
     );
 
     const automaticStatus = getAutomaticStatus();
+    const automaticPlayerId = getAutomaticPlayerId(automaticAction, observation);
+    const status = automaticStatus === null ? null : (
+        <div className="automatic-status" role={automaticPlayerId === null ? "status" : undefined}>
+            <span className="thinking-indicator" aria-hidden="true"><i/><i/><i/></span>
+            <span>{automaticStatus}</span>
+        </div>
+    );
+    const playerActivity = automaticPlayerId === null ? null : { playerId: automaticPlayerId, status };
     const centerStatus = (
         <>
-            {automaticStatus !== null && (
-                <div className="automatic-status" role="status">
-                    <span className="thinking-indicator" aria-hidden="true"><i/><i/><i/></span>
-                    <span>{automaticStatus}</span>
-                </div>
-            )}
+            {automaticPlayerId === null && status}
             {error !== null && (<div className="game-error" role="alert">{t("gameError")}</div>)}
         </>
     );
@@ -296,5 +302,5 @@ export function GameScreen({ controller, onExit, onReplay, onHistory, onFinished
         </div>
     );
 
-    return (<GameTable observation={observation} players={players} tableRef={tableRef} handInteraction={handInteraction} selectedCardId={selectedCardId} onSelectCard={selectCard} onConfirmCard={confirmCard} onKeyDown={handleTableKey} toolbar={toolbar} centerStatus={centerStatus} centerActions={centerActions} secondaryActions={secondaryActions} cardActions={cardActions} roundResults={roundResults}/>);
+    return (<GameTable observation={observation} players={players} tableRef={tableRef} handInteraction={handInteraction} selectedCardId={selectedCardId} onSelectCard={selectCard} onConfirmCard={confirmCard} onKeyDown={handleTableKey} toolbar={toolbar} playerActivity={playerActivity} centerStatus={centerStatus} centerActions={centerActions} secondaryActions={secondaryActions} cardActions={cardActions} roundResults={roundResults}/>);
 }

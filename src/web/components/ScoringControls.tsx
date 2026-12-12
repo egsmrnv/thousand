@@ -5,6 +5,7 @@ import type { FinalPlayerRoundScore } from "thousand-game";
 
 import type { TableObservation } from "../game/types.ts";
 import type { TablePlayer } from "../game/table-model.ts";
+import { Icon } from "../PlayingCard.tsx";
 
 import { useTranslation } from "../locale-context.ts";
 
@@ -35,13 +36,13 @@ type PlayerScoreProps = {
 
 function PlayerScore({ score, player, observation }: PlayerScoreProps): ReactElement {
     const { t } = useTranslation();
-    const { rules, winnerId } = observation;
+    const { rules, winnerId, roundResult } = observation;
+    const contract = player.isContractor ? observation.contract : null;
+    const outcome = roundResult === null ? null : roundResult.resigned ? "resigned" : roundResult.contractDone ? "fulfilled" : "failed";
 
     const resetAfterBase = score.pointsAfterBase - (score.previousPoints + score.baseDelta);
     const pointsBeforeBarrel = score.totalPoints - score.barrelDelta;
     const resetAfterBolt = pointsBeforeBarrel - (score.pointsAfterBase + score.boltDelta);
-
-    const totalDelta = score.totalPoints - score.previousPoints;
 
     // ##############
     // Barrel presentation.
@@ -70,9 +71,13 @@ function PlayerScore({ score, player, observation }: PlayerScoreProps): ReactEle
     const barrelStatus = getBarrelStatus();
 
     return (
-        <article className="player-result" data-winner={score.playerId === winnerId}>
+        <article className="player-result" data-winner={score.playerId === winnerId} data-dealer={player.isDealer} data-contractor={player.isContractor}>
             <header className="player-result-header">
-                <div className="seat-avatar" aria-hidden="true">{player.symbol}</div>
+                <div className="seat-avatar">
+                    <span aria-hidden="true">{player.symbol}</span>
+                    {player.isDealer && (<span className="dealer-indicator" role="img" aria-label={t("dealer")} title={t("dealer")}><Icon name="cards"/></span>)}
+                    {player.isContractor && (<span className="initiative-indicator" role="img" aria-label={t("contractor")} title={t("contractor")}><Icon name="target"/></span>)}
+                </div>
 
                 <div className="player-result-name">
                     <strong>{player.name}</strong>
@@ -81,9 +86,15 @@ function PlayerScore({ score, player, observation }: PlayerScoreProps): ReactEle
 
                 <div className="player-result-total">
                     <strong>{score.totalPoints}</strong>
-                    <span data-delta={Math.sign(totalDelta)}>{formatDelta(totalDelta)}</span>
                 </div>
             </header>
+
+            {contract !== null && outcome !== null && (
+                <div className="player-result-contract" data-outcome={outcome}>
+                    <strong>{t(outcome === "resigned" ? "resigned" : outcome === "fulfilled" ? "contractDone" : "contractFailed")}</strong>
+                    <span>{outcome === "resigned" ? `${t("contract")} · ${contract.amount}` : `${player.roundPoints} / ${contract.amount}`}</span>
+                </div>
+            )}
 
             <dl className="score-breakdown">
                 <dt>{t("previousScore")}</dt>
@@ -131,22 +142,16 @@ type ScoringControlsProps = {
 
 export function ScoringControls({ observation, players, onNextRound }: ScoringControlsProps): ReactElement | null {
     const { t } = useTranslation();
-    const { roundResult, contract, phase } = observation;
+    const { roundResult, phase } = observation;
 
     if (roundResult === null)
         return null;
 
-    const contractor = players.find(player => player.playerId === contract?.playerId);
     const winner = players.find(player => player.playerId === roundResult.winnerId);
 
     return (
         <section className="scoring-controls" aria-label={t("roundResults")}>
-            <header className="scoring-header">
-                <h2>{t("roundNumber", { number: roundResult.roundNumber })}</h2>
-                <strong>{roundResult.resigned ? t("resigned") : roundResult.contractDone ? t("contractDone") : t("contractFailed")}</strong>
-
-                {contract !== null && contractor !== undefined && (<span>{contractor.name} · {roundResult.resigned ? contract.amount : t("contractPoints", { points: contractor.roundPoints, amount: contract.amount })}</span>)}
-            </header>
+            <header className="scoring-header"><h2>{t("roundNumber", { number: roundResult.roundNumber })}</h2></header>
 
             <div className="scoring-results">
                 {roundResult.players.map(score => {

@@ -92,7 +92,7 @@ export function App(): ReactElement {
     const [setup, setSetup] = useState<GameSetup>(() => createSetup(preferences));
     const [session, setSession] = useState<GameSession | null>(null);
     const [archive, setArchive] = useState(readGameArchive);
-    const { general: { language }, accessibility: { reducedMotion } } = preferences;
+    const { general: { language }, accessibility: { reducedMotion, textSize } } = preferences;
 
     // ##############
     // Document localization.
@@ -107,6 +107,10 @@ export function App(): ReactElement {
     useEffect(() => {
         document.documentElement.toggleAttribute("data-reduced-motion", reducedMotion);
     }, [reducedMotion]);
+
+    useEffect(() => {
+        document.documentElement.dataset.textSize = String(textSize);
+    }, [textSize]);
 
     useEffect(() => {
         const selector = screen.kind === "menu" ? ".start-menu-button" : "main h1";

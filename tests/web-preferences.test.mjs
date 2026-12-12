@@ -43,7 +43,7 @@ test("Preferences restore invalid fields and preserve independent valid values",
         appearance: { felt: "invalid", theme: "dark", deck: 123, style: ["filled"], showCardBackPattern: "false" },
         gameplay: { botSpeed: "slow", defaultPlayerCount: "2", preferredRules: { enableBananas: true, enableDangerZone: "true", mustTrump: false, unrelated: false } },
         general: null,
-        accessibility: { cardLayout: "unknown", showCardDecorations: "false", highlightMarriages: "true", reducedMotion: true, enableLetterShortcuts: null, showKeyHints: false }
+        accessibility: { textSize: "115", cardLayout: "unknown", showCardDecorations: "false", highlightMarriages: "true", reducedMotion: true, enableLetterShortcuts: null, showKeyHints: false }
     };
     const storage = makeStorage([[key, JSON.stringify({ version: 1, preferences })]]);
     const restored = readPreferences(storage);
@@ -54,6 +54,20 @@ test("Preferences restore invalid fields and preserve independent valid values",
         general: DEFAULT_PREFERENCES.general,
         accessibility: { ...DEFAULT_PREFERENCES.accessibility, reducedMotion: true, showKeyHints: false }
     });
+});
+
+test("Text size defaults to 100 for older preferences and respects saved choices", () => {
+    const storage = makeStorage([[key, JSON.stringify({ version: 1, preferences: { accessibility: { showKeyHints: false } } })]]);
+    const preferences = readPreferences(storage);
+    assert.equal(preferences.accessibility.textSize, 100);
+    assert.equal(preferences.accessibility.showKeyHints, false);
+
+    for (const textSize of [115, 130]) {
+        storePreferences({ ...preferences, accessibility: { ...preferences.accessibility, textSize } }, storage);
+        assert.equal(readPreferences(storage).accessibility.textSize, textSize);
+    }
+    storePreferences({ ...preferences, accessibility: DEFAULT_PREFERENCES.accessibility }, storage);
+    assert.equal(readPreferences(storage).accessibility.textSize, 100);
 });
 
 test("Card presentation preferences survive saving and reading", () => {

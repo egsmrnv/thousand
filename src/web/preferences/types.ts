@@ -16,6 +16,10 @@ export const CARD_LAYOUT_OPTIONS = [
     ["full", "cardLayoutFull"], ["compact-table", "cardLayoutCompactTable"], ["compact", "cardLayoutCompact"]
 ] as const satisfies readonly (readonly [string, MessageKey])[];
 
+export const TEXT_SIZE_OPTIONS = [
+    [100, "textSizeDefault"], [115, "textSizeLarge"], [130, "textSizeExtraLarge"]
+] as const satisfies readonly (readonly [number, MessageKey])[];
+
 type Theme = "light" | "dark";
 
 export type UserPreferences = {
@@ -36,6 +40,7 @@ export type UserPreferences = {
         readonly language: Language;
     };
     readonly accessibility: {
+        readonly textSize: typeof TEXT_SIZE_OPTIONS[number][0];
         readonly cardLayout: typeof CARD_LAYOUT_OPTIONS[number][0];
         readonly showCardDecorations: boolean;
         readonly reducedMotion: boolean;

@@ -53,7 +53,7 @@ export const MESSAGES = {
     mainStart: { ru: "Начать игру", en: "Start game" },
     continueGame: { ru: "Продолжить партию", en: "Continue game" },
     menuGameSummary: { ru: "Игроков: {count} · Раздача {number}", en: "Players: {count} · Round {number}" },
-    menuGameScore: { ru: "Ваш счёт: {score}", en: "Your score: {score}" },
+    menuGameScore: { ru: " · Счёт: {score}", en: " · Score: {score}" },
     confirmReplaceGame: { ru: "Начать новую партию? Незавершённая партия будет потеряна.", en: "Start a new game? The unfinished game will be lost." },
     gameHistory: { ru: "История игр", en: "Game history" },
     aboutGame: { ru: "О проекте", en: "About" },

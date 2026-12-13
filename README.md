@@ -37,7 +37,7 @@ The table and the [card studio](./tools/card-studio) share [PlayingCard](./src/w
 
 Required decisions open over the table and block the toolbar. View table is available when challenging a bid or reviewing a hand eligible for a redeal. During exchange, cards received from the talon carry a Talon badge. Select a card and choose a recipient, or use Transfer card or Enter for a random remaining recipient. Activate an assigned card to show Undo transfer. Round history, settings and keyboard help pause local automation while open.
 
-In Gameplay, Highlight marriages is on by default and adds a soft glow under each king–queen pair of the same suit in your hand. A game with penalties and either DangerZone or bidding bluff locks the hint off for that game.
+In Game, Highlight marriages is on by default and marks king–queen pairs in your hand as soon as the cards are dealt. During exchange, the hints reflect the cards you are keeping. A game with penalties and either DangerZone or bidding bluff locks the hint off for that game.
 
 With the web and studio servers running, `npm run test:web:browser` checks the responsive layout, settings, mouse and touch interaction in Chromium. Pass `-- full` to play complete keyboard-driven games at all three table sizes. The script uses a separately installed Playwright and Chromium. If Playwright is installed outside the project, set `THOUSAND_PLAYWRIGHT` to its `index.mjs` path.
 
@@ -196,7 +196,7 @@ npm run cli
 
 Обязательные решения открываются поверх стола и блокируют верхнюю панель. «Посмотреть стол» можно при оспаривании ставки и проверке руки с правом на пересдачу. При обмене полученные карты отмечены плашкой «Прикуп». Выберите карту и получателя либо нажмите «Передать карту» или Enter, чтобы выбрать получателя случайно. Нажмите на назначенную карту, чтобы открыть действие «Отменить передачу». Открытая история раздач, настройки и справка приостанавливают локальные автоматические действия.
 
-В «Игровом процессе» настройка «Подсвечивать марьяжи» по умолчанию включена и отмечает короля и даму одной масти мягким свечением снизу. Если в партии включены штрафы и действует DangerZone или блеф в торгах, подсветка отключается до конца партии.
+В разделе «Игра» настройка «Подсвечивать марьяжи» по умолчанию включена. Она отмечает короля и даму одной масти сразу после раздачи. При обмене подсказки учитывают карты, которые остаются у вас. Если в партии включены штрафы и действует DangerZone или блеф в торгах, подсветка отключается до конца партии.
 
 При запущенных игровом сервере и конструкторе команда `npm run test:web:browser` проверяет раскладку, настройки, мышь и касания в Chromium. Аргумент `-- full` запускает полные партии с клавиатуры для трёх размеров стола. Для скрипта нужны отдельно установленные Playwright и Chromium. Если Playwright установлен вне проекта, укажите путь к его `index.mjs` в `THOUSAND_PLAYWRIGHT`.
 

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
 import { Icon } from "../PlayingCard.tsx";
@@ -64,6 +64,7 @@ const KEYBOARD_GROUPS = [
     ["keyboardCardActions", [
         ["↑", "keyboardHandSelect"],
         ["← / →", "keyboardHandFocus"],
+        ["Shift+← / Shift+→", "keyboardHandEdges"],
         ["↓ / Esc", "keyboardClearSelection"],
         ["Enter", "keyboardPlayOrTransfer"],
         ["↑ / Enter", "keyboardUndoTransfer"],
@@ -87,7 +88,14 @@ function KeyboardGuide(): ReactElement {
                     <h3>{t(heading)}</h3>
                     <dl>{actions.map(([keys, description]) => (
                         <div key={description}>
-                            <dt><kbd>{keys}</kbd></dt>
+                            <dt>{keys.split(" / ").map((chord, index) => (
+                                <Fragment key={chord}>
+                                    {index > 0 && " / "}
+                                    <span className="keyboard-chord">{chord.split("+").map((key, keyIndex) => (
+                                        <Fragment key={key}>{keyIndex > 0 && "+"}<kbd>{key}</kbd></Fragment>
+                                    ))}</span>
+                                </Fragment>
+                            ))}</dt>
                             <dd>{t(description)}</dd>
                         </div>
                     ))}</dl>

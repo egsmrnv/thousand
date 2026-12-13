@@ -2,7 +2,7 @@ import { RANKS, GAME_PHASES, CUT_PENALTY_LIMIT, MIN_HAND_POINTS, BANANAS_COUNT, 
 import { createGameRules, DEFAULT_GAME_RULES } from "./settings.ts";
 import type { GameRules } from "./settings.ts";
 import { getRandomIndex, validateDeck, dealCards, validateDeal } from "./deck.ts";
-import type { GameState, PlayerState, CutResult } from "./types.ts";
+import type { Card, GameState, PlayerState, CutResult } from "./types.ts";
 import { getCardsPoints } from "./cards.ts";
 import { getActivePlayers, applyPenalty, restartUnplayedRound, resetRoundState, setGameRandomSource, getGameRandomSource, shuffleRoundDeck } from "./state.ts";
 
@@ -280,6 +280,22 @@ export function canRequestRedeal(game: GameState, playerId: number): boolean {
     return findEligibleRedealPlayer(game, playerId) !== undefined;
 }
 
+/**
+ * Returns the hand conditions for a redeal.
+ * Возвращает основания пересдачи по составу руки.
+*/
+export function getHandRedealReasons(hand: readonly Card[], playerCount: number): { readonly points: number; readonly minPoints: number; readonly lowPoints: boolean; readonly fourNines: boolean; readonly fourJacks: boolean } {
+    // (!) Not enough card points
+    const points = getCardsPoints(hand);
+    const minPoints = playerCount === 2 ? MIN_HAND_POINTS_TWO_PLAYERS : MIN_HAND_POINTS;
+
+    // 4x9 or 4xJ
+    const nineCount = hand.filter(card => card.rank === RANKS.NINE).length;
+    const jackCount = hand.filter(card => card.rank === RANKS.JACK).length;
+
+    return { points, minPoints, lowPoints: points < minPoints, fourNines: nineCount === 4, fourJacks: jackCount === 4 };
+}
+
 function findEligibleRedealPlayer(game: GameState, playerId: number): PlayerState | undefined {
     if (!game.rules.allowRedeal)
         return undefined;
@@ -298,20 +314,8 @@ function findEligibleRedealPlayer(game: GameState, playerId: number): PlayerStat
     if (game.rules.enableBananas && player.bananasRemaining <= 0)
         return undefined;
 
-    const nineCount = player.hand.filter(card => card.rank === RANKS.NINE).length;
-    const jackCount = player.hand.filter(card => card.rank === RANKS.JACK).length;
-
-    // 4x9 or 4xJ 
-    if (nineCount === 4 || jackCount === 4)
-        return player;
-
-    const minHandPoints = game.players.length === 2 ? MIN_HAND_POINTS_TWO_PLAYERS : MIN_HAND_POINTS;
-
-    // (!) Not enough card points
-    if (getCardsPoints(player.hand) < minHandPoints)
-        return player;
-
-    return undefined;
+    const reasons = getHandRedealReasons(player.hand, game.players.length);
+    return reasons.fourNines || reasons.fourJacks || reasons.lowPoints ? player : undefined;
 }
 
 export function requestRedeal(game: GameState, playerId: number): void {

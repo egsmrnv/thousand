@@ -108,14 +108,17 @@ async function checkMarriageHighlights(hand) {
         label: slot.getAttribute("aria-label"),
         marked: slot.hasAttribute("data-marriage"),
         assigned: slot.hasAttribute("data-assigned"),
+        talon: slot.hasAttribute("data-talon"),
+        badge: slot.querySelector(".hand-marriage") !== null,
         glowing: getComputedStyle(slot.querySelector(".playing-card")).backgroundImage !== "none"
     })));
-    const labels = new Set(cards.map(card=>card.label));
+    const labels = new Set(cards.filter(card=>!card.assigned).map(card=>card.label));
     for (const card of cards) {
         const [rank, suit] = card.label.split(" · ");
-        const paired = (rank === "K" && labels.has(`Q · ${suit}`)) || (rank === "Q" && labels.has(`K · ${suit}`));
+        const paired = !card.assigned && ((rank === "K" && labels.has(`Q · ${suit}`)) || (rank === "Q" && labels.has(`K · ${suit}`)));
         assert.equal(card.marked,paired,card.label);
-        assert.equal(card.glowing,paired && !card.assigned,card.label);
+        assert.equal(card.badge,paired,card.label);
+        assert.equal(card.glowing,paired || (card.talon && !card.assigned),card.label);
     }
     return cards.some(card=>card.marked);
 }
@@ -194,7 +197,7 @@ async function checkPreferences() {
             await checkCardFace(emblem,false,style);
         }
         await option(page,"Синий");
-        await selectCategory(page,"Игровой процесс");
+        await selectCategory(page,"Игра");
         const marriageHighlights = panel.getByRole("checkbox",{name:"Подсвечивать марьяжи"});
         assert(await marriageHighlights.isChecked());
         await press(marriageHighlights,"Space");
@@ -225,7 +228,7 @@ async function checkPreferences() {
         await selectCategory(page,"Оформление");
         assert.equal(await backPattern.isChecked(),false);
         await press(backPattern,"Space");
-        await selectCategory(page,"Игровой процесс");
+        await selectCategory(page,"Игра");
         assert.equal(await marriageHighlights.isChecked(),false);
         await press(marriageHighlights,"Space");
         await selectCategory(page,"Доступность");
@@ -438,7 +441,7 @@ async function openSession({count, width, height, language, touch = false, dange
     assert.equal(await page.locator("#user-preferences[open]").count(),0);
     await page.keyboard.press("s");
     assert(await page.locator("#user-preferences[open]").isVisible());
-    await selectCategory(page,ru?"Игровой процесс":"Gameplay");
+    await selectCategory(page,ru?"Игра":"Game");
     const marriageHighlights = page.getByRole("checkbox",{name:ru?"Подсвечивать марьяжи":"Highlight marriages",exact:true});
     const allowMarriageHighlights = !penalties || (!danger && !bluff);
     assert.equal(await marriageHighlights.isEnabled(),allowMarriageHighlights);
@@ -572,6 +575,13 @@ async function run(config) {
                     const summary = await resignation.innerText();
                     assert.match(summary,/\d+ (points|очков)/);
                     assert.equal(/сдающий|non-playing dealer/.test(summary),count === 4);
+                    assert.match(await resignation.locator("strong").innerText(),/^−\d+$/);
+                    assert.equal(await decision.locator(".contract-actions .primary-table-action").count(),1);
+                }
+                if (/^(Review your hand|Проверьте свою руку)$/.test(title)) {
+                    assert.equal(await decision.locator(".redeal-action .primary-table-action").count(),1);
+                    assert(await decision.locator(".redeal-reasons").innerText());
+                    assert.equal(await decision.locator("[data-modal-initial-focus]").evaluate(button=>button === document.activeElement),true);
                 }
             }
             if (!checkedPreview && await preview.count()) {
@@ -676,7 +686,13 @@ async function run(config) {
                     }
                     await page.keyboard.press("ArrowRight");
                     assert(await page.locator(".hand-slot:focus").count());
+                    const lastCard = page.locator(".hand-zone[data-playing=true] .hand-slot:not(:disabled)").last();
+                    await page.keyboard.press("Shift+ArrowRight");
+                    assert(await lastCard.evaluate(card=>card === document.activeElement));
+                    assert.equal(await page.locator(".hand-slot[aria-pressed=true]").count(),0);
                     await page.keyboard.press("ArrowUp");
+                    await page.keyboard.press("Shift+ArrowLeft");
+                    assert(await focusCard.evaluate(card=>card === document.activeElement && card.getAttribute("aria-pressed") === "true"));
                     assert.equal(await page.locator(".hand-slot[aria-pressed=true]").count(),1);
                     const chosen=page.locator(".hand-slot[aria-pressed=true]");
                     await checkCardFace(chosen.locator(".playing-card"),config.layout === "compact",config.style,false);
@@ -731,7 +747,7 @@ async function run(config) {
                     assert.match(await page.locator(".banana-status").innerText(), /3/);
                 await press(page.getByRole("button",{name:/^(Game settings|Настройки игры)$/}));
                 assert(await page.locator("#user-preferences[open]").isVisible());
-                await selectCategory(page,ru?"Игровой процесс":"Gameplay");
+                await selectCategory(page,ru?"Игра":"Game");
                 const marriageHighlights = page.getByRole("checkbox",{name:/^(Подсвечивать марьяжи|Highlight marriages)$/});
                 assert.equal(await marriageHighlights.isEnabled(),allowMarriageHighlights);
                 if (allowMarriageHighlights) {
@@ -856,6 +872,10 @@ async function run(config) {
                     const talonLabels = await exchange.locator(".talon-cards .playing-card").evaluateAll(cards => cards.map(card => card.getAttribute("aria-label")).sort());
                     assert.equal(await talon.locator(".hand-talon").count(),count === 2 ? 2 : 3);
                     assert.deepEqual(handLabels,talonLabels);
+                    if (await redeal.count()) {
+                        assert.match(await redeal.getAttribute("class"),/primary-table-action/);
+                        assert(await exchange.locator("#talon-redeal-reason").isVisible());
+                    }
                     assert.equal(await recipients.count(),count === 2 ? 1 : 2);
                     if (count === 4) assert.equal(await exchange.locator('.player-seat[data-active="false"] .seat-transfer-target').count(),0);
                     if (count > 2) {
@@ -867,6 +887,9 @@ async function run(config) {
                         assert(await assigned.isEnabled());
                         assert(await assigned.locator(".hand-assignment").isVisible());
                         assert.equal(await assigned.locator(".hand-talon").count(),0);
+                        assert.equal(await assigned.locator(".hand-marriage").count(),0);
+                        assert.equal(await assigned.locator(".playing-card").evaluate(card=>getComputedStyle(card).backgroundImage),"none");
+                        if (allowMarriageHighlights) await checkMarriageHighlights(exchange.locator(".hand-slot"));
                         await press(available.first(),"ArrowUp");
                         assert.equal(await assigned.evaluate(card=>Number(getComputedStyle(card).getPropertyValue("--brightness"))),0.42);
                         await page.keyboard.press("Escape");
@@ -885,6 +908,16 @@ async function run(config) {
                         await page.keyboard.press("Escape");
                         assert.equal(await assigned.getAttribute("data-card-id"),cardId);
                         assert(await undo.isVisible());
+                        await assigned.focus();
+                        for (const key of ["s","h"]) {
+                            await page.keyboard.press(key);
+                            assert(await page.locator("#user-preferences[open]").isVisible());
+                            await page.keyboard.press("Escape");
+                            assert.equal(await page.locator("#user-preferences[open]").count(),0);
+                            assert.equal(await assigned.getAttribute("data-card-id"),cardId);
+                            assert(await assigned.evaluate(card=>card === document.activeElement));
+                            assert(await undo.isVisible());
+                        }
                         if (touch) await undo.tap();
                         else {
                             await assigned.focus();

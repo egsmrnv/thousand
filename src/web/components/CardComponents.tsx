@@ -116,7 +116,9 @@ export function PlayerHand({ cards, style, compact, highlightMarriages, actionCa
     if (cards.length === 0)
         return null;
 
-    const marriageSuits = highlightMarriages ? findMarriages(cards) : [];
+    // An assigned card no longer contributes to the projected hand.
+    // Назначенная карта больше не участвует в марьяжах будущей руки.
+    const marriageSuits = highlightMarriages ? findMarriages(cards.filter(card => !assignedRecipients.has(getCardId(card)))) : [];
 
     function isInteractive(cardId: number): boolean {
         return isExchanging || (canPlay && (legalCardIds?.has(cardId) ?? true));
@@ -130,15 +132,30 @@ export function PlayerHand({ cards, style, compact, highlightMarriages, actionCa
     }
 
     function handleCardKey(event: KeyboardEvent<HTMLButtonElement>, card: Card): void {
-        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing)
+        const horizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
+        if (event.altKey || event.ctrlKey || event.metaKey || (event.shiftKey && !horizontal) || event.nativeEvent.isComposing)
             return;
 
         const cardId = getCardId(card);
-        if (event.key === "ArrowLeft" || event.key === "ArrowRight")
+        if (horizontal)
         {
             event.preventDefault();
 
-            const buttons = Array.from(event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button.hand-slot:not(:disabled)") ?? []);
+            const selector = event.shiftKey ? ".hand-slot:not(:disabled, [data-assigned='true'])" : ".hand-slot:not(:disabled)";
+            const buttons = Array.from(event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(selector) ?? []);
+            if (event.shiftKey)
+            {
+                const edge = event.key === "ArrowLeft" ? buttons[0] : buttons.at(-1);
+                edge?.focus();
+                if (edge !== undefined && actionCardId !== null)
+                {
+                    const edgeCard = cards.find(card => String(getCardId(card)) === edge.dataset.cardId);
+                    if (edgeCard !== undefined)
+                        onSelect(edgeCard, true);
+                }
+                return;
+            }
+
             const index = buttons.indexOf(event.currentTarget);
             const offset = event.key === "ArrowLeft" ? -1 : 1;
             buttons[(index + offset + buttons.length) % buttons.length]?.focus();
@@ -178,14 +195,17 @@ export function PlayerHand({ cards, style, compact, highlightMarriages, actionCa
                         const isLegal = legalCardIds === null || legalCardIds.has(cardId);
                         const recipient = assignedRecipients.get(cardId);
                         const isTalon = talonCardIds?.has(cardId) ?? false;
-                        const isMarriage = (card.rank === RANKS.KING || card.rank === RANKS.QUEEN) && marriageSuits.includes(card.suit);
+                        const isMarriage = recipient === undefined && (card.rank === RANKS.KING || card.rank === RANKS.QUEEN) && marriageSuits.includes(card.suit);
                         const description = recipient !== undefined ? t("exchangeCardAssigned", { name: recipient.name }) : [isTalon ? t("talon") : "", isMarriage ? t("marriageCardHint") : ""].filter(Boolean).join(" ");
 
                         return (
                             <button type="button" className="hand-slot" key={cardId} aria-label={`${face.rank} · ${face.suit.name}`} aria-description={description || undefined} aria-pressed={actionCardId === cardId} data-card-id={cardId} data-assigned={recipient !== undefined || undefined} data-talon={isTalon || undefined} data-marriage={isMarriage || undefined} data-legal={isLegal} disabled={!isInteractive(cardId)} tabIndex={cardId === tabCardId ? 0 : -1} onFocus={() => setFocusedCardId(cardId)} onKeyDown={event => handleCardKey(event, card)} onClick={() => activateCard(card)}>
                                 <PlayingCard {...face} style={style} compact={compact}/>
-                                {recipient !== undefined ? (<span className="hand-assignment" aria-hidden="true">{recipient.symbol} {recipient.name}</span>) : isTalon && (
-                                    <span className="hand-talon-marker" aria-hidden="true"><span className="hand-talon"><Icon name="cards"/>{t("talon")}</span></span>
+                                {recipient !== undefined ? (<span className="hand-assignment" aria-hidden="true">{recipient.symbol} {recipient.name}</span>) : (isTalon || isMarriage) && (
+                                    <span className="hand-card-indicators" aria-hidden="true">
+                                        {isMarriage && (<span className="hand-marriage"><Icon name="rings"/><span>{t("marriage")}</span></span>)}
+                                        {isTalon && (<span className="hand-talon"><Icon name="cards"/><span>{t("talon")}</span></span>)}
+                                    </span>
                                 )}
                             </button>
                         );

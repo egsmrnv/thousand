@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, MouseEvent, ReactElement } from "react";
 
-import { GAME_PHASES, getCardId } from "thousand-game";
+import { GAME_PHASES, MIN_TALON_POINTS, getCardId, getCardsPoints, getHandRedealReasons } from "thousand-game";
 import type { Card, CardTransfer } from "thousand-game";
 
 import { GameTable } from "../GameTable.tsx";
@@ -336,10 +336,20 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
         </>
     );
 
+    const handRedealReasons = observation.actions.canRequestRedeal ? getHandRedealReasons(observation.hand, observation.players.length) : null;
     const reviewActions = (
         <>
-            <button type="button" className="primary-table-action" aria-keyshortcuts="Enter" onClick={() => game.reviewHand(false)}>{t("continue")}<KeyHint keyName="Enter"/></button>
-            {observation.actions.canRequestRedeal && (<button type="button" onClick={() => game.reviewHand(true)}>{t("redeal")}</button>)}
+            <button type="button" className={handRedealReasons === null ? "primary-table-action" : undefined} data-modal-initial-focus={handRedealReasons === null ? undefined : ""} aria-keyshortcuts="Enter" onClick={() => game.reviewHand(false)}>{t("continue")}<KeyHint keyName="Enter"/></button>
+            {handRedealReasons !== null && (
+                <div className="redeal-action">
+                    <button type="button" className="primary-table-action" aria-describedby="hand-redeal-reasons" onClick={() => game.reviewHand(true)}>{t("redeal")}</button>
+                    <small className="redeal-reasons" id="hand-redeal-reasons">
+                        {handRedealReasons.lowPoints && (<span>{t("handRedealPoints", { points: handRedealReasons.points, min: handRedealReasons.minPoints })}</span>)}
+                        {handRedealReasons.fourNines && (<span>{t("handRedealNines")}</span>)}
+                        {handRedealReasons.fourJacks && (<span>{t("handRedealJacks")}</span>)}
+                    </small>
+                </div>
+            )}
             {observation.rules.allowRedeal && observation.rules.enableBananas && (<span className="banana-status"><span aria-hidden="true">🍌</span> {t("bananasRemaining")} · {humanPlayer?.bananasRemaining ?? 0}</span>)}
         </>
     );
@@ -417,7 +427,12 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
                 </div>
                 {showRandomHint && (<small id="exchange-random-hint">{t("exchangeRandomHint")}</small>)}
                 {errorMessage}
-                {transfers.length === 0 && observation.actions.canRequestTalonRedeal && (<button type="button" className="exchange-redeal" onClick={game.redealTalon}>{t("talonRedeal")}</button>)}
+                {transfers.length === 0 && observation.actions.canRequestTalonRedeal && (
+                    <div className="redeal-action">
+                        <button type="button" className="exchange-redeal primary-table-action" aria-describedby="talon-redeal-reason" onClick={game.redealTalon}>{t("talonRedeal")}</button>
+                        <small className="redeal-reasons" id="talon-redeal-reason">{t("talonRedealPoints", { points: getCardsPoints(observation.visibleTalon), min: MIN_TALON_POINTS })}</small>
+                    </div>
+                )}
             </section>
         )
     } : null;

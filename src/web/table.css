@@ -132,9 +132,9 @@ button { cursor: pointer; }
 }
 
 .table-toolbar button:hover,
-.game-controls button:hover:not(:disabled),
+.game-controls button:hover:not(:disabled, .primary-table-action),
 .center-actions button:hover:not(.primary-table-action),
-.exchange-guide button:hover,
+.exchange-guide button:hover:not(.primary-table-action),
 .card-actions button:hover:not(.primary-table-action) {
     background: var(--active);
 }
@@ -222,9 +222,11 @@ button { cursor: pointer; }
 .center-actions:empty, .table-center:empty, .game-controls:empty { display: none; }
 
 .review-caption, .banana-status { flex-basis: 100%; font-size: calc(.875rem * var(--text-scale)); }
+.center-actions:has(.redeal-action) { align-items: start; }
+.redeal-action { display: grid; justify-items: center; gap: 4px; }
+.redeal-reasons { display: grid; gap: 2px; font-size: calc(12px * var(--text-scale)); text-align: center; }
 
-.center-actions .primary-table-action,
-.card-actions .primary-table-action {
+:is(.center-actions, .card-actions, .contract-actions, .exchange-guide) .primary-table-action {
     padding-inline: clamp(12px, 3vw, 24px);
     background: var(--table-accent);
     color: var(--table-accent-ink);
@@ -392,9 +394,12 @@ button { cursor: pointer; }
     transition: transform var(--motion-duration) ease-out, box-shadow var(--motion-duration) ease-out, filter var(--motion-duration) ease-out, border-color var(--motion-duration) ease-out;
 }
 
-.hand-slot[data-marriage="true"]:not([data-assigned="true"]) .playing-card {
-    --marriage-glow: color-mix(in srgb, var(--pigment) 65%, var(--highlight));
-    background-image: radial-gradient(ellipse 85% clamp(6px, 1.1vw, 13px) at bottom, color-mix(in srgb, var(--marriage-glow) 72%, transparent), transparent);
+.hand-slot[data-marriage="true"] { --marriage-glow: color-mix(in srgb, var(--highlight) 75%, transparent); }
+.hand-slot[data-talon="true"] { --talon-glow: color-mix(in srgb, var(--gold) 78%, transparent); }
+.hand-slot:is([data-marriage="true"], [data-talon="true"]):not([data-assigned="true"]) .playing-card {
+    background-image:
+        radial-gradient(ellipse 70% clamp(7px, 1.1vw, 14px) at 15% 100%, var(--talon-glow, transparent), transparent),
+        radial-gradient(ellipse 85% clamp(8px, 1.4vw, 16px) at 80% 100%, var(--marriage-glow, transparent), transparent);
 }
 
 .player-hand {
@@ -414,7 +419,8 @@ button { cursor: pointer; }
     .player-hand:has(.hand-slot:hover:not(:disabled, [data-assigned="true"])) .hand-slot:not(:hover, [aria-pressed="true"], :focus-visible, [data-assigned="true"]) { --brightness: .78; }
 }
 .hand-assignment,
-.hand-talon {
+.hand-talon,
+.hand-marriage {
     width: max-content;
     padding: 2px 4px;
     border-radius: 4px;
@@ -435,37 +441,36 @@ button { cursor: pointer; }
     inset-block-end: 4px;
     max-width: calc(var(--card-width) - 4px);
 }
-.hand-talon-marker {
+.hand-card-indicators {
     position: absolute;
     z-index: 3;
     inset-block: 0;
     inset-inline-start: 0;
     width: var(--card-width);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 0 0 2px 2px;
     transform: var(--lift, none);
     transition: transform var(--motion-duration) ease-out;
     pointer-events: none;
 }
-.hand-talon {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-start: 2px;
+.hand-talon,
+.hand-marriage {
     display: flex;
+    flex-wrap: wrap;
+    flex-shrink: 0;
     align-items: center;
-    gap: 2px;
-    max-width: max(calc(var(--card-width) - 4px), calc(2 * var(--step) - 4px));
-    padding: 1px 3px;
+    gap: 1px 2px;
+    max-width: min(calc(var(--card-width) - 4px), calc(var(--step) - 2px));
+    padding: 1px 2px;
     font-size: calc(9px * var(--text-scale));
-    translate: 0 -60%;
 }
-.hand-talon .icon { width: 1.2em; height: 1.2em; padding: 1px; border-radius: 3px; flex: none; }
-.hand-slot:last-child .hand-talon { inset-inline: auto 2px; }
-
-/* Stagger labels on cramped hands to keep adjacent talon cards readable. */
-/* На узкой руке разводим подписи соседних карт прикупа по высоте. */
-@container (max-width: 460px) {
-    .hand-rail:has(.hand-talon) { padding-block-end: 6px; }
-    .hand-slot:nth-child(even of [data-talon="true"]) .hand-talon { inset-block: auto 0; translate: 0 60%; }
-}
+:is(.hand-talon, .hand-marriage) > span { min-width: 0; }
+:is(.hand-talon, .hand-marriage) .icon { width: 1.2em; height: 1.2em; padding: 1px; border-radius: 3px; flex: none; }
+.hand-marriage .icon { background: var(--highlight); color: var(--panel); }
 [data-reduced-motion] .game-table {
     --motion-duration: 0ms;
     --card-lift: none;
@@ -510,6 +515,7 @@ button { cursor: pointer; }
 }
 .modal-overlay[open] { display: grid; place-items: center; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .modal-overlay::backdrop { background: #070e1157; transition: background var(--motion-duration, 160ms) ease-out; }
+.modal-overlay[data-auxiliary]::backdrop { background: rgb(7 14 17 / 65%); }
 [data-reduced-motion] .modal-overlay::backdrop { transition: none; }
 @media (prefers-reduced-motion: reduce) {
     .modal-overlay::backdrop { transition: none; }
@@ -592,7 +598,9 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px;
-    margin-block: 10px 14px;
+    margin-block: 10px 12px;
+    padding-block-end: 10px;
+    border-block-end: 1px solid var(--seam);
 }
 
 .preferences-categories button, .preferences-reset button {
@@ -626,10 +634,21 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 }
 
 .keyboard-guide { display: grid; gap: 12px; font-size: calc(14px * var(--text-scale)); }
+.keyboard-guide > section + section { padding-block-start: 6px; }
 .keyboard-guide h3 { margin: 0 0 6px; font-size: calc(15px * var(--text-scale)); }
 .keyboard-guide dl { display: grid; gap: 5px; margin: 0; }
 .keyboard-guide dl > div { display: grid; grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr); align-items: start; gap: 10px; }
-.keyboard-guide kbd { font: inherit; font-weight: 700; }
+.keyboard-chord { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; white-space: nowrap; }
+.keyboard-guide kbd {
+    padding: 1px 4px;
+    border: 1px solid var(--seam);
+    border-radius: 4px;
+    background: var(--track);
+    box-shadow: 0 1px var(--seam);
+    font: inherit;
+    font-size: .9em;
+    font-weight: 700;
+}
 .keyboard-guide dd { margin: 0; }
 .keyboard-guide p { margin: 0; }
 
@@ -1153,6 +1172,8 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 .contract-captions { display: grid; gap: 4px; }
 .resignation-summary { display: grid; gap: 6px; font-size: calc(13px * var(--text-scale)); line-height: 1.35; }
 .resignation-summary p { margin: 0; }
+.resignation-summary strong { color: var(--table-red); }
+.contract-actions .resign-action { color: var(--table-red); border-color: color-mix(in srgb, var(--table-red) 45%, transparent); }
 
 .contract-stepper strong {
     font-size: calc(32px * var(--text-scale));

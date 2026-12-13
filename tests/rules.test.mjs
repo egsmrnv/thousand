@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { GAME_PHASES, RANKS, SUITS } from '../src/engine/constants.ts';
+import { GAME_PHASES, MIN_HAND_POINTS, RANKS, SUITS } from '../src/engine/constants.ts';
 import { createDeck, validateDeck } from '../src/engine/deck.ts';
 import { getCardsPoints, getCardsPointsWithMarriages } from '../src/engine/cards.ts';
 import { createGameRules } from '../src/engine/settings.ts';
-import { createGame, canRequestRedeal } from '../src/engine/engine.ts';
+import { createGame, canRequestRedeal, getHandRedealReasons } from '../src/engine/engine.ts';
 import { canRaiseBid, getMaxBid } from '../src/engine/bidding.ts';
 import { getLegalMoves, canDeclareMarriage } from '../src/engine/tricks.ts';
 import { roundPoints } from '../src/engine/scoring.ts';
@@ -41,6 +41,17 @@ for (const [count, points, ranks, allowed] of [
         assert.equal(canRequestRedeal(game, 0), allowed);
     });
 }
+
+test('hand redeal reasons include both rank and low-point conditions', () => {
+    const cards = hand([NINE, NINE, NINE, NINE, JACK, JACK, QUEEN]);
+    assert.deepEqual(getHandRedealReasons(cards, 3), {
+        points: getCardsPoints(cards),
+        minPoints: MIN_HAND_POINTS,
+        lowPoints: true,
+        fourNines: true,
+        fourJacks: false
+    });
+});
 
 test('all cards are distinct; a duplicate invalidates the deck', () => {
     const deck = createDeck();

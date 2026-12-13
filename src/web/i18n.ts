@@ -88,7 +88,7 @@ export const MESSAGES = {
     showKeyHints: { ru: "Показывать подсказки клавиш", en: "Show keyboard hints" },
     preferencesCategories: { ru: "Разделы настроек", en: "Preference categories" },
     preferencesAppearance: { ru: "Оформление", en: "Appearance" },
-    preferencesGameplay: { ru: "Игровой процесс", en: "Gameplay" },
+    preferencesGameplay: { ru: "Игра", en: "Game" },
     preferencesGeneral: { ru: "Общие", en: "General" },
     preferencesAccessibility: { ru: "Доступность", en: "Accessibility" },
     textSize: { ru: "Размер текста", en: "Text size" },
@@ -108,6 +108,7 @@ export const MESSAGES = {
     highlightMarriages: { ru: "Подсвечивать марьяжи", en: "Highlight marriages" },
     marriageHighlightRestricted: { ru: "Подсветка недоступна в партиях с DangerZone или блефом в торгах при включённых штрафах.", en: "Highlights are unavailable when penalties are on and DangerZone or bidding bluff is active." },
     marriageCardHint: { ru: "Часть марьяжа", en: "Part of a marriage" },
+    marriage: { ru: "Марьяж", en: "Marriage" },
     reduceMotion: { ru: "Уменьшить анимацию", en: "Reduce motion" },
     enableLetterShortcuts: { ru: "Буквенные горячие клавиши", en: "Letter shortcuts" },
     resetPreferenceCategory: { ru: "Сбросить раздел", en: "Reset category" },
@@ -216,6 +217,9 @@ export const MESSAGES = {
     cutCount: { ru: "Количество снимаемых карт", en: "Number of cards to cut" },
     reviewHand: { ru: "Проверьте свою руку", en: "Review your hand" },
     redeal: { ru: "Пересдача", en: "Redeal" },
+    handRedealPoints: { ru: "Очки в руке — {points}. Минимум — {min}.", en: "Hand points — {points}. Minimum — {min}." },
+    handRedealNines: { ru: "В руке четыре девятки.", en: "You have four nines." },
+    handRedealJacks: { ru: "В руке четыре валета.", en: "You have four jacks." },
 
     // Bidding. / Торговля.
 
@@ -237,6 +241,7 @@ export const MESSAGES = {
     takeTalon: { ru: "Взять прикуп", en: "Take talon" },
     talonPoints: { ru: "Очки прикупа: {points}", en: "Talon points: {points}" },
     talonRedeal: { ru: "Пересдача по прикупу", en: "Talon redeal" },
+    talonRedealPoints: { ru: "Очки в прикупе — {points}. Минимум — {min}.", en: "Talon points — {points}. Minimum — {min}." },
     exchangeChooseCard: { ru: "Выберите карту для передачи", en: "Choose a card to transfer" },
     exchangeChooseRecipient: { ru: "Выберите получателя", en: "Choose a recipient" },
     exchangeRemaining: { ru: "Осталось передать: {count}", en: "Cards left to transfer: {count}" },
@@ -261,9 +266,11 @@ export const MESSAGES = {
     winningBid: { ru: "Выигранная ставка: {amount}", en: "Winning bid: {amount}" },
     startPlaying: { ru: "Начать розыгрыш", en: "Start playing" },
     resign: { ru: "Расписаться", en: "Resign contract" },
-    resignationScore: { ru: "Базовое списание с вашего счёта — {amount} очков. Каждый активный соперник вне бочки получает половину заказа с округлением до ближайших пяти, при равном расстоянии — вниз.", en: "The base deduction from your score is {amount} points. Each active opponent off the barrel receives half the contract, rounded to the nearest five with ties rounded down." },
+    resignationDeduction: { ru: "Базовое списание", en: "Base deduction" },
+    resignationPoints: { ru: "очков", en: "points" },
+    resignationPayout: { ru: "Активным соперникам вне бочки — половина заказа с округлением до ближайшего кратного пяти (при равенстве — вниз).", en: "Active opponents off the barrel get half the contract, rounded to the nearest five with ties rounded down." },
     resignationDealer: { ru: "Неиграющий сдающий вне бочки получает очки прикупа.", en: "The non-playing dealer receives the talon points if off the barrel." },
-    resignationEnd: { ru: "Раздача заканчивается без взяток и болтов. Роспись действует и при отключённых штрафах.", en: "The round ends without tricks or bolts. Resignation applies even when penalties are off." },
+    resignationEnd: { ru: "Раздача завершится без взяток и болтов.", en: "The round ends without tricks or bolts." },
     contractResigned: { ru: "Заказчик расписался. Раздача завершена.", en: "The contract was resigned. Round completed." },
 
     // Trick play. / Розыгрыш взяток.
@@ -282,6 +289,7 @@ export const MESSAGES = {
     keyboardCardActions: { ru: "Розыгрыш и обмен картами", en: "Playing and exchanging cards" },
     keyboardHandSelect: { ru: "Перейти к первой доступной карте. В руке — выбрать карту в фокусе.", en: "Focus the first available card. In the hand, select the focused card." },
     keyboardHandFocus: { ru: "Перемещать фокус по картам, включая назначенные.", en: "Move focus between cards, including assigned ones." },
+    keyboardHandEdges: { ru: "Перейти к крайней доступной карте. Если карта выбрана, перенести выбор.", en: "Jump to the first or last available card. If a card is selected, move the selection too." },
     keyboardClearSelection: { ru: "Снять выбор карты или закрыть действие отмены.", en: "Clear the card selection or close the undo action." },
     keyboardPlayOrTransfer: { ru: "Сыграть выбранную карту или передать её случайному из оставшихся получателей.", en: "Play the selected card or transfer it to a random remaining recipient." },
     keyboardUndoTransfer: { ru: "На назначенной карте открыть кнопку отмены. Перейти к ней через Tab и нажать Enter.", en: "On an assigned card, show the undo button. Tab to it and press Enter." },

@@ -145,15 +145,27 @@ export type TrickResult = {
     readonly remainingTalon: readonly Card[];
 };
 
+export type MarriageDeclaration = {
+    readonly kind: "suit";
+    readonly suit: Suit;
+    readonly points: number;
+} | {
+    readonly kind: "ace";
+    readonly points: number;
+};
+
 /**
  * Результат команды хода. outcome: 0 - сыгран, 1 - оштрафован
  * Card play result. outcome: 0 - played, 1 - penalized
 */
 export type PlayCardResult = {
     readonly outcome: 0;
+    readonly played: PlayedCard;
+    readonly marriage: MarriageDeclaration | null;
     readonly completedTrick: TrickResult | null;
 } | {
     readonly outcome: 1;
+    readonly penalty: { readonly playerId: number; readonly points: number };
 };
 
 /**

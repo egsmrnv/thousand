@@ -1,5 +1,5 @@
 import { GAME_PHASES } from "thousand-game";
-import type { GameController, TableObservation } from "./types.ts";
+import type { GameController, GameUpdate, TableObservation } from "./types.ts";
 
 // ##############
 // Automatic game actions.
@@ -131,7 +131,7 @@ export function getAutomaticDelay(action: AutomaticAction, observation: TableObs
 // Исполнение автоматического действия.
 // ##############
 
-export function runAutomaticAction(controller: GameController, action: AutomaticAction): void {
+export function runAutomaticAction(controller: GameController, action: AutomaticAction): GameUpdate | void {
     if (getAutomaticAction(controller.getObservation()) !== action)
         throw new Error("Automatic action is no longer available.");
 
@@ -145,8 +145,7 @@ export function runAutomaticAction(controller: GameController, action: Automatic
             break;
 
         case "handReview":
-            controller.reviewBot();
-            break;
+            return controller.reviewBot();
 
         case "challenge":
             controller.challengeBot();
@@ -157,8 +156,7 @@ export function runAutomaticAction(controller: GameController, action: Automatic
             break;
 
         case "exchange":
-            controller.exchangeBot();
-            break;
+            return controller.exchangeBot();
 
         case "contract":
             controller.orderBot();
@@ -169,15 +167,13 @@ export function runAutomaticAction(controller: GameController, action: Automatic
             break;
 
         case "play":
-            controller.playBot();
-            break;
+            return controller.playBot();
 
         case "continueTrick":
             controller.continueTrick();
             break;
 
         case "score":
-            controller.score();
-            break;
+            return controller.score();
     }
 }

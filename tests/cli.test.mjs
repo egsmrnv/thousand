@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
-import { createGame, GAME_PHASES } from 'thousand-game';
+import { createGame, declareContract, getMinContract, getPlayerLegalMoves, playCard, GAME_PHASES } from 'thousand-game';
 import { setLanguage, messages } from '../src/cli/i18n.ts';
 import { runGame } from '../src/cli/game.ts';
 import { handleExchange } from '../src/cli/exchange.ts';
+import { handlePlaying } from '../src/cli/tricks.ts';
 import { formatCard, formatPlayer } from '../src/cli/render.ts';
-import { takeWinningTalon } from './fixtures.mjs';
+import { finishExchange, takeWinningTalon } from './fixtures.mjs';
 
 function launch(input) {
     const result = spawnSync(process.execPath, ['src/cli/index.ts'], {
@@ -66,6 +67,36 @@ function recordScreens(t, answer) {
     };
     return { screens, input };
 }
+
+test('DangerZone shows the penalty without exposing the rejected card at handoff', async t => {
+    const game = takeWinningTalon(2, { enablePenalties: true, enableDangerZone: true });
+    const leader = finishExchange(game);
+    declareContract(game, leader.id, getMinContract(game, leader.id));
+    const opponent = game.players.find(player => player !== leader);
+    const lead = leader.hand.find(card => opponent.hand.some(other => other.suit === card.suit));
+    assert.ok(lead);
+    playCard(game, leader.id, lead);
+    assert.equal(game.currentPlayerId, opponent.id);
+
+    const legalMoves = getPlayerLegalMoves(game, opponent.id);
+    const index = opponent.hand.findIndex(card => !legalMoves.includes(card));
+    assert.ok(index >= 0);
+    const rejected = formatCard(opponent.hand[index]);
+    const answers = ['', String(index + 1), '1', ''];
+    const { screens, input } = recordScreens(t, prompt => {
+        assert.ok(answers.length, `Unexpected prompt: ${prompt}`);
+        return answers.shift();
+    });
+
+    assert.equal(await handlePlaying(input, game), true);
+    assert.equal(answers.length, 0);
+    assert.equal(game.phase, GAME_PHASES.CUTTING);
+    assert.ok(screens.at(-2).screen.includes(rejected));
+    const publicScreen = screens.at(-1).screen;
+    assert.ok(publicScreen.includes(messages.playPenalty(formatPlayer(opponent.id, game), 100)));
+    assert.ok(publicScreen.includes(messages.cancelled));
+    assert.ok(!publicScreen.includes(rejected));
+});
 
 for (const [visibility, alwaysRevealTalon, raised] of [
     ['private', false, false], ['public after raise', false, true], ['always public', true, false]

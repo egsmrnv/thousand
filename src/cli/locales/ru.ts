@@ -152,7 +152,7 @@ export const ru = {
     reselect: "3. Выбрать другую карту",
     cardAction: "ПОДТВЕРЖДЕНИЕ ХОДА",
     illegalMove: "ОПАСНАЯ ЗОНА — НЕДОПУСТИМЫЙ ХОД",
-    attempted: (player: string, card: string) => `${player} попытался сыграть ${card}.`,
+    playPenalty: (player: string, points: number) => `${player} получает штраф −${points}.`,
     currentScore: (points: number) => `Текущий счёт: ${points}`,
     played: (player: string, card: string) => `${player} сыграл ${card}.`,
     nextPlayer: (player: string) => `Следующий ход: ${player}`,

@@ -2,8 +2,10 @@ import { useState, useLayoutEffect, useRef, useCallback } from "react";
 import type { CardTransfer, Card } from "thousand-game";
 
 import { getAutomaticAction, getAutomaticDelay, runAutomaticAction } from "./automation.ts";
+import { createGameEventDelivery } from "./events.ts";
 
-import type { GameController, TableObservation } from "./types.ts";
+import type { GameController, GameUpdate, TableObservation } from "./types.ts";
+import type { GameEventConsumer } from "./events.ts";
 
 import type { BotSpeed } from "./automation.ts";
 
@@ -19,22 +21,27 @@ import type { BotSpeed } from "./automation.ts";
  * (!) The complete GameState remains inside the controller.
  * (!) Полное состояние партии остаётся внутри контроллера.
  */
-export function useGame(controller: GameController, botSpeed: BotSpeed = "normal", paused = false) {
+export function useGame(controller: GameController, botSpeed: BotSpeed = "normal", paused = false, onEvents?: GameEventConsumer) {
     const [observation, setObservation] = useState(() => controller.getObservation());
     const [error, setError] = useState<string | null>(null);
+    const [deliverEvents] = useState(() => createGameEventDelivery(controller.sessionId, controller.getEventCursor()));
 
-    const observationRef = useRef(observation);
+    const observationRef = useRef<TableObservation | null>(observation);
+    const consumer = useRef(onEvents);
+    const active = useRef(false);
 
     // ##############
     // Observation synchronization.
     // Синхронизация наблюдения.
     // ##############
 
-    const refresh = useCallback((): void => {
-        const next = controller.getObservation();
+    useLayoutEffect(() => {
+        consumer.current = onEvents;
+    }, [onEvents]);
 
-        observationRef.current = next;
-        setObservation(next);
+    useLayoutEffect(() => {
+        active.current = true;
+        return () => { active.current = false; };
     }, [controller]);
 
     /**
@@ -44,24 +51,40 @@ export function useGame(controller: GameController, botSpeed: BotSpeed = "normal
      * (!) Ignore commands from outdated observations.
      * (!) Игнорируем команды из устаревших наблюдений.
      */
-    const execute = useCallback((expected: TableObservation, command: () => void): void => {
-        if (observationRef.current !== expected)
+    const execute = useCallback((expected: TableObservation, command: () => GameUpdate | void): void => {
+        if (!active.current || observationRef.current !== expected)
             return;
+
+        observationRef.current = null;
+        let update: GameUpdate | undefined;
+        let failure: string | null = null;
+        try
+        {
+            const result = command();
+            if (result)
+                update = result;
+        }
+        catch (cause)
+        {
+            failure = cause instanceof Error ? cause.message : String(cause);
+        }
 
         try
         {
-            command();
-            setError(null);
+            const next = update?.observation ?? controller.getObservation();
+            observationRef.current = next;
+            setObservation(next);
+            setError(failure);
         }
         catch (cause)
         {
             setError(cause instanceof Error ? cause.message : String(cause));
+            return;
         }
-        finally
-        {
-            refresh();
-        }
-    }, [refresh]);
+
+        if (update !== undefined)
+            deliverEvents(update.batch, consumer.current);
+    }, [controller, deliverEvents]);
 
     // ##############
     // Automatic game progression.
@@ -96,7 +119,7 @@ export function useGame(controller: GameController, botSpeed: BotSpeed = "normal
         error,
         automaticAction,
         start: () => execute(observation, () => controller.start()),
-        cut: (count: number) => execute(observation, () => controller.cut(count)),
+        cut: (count: number) => execute(observation, () => { controller.cut(count); }),
         reviewHand: (redeal: boolean) => execute(observation, () => controller.reviewHand(redeal)),
         raise: (amount: number) => execute(observation, () => controller.raise(amount)),
         pass: () => execute(observation, () => controller.pass()),

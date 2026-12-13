@@ -192,7 +192,7 @@ export async function handlePlaying(input: CLIInput, game: GameState): Promise<b
         renderTXT(messages.illegalMove);
         renderTXT("--------------------------------");
 
-        renderTXT(messages.attempted(formatPlayer(playerId, game), formatCard(selectedCard)));
+        renderTXT(messages.playPenalty(formatPlayer(playerId, game), result.penalty.points));
         renderTXT(messages.previousScore(previousPoints));
         renderTXT(messages.currentScore(player.totalPoints));
         renderTXT("");

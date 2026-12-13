@@ -1,0 +1,47 @@
+import type { Card, MarriageDeclaration, PlayedCard, Suit } from "thousand-game";
+
+// ##############
+// Confirmed presentation facts.
+// Подтверждённые факты для представления.
+// ##############
+
+export type GameEvent =
+    | { readonly kind: "cardPlayed"; readonly playerId: number; readonly card: Card }
+    | { readonly kind: "marriageDeclared"; readonly playerId: number; readonly marriage: MarriageDeclaration }
+    | { readonly kind: "trumpChanged"; readonly playerId: number | null; readonly suit: Suit | null }
+    | { readonly kind: "trickCompleted"; readonly winnerId: number; readonly trumpSuit: Suit | null; readonly cards: readonly PlayedCard[]; readonly points: number }
+    | { readonly kind: "remainingTalonRevealed"; readonly winnerId: number; readonly cards: readonly Card[]; readonly points: number }
+    | { readonly kind: "roundScored"; readonly winnerId: number | null; readonly contractDone: boolean; readonly resigned: boolean; readonly scores: readonly { readonly playerId: number; readonly previousPoints: number; readonly totalPoints: number }[] }
+    | { readonly kind: "dangerZonePenalty"; readonly dealAttempt: number; readonly playerId: number; readonly points: number }
+    | { readonly kind: "dealAttemptStarted"; readonly previousDealAttempt: number; readonly dealAttempt: number };
+
+export type GameEventBatch = {
+    readonly sessionId: string;
+    readonly sequence: number;
+    readonly roundNumber: number;
+    readonly dealAttempt: number;
+    readonly events: readonly GameEvent[];
+};
+
+export type GameEventConsumer = (batch: GameEventBatch) => void;
+
+/**
+ * Delivers each batch at most once to the current screen.
+ * Передаёт каждую порцию текущему экрану не более одного раза.
+ */
+export function createGameEventDelivery(sessionId: string, initialCursor: number): (batch: GameEventBatch, consume?: GameEventConsumer) => void {
+    let cursor = initialCursor;
+
+    return (batch, consume) => {
+        if (batch.sessionId !== sessionId || batch.sequence <= cursor)
+            return;
+
+        cursor = batch.sequence;
+        try {
+            consume?.(batch);
+        } catch {
+            // (!) A presentation error cannot replay a committed command.
+            // (!) Ошибка представления не приводит к повтору принятой команды.
+        }
+    };
+}

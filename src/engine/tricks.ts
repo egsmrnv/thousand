@@ -3,7 +3,7 @@ import { RANKS, GAME_PHASES, MARRIAGE_ACE_POINTS } from "./constants.ts";
 import { DEFAULT_GAME_RULES } from "./settings.ts";
 import type { GameRules } from "./settings.ts";
 import { getCardId, getCardsPoints, findMarriages, findAceMarriage, getMarriagePoints } from "./cards.ts";
-import type { Card, Suit, PlayedCard, GameState, PlayerState, TrickResult, PlayCardResult } from "./types.ts";
+import type { Card, Suit, PlayedCard, GameState, PlayerState, TrickResult, PlayCardResult, MarriageDeclaration } from "./types.ts";
 
 /**
  * @param challenger Card challenging the current winner (if it wins return true). / Карта которая будет сравниваться с текущей (если она будет сильнее то true)
@@ -236,22 +236,23 @@ export function playCard(game: GameState, playerId: number, card: Card, declareM
         if (game.rules.enablePenalties && game.rules.enableDangerZone)
         {
             restartUnplayedRound(game, true);
-            applyPenalty(game, player);
+            const points = applyPenalty(game, player);
 
-            return { outcome: 1 };
+            return { outcome: 1, penalty: { playerId, points } };
         }
 
         throw new Error("Illegal card play.");
     }
 
     // (!) Marriage declaration
+    let marriage: MarriageDeclaration | null = null;
     if (declareMarriage) {
         if (selectedCard.rank === RANKS.ACE)
-            player.roundPoints += MARRIAGE_ACE_POINTS;
+            marriage = { kind: "ace", points: MARRIAGE_ACE_POINTS };
 
         else
         {
-            player.roundPoints += getMarriagePoints(selectedCard.suit);
+            marriage = { kind: "suit", suit: selectedCard.suit, points: getMarriagePoints(selectedCard.suit) };
 
             // > Assign the new trump suit and its owner
             game.trump = {
@@ -259,6 +260,8 @@ export function playCard(game: GameState, playerId: number, card: Card, declareM
                 playerId: playerId
             };
         }
+
+        player.roundPoints += marriage.points;
     }
 
     // Remove the played card from the player's hand
@@ -274,11 +277,14 @@ export function playCard(game: GameState, playerId: number, card: Card, declareM
     ];
 
     const activePlayers = getActivePlayers(game);
+    const played = { playerId, card: { suit: selectedCard.suit, rank: selectedCard.rank } };
 
     // (!) Complete the trick if everyone has played
     if (game.currentTrick.length === activePlayers.length)
         return {
             outcome: 0,
+            played,
+            marriage,
             completedTrick: finishTrick(game)
         };
 
@@ -291,6 +297,8 @@ export function playCard(game: GameState, playerId: number, card: Card, declareM
 
     return {
         outcome: 0,
+        played,
+        marriage,
         completedTrick: null
     };
 }

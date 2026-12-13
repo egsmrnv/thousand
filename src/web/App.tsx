@@ -28,14 +28,12 @@ import { translate } from "./i18n.ts";
 type AppScreen = | { readonly kind: "menu" } | { readonly kind: "configuration" } | { readonly kind: "opponents" } | { readonly kind: "game" } | { readonly kind: "history" } | { readonly kind: "rules" } | { readonly kind: "about" };
 
 type GameSession = {
-    readonly id: string;
     readonly configuration: GameConfiguration;
     readonly controller: GameController;
 };
 
 function createSession(configuration: GameConfiguration): GameSession {
-    const values = crypto.getRandomValues(new Uint32Array(4));
-    return { id: Array.from(values, value => value.toString(16).padStart(8, "0")).join(""), configuration, controller: createGameController(configuration) };
+    return { configuration, controller: createGameController(configuration) };
 }
 
 function handleShortcut(event: KeyboardEvent): void {
@@ -140,7 +138,7 @@ export function App(): ReactElement {
         if (session === null || observation.phase !== GAME_PHASES.FINISHED)
             return;
 
-        const entry = createArchiveEntry(session.id, observation, session.controller.getBotId);
+        const entry = createArchiveEntry(session.controller.sessionId, observation, session.controller.getBotId);
         setArchive(current => current.some(game => game.id === entry.id) ? current : [entry, ...current]);
     }, [session]);
 
@@ -217,7 +215,7 @@ export function App(): ReactElement {
                 if (session === null)
                     throw new Error("Game session not found.");
 
-                return (<GameScreen key={session.id} controller={session.controller} onExit={openMenu} onReplay={replayGame} onFinished={archiveFinishedGame}/>);
+                return (<GameScreen key={session.controller.sessionId} controller={session.controller} onExit={openMenu} onReplay={replayGame} onFinished={archiveFinishedGame}/>);
 
             case "history":
                 return (<GameHistoryScreen archive={archive} onBack={openMenu}/>);

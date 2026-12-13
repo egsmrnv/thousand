@@ -1,10 +1,11 @@
-import { GAME_PHASES, createGame, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards, declareContract, canResignContract, resignContract, playCard, scoreRound } from "thousand-game";
-import type { CutResult, CardTransfer, Card, PlayedCard, TrickResult, PlayCardResult, RoundResult } from "thousand-game";
+import { GAME_PHASES, createGame, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards, declareContract, canResignContract, resignContract, playCard, getCardsPoints, scoreRound } from "thousand-game";
+import type { CutResult, CardTransfer, Card, PlayedCard, TrickResult, PlayCardResult, RoundResult, TrumpState } from "thousand-game";
 
 import { createBotSession, createPlayerObservation } from "../../bots/index.ts";
 import type { BotStrategy } from "../../bots/index.ts";
 
-import type { GameConfiguration, GameRandomSources, GameController, TableObservation, BidChallengeResult, CompletedRound } from "./types.ts";
+import type { GameConfiguration, GameRandomSources, GameController, TableObservation, GameUpdate, BidChallengeResult, CompletedRound } from "./types.ts";
+import type { GameEvent } from "./events.ts";
 
 // ##############
 // Random source.
@@ -20,6 +21,14 @@ function botRandom(): number {
     crypto.getRandomValues(values);
 
     return values[0] / 2 ** 32;
+}
+
+function copyCard({ suit, rank }: Card): Card {
+    return { suit, rank };
+}
+
+function copyPlayedCard({ playerId, card }: PlayedCard): PlayedCard {
+    return { playerId, card: copyCard(card) };
 }
 
 // ##############
@@ -45,6 +54,9 @@ export function createGameController(configuration: GameConfiguration, random: G
     if (configuration.opponents.length !== configuration.playerCount - 1)
         throw new Error("Invalid opponent count.");
 
+    const values = crypto.getRandomValues(new Uint32Array(4));
+    const sessionId = Array.from(values, value => value.toString(16).padStart(8, "0")).join("");
+    let eventSequence = 0;
     const game = createGame(configuration.playerCount, configuration.rules, random.game ?? Math.random);
     const botSession = createBotSession(game, configuration.opponents.map((botId, index) => ({ playerId: index + 1, botId: botId })), random.bots ?? botRandom, strategy);
 
@@ -136,8 +148,8 @@ export function createGameController(configuration: GameConfiguration, random: G
 
         return {
             ...lastTrick,
-            cards: lastTrick.cards.map(play => ({ playerId: play.playerId, card: { ...play.card } })),
-            remainingTalon: lastTrick.remainingTalon.map(card => ({ ...card }))
+            cards: lastTrick.cards.map(copyPlayedCard),
+            remainingTalon: lastTrick.remainingTalon.map(copyCard)
         };
     }
 
@@ -177,11 +189,22 @@ export function createGameController(configuration: GameConfiguration, random: G
             lastChallenge: lastChallenge === null ? null : { ...lastChallenge },
             resignationPlayerId: getResignationPlayerId(),
             lastTrick: copyLastTrick(),
-            lastMarriage: lastMarriage === null ? null : { ...lastMarriage, card: { ...lastMarriage.card } },
+            lastMarriage: lastMarriage === null ? null : copyPlayedCard(lastMarriage),
             lastPlayPenalized,
             roundResult: game.roundResult === null ? null : copyRoundResult(game.roundResult),
             roundHistory: roundHistory.map(copyCompletedRound)
         };
+    }
+
+    function completeWithEvents(events: readonly GameEvent[]): GameUpdate {
+        // (!) Reserve the sequence for the committed command even if the snapshot fails.
+        // (!) Закрепляем номер за принятой командой даже при сбое проекции снимка.
+        const batch = { sessionId, sequence: ++eventSequence, roundNumber: game.roundNumber, dealAttempt: game.dealAttempt, events };
+        return { observation: getObservation(), batch };
+    }
+
+    function dealAttemptStarted(previousDealAttempt: number): GameEvent {
+        return { kind: "dealAttemptStarted", previousDealAttempt, dealAttempt: game.dealAttempt };
     }
 
     function resetTrickState(): void {
@@ -283,7 +306,7 @@ export function createGameController(configuration: GameConfiguration, random: G
             startBidding(game);
     }
 
-    function reviewHand(redeal: boolean): void {
+    function reviewHand(redeal: boolean): GameUpdate | void {
         if (typeof redeal !== "boolean")
             throw new TypeError("Invalid hand review option.");
 
@@ -292,14 +315,15 @@ export function createGameController(configuration: GameConfiguration, random: G
 
         if (redeal)
         {
+            const previousDealAttempt = game.dealAttempt;
             requestRedeal(game, humanPlayerId);
-            return;
+            return completeWithEvents([dealAttemptStarted(previousDealAttempt)]);
         }
 
         completeHandReview(humanPlayerId);
     }
 
-    function reviewBot(): void {
+    function reviewBot(): GameUpdate | void {
         const playerId = getHandReviewPlayerId();
 
         if (playerId === null || botSession.getBotId(playerId) === undefined)
@@ -309,8 +333,9 @@ export function createGameController(configuration: GameConfiguration, random: G
 
         if (decision.kind === "requestRedeal")
         {
+            const previousDealAttempt = game.dealAttempt;
             botSession.apply(playerId, decision, "handReview");
-            return;
+            return completeWithEvents([dealAttemptStarted(previousDealAttempt)]);
         }
 
         if (decision.kind !== "skip")
@@ -453,15 +478,17 @@ export function createGameController(configuration: GameConfiguration, random: G
         takeTalon(game, humanPlayerId, index);
     }
 
-    function redealTalon(): void {
+    function redealTalon(): GameUpdate {
+        const previousDealAttempt = game.dealAttempt;
         requestTalonRedeal(game, humanPlayerId);
+        return completeWithEvents([dealAttemptStarted(previousDealAttempt)]);
     }
 
     function exchange(transfers: readonly CardTransfer[]): void {
         exchangeCards(game, humanPlayerId, transfers);
     }
 
-    function exchangeBot(): void {
+    function exchangeBot(): GameUpdate | void {
         const playerId = game.currentPlayerId;
 
         if (game.phase !== GAME_PHASES.EXCHANGING || playerId === null || botSession.getBotId(playerId) === undefined)
@@ -472,7 +499,10 @@ export function createGameController(configuration: GameConfiguration, random: G
         if (decision.kind !== "takeTalon" && decision.kind !== "requestTalonRedeal" && decision.kind !== "exchangeCards")
             throw new Error("Invalid computer exchange decision.");
 
+        const previousDealAttempt = game.dealAttempt;
         botSession.apply(playerId, decision, "turn");
+        if (decision.kind === "requestTalonRedeal")
+            return completeWithEvents([dealAttemptStarted(previousDealAttempt)]);
     }
 
     // ##############
@@ -550,18 +580,41 @@ export function createGameController(configuration: GameConfiguration, random: G
             throw new Error("Completed trick is pending.");
     }
 
-    function recordPlayResult(result: PlayCardResult, playerId: number, card: Card, declareMarriage: boolean): void {
+    function recordPlayResult(result: PlayCardResult, previousTrump: TrumpState, previousDealAttempt: number): GameUpdate {
         lastMarriage = null;
         lastTrick = null;
         lastPlayPenalized = result.outcome === 1;
 
         if (result.outcome === 1)
-            return;
+            return completeWithEvents([
+                { kind: "dangerZonePenalty", dealAttempt: previousDealAttempt, playerId: result.penalty.playerId, points: result.penalty.points },
+                dealAttemptStarted(previousDealAttempt)
+            ]);
 
-        if (declareMarriage)
-            lastMarriage = { playerId, card: { ...card } };
+        const { playerId, card } = result.played;
+        const events: GameEvent[] = [{ kind: "cardPlayed", playerId, card: copyCard(card) }];
+        const marriage = result.marriage;
+        if (marriage !== null)
+        {
+            lastMarriage = copyPlayedCard(result.played);
+            events.push({ kind: "marriageDeclared", playerId, marriage: marriage.kind === "suit" ? { kind: "suit", suit: marriage.suit, points: marriage.points } : { kind: "ace", points: marriage.points } });
+        }
 
-        lastTrick = result.completedTrick;
+        const { suit, playerId: trumpOwnerId } = game.trump;
+        if (suit !== previousTrump.suit || trumpOwnerId !== previousTrump.playerId)
+            events.push({ kind: "trumpChanged", suit, playerId: trumpOwnerId });
+
+        const trick = result.completedTrick;
+        lastTrick = trick;
+        if (trick !== null)
+        {
+            const talonPoints = getCardsPoints(trick.remainingTalon);
+            events.push({ kind: "trickCompleted", winnerId: trick.winnerId, trumpSuit: trick.trumpSuit, cards: trick.cards.map(copyPlayedCard), points: trick.points - talonPoints });
+            if (trick.remainingTalon.length > 0)
+                events.push({ kind: "remainingTalonRevealed", winnerId: trick.winnerId, cards: trick.remainingTalon.map(copyCard), points: talonPoints });
+        }
+
+        return completeWithEvents(events);
     }
 
     // ##############
@@ -569,14 +622,16 @@ export function createGameController(configuration: GameConfiguration, random: G
     // Розыгрыш карты человеком.
     // ##############
 
-    function play(card: Card, declareMarriage: boolean = false): void {
+    function play(card: Card, declareMarriage: boolean = false): GameUpdate {
         checkPlayingTurn(humanPlayerId);
 
+        const previousTrump = game.trump;
+        const previousDealAttempt = game.dealAttempt;
         const result = playCard(game, humanPlayerId, card, declareMarriage);
 
         botSession.recordPlay(result);
 
-        recordPlayResult(result, humanPlayerId, card, declareMarriage);
+        return recordPlayResult(result, previousTrump, previousDealAttempt);
     }
 
     // ##############
@@ -584,7 +639,7 @@ export function createGameController(configuration: GameConfiguration, random: G
     // Розыгрыш карты компьютером.
     // ##############
 
-    function playBot(): void {
+    function playBot(): GameUpdate {
         const playerId = game.currentPlayerId;
 
         if (playerId === null || botSession.getBotId(playerId) === undefined)
@@ -597,12 +652,14 @@ export function createGameController(configuration: GameConfiguration, random: G
         if (decision.kind !== "playCard")
             throw new Error("Invalid computer play decision.");
 
+        const previousTrump = game.trump;
+        const previousDealAttempt = game.dealAttempt;
         const result = botSession.apply(playerId, decision, "turn");
 
         if (result.kind !== "play")
             throw new Error("Invalid computer play result.");
 
-        recordPlayResult(result.result, playerId, decision.card, decision.declareMarriage);
+        return recordPlayResult(result.result, previousTrump, previousDealAttempt);
     }
 
     // ##############
@@ -623,7 +680,7 @@ export function createGameController(configuration: GameConfiguration, random: G
     // Запись результатов раздачи.
     // ##############
 
-    function score(): void {
+    function score(): GameUpdate {
         // (!) The last trick must be acknowledged before scoring.
         // (!) Последняя взятка должна быть убрана перед записью очков.
         if (lastTrick !== null)
@@ -648,6 +705,8 @@ export function createGameController(configuration: GameConfiguration, random: G
                 tricksWon: player.tricksWon
             }))
         });
+
+        return completeWithEvents([{ kind: "roundScored", winnerId: result.winnerId, contractDone: result.contractDone, resigned: result.resigned, scores: result.players.map(({ playerId, previousPoints, totalPoints }) => ({ playerId, previousPoints, totalPoints })) }]);
     }
 
     // ##############
@@ -655,5 +714,5 @@ export function createGameController(configuration: GameConfiguration, random: G
     // Публичный API контроллера.
     // ##############
 
-    return { humanPlayerId, getObservation, getBotId: botSession.getBotId, start, cut, cutBot, deal, reviewHand, reviewBot, raise, pass, bidBot, challenge, challengeBot, take, redealTalon, exchange, exchangeBot, order, orderBot, reviewResignation, reviewBotResignation, play, playBot, continueTrick, score };
+    return { humanPlayerId, sessionId, getObservation, getEventCursor: () => eventSequence, getBotId: botSession.getBotId, start, cut, cutBot, deal, reviewHand, reviewBot, raise, pass, bidBot, challenge, challengeBot, take, redealTalon, exchange, exchangeBot, order, orderBot, reviewResignation, reviewBotResignation, play, playBot, continueTrick, score };
 }

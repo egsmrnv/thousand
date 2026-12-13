@@ -1,5 +1,6 @@
 import type { GameRules, CutResult, CardTransfer, Card, PlayedCard, TrickResult, RoundResult } from "thousand-game";
 import type { BotId, PlayerObservation } from "../../bots/index.ts";
+import type { GameEventBatch } from "./events.ts";
 
 // ##############
 // Browser game configuration.
@@ -81,6 +82,11 @@ export type TableObservation = PlayerObservation & {
     readonly roundHistory: readonly CompletedRound[];
 };
 
+export type GameUpdate = {
+    readonly observation: TableObservation;
+    readonly batch: GameEventBatch;
+};
+
 // ##############
 // Browser game controller.
 // Контроллер браузерной партии.
@@ -88,8 +94,10 @@ export type TableObservation = PlayerObservation & {
 
 export type GameController = {
     readonly humanPlayerId: number;
+    readonly sessionId: string;
 
     readonly getObservation: () => TableObservation;
+    readonly getEventCursor: () => number;
     readonly getBotId: (playerId: number) => BotId | undefined;
 
     readonly start: () => void;
@@ -99,8 +107,8 @@ export type GameController = {
 
     readonly deal: () => void;
 
-    readonly reviewHand: (redeal: boolean) => void;
-    readonly reviewBot: () => void;
+    readonly reviewHand: (redeal: boolean) => GameUpdate | void;
+    readonly reviewBot: () => GameUpdate | void;
 
     readonly raise: (amount: number) => void;
     readonly pass: () => void;
@@ -110,9 +118,9 @@ export type GameController = {
     readonly challengeBot: () => void;
 
     readonly take: (index: 0 | 1) => void;
-    readonly redealTalon: () => void;
+    readonly redealTalon: () => GameUpdate;
     readonly exchange: (transfers: readonly CardTransfer[]) => void;
-    readonly exchangeBot: () => void;
+    readonly exchangeBot: () => GameUpdate | void;
 
     readonly order: (amount: number) => void;
     readonly orderBot: () => void;
@@ -120,11 +128,11 @@ export type GameController = {
     readonly reviewResignation: (resign: boolean) => void;
     readonly reviewBotResignation: () => void;
 
-    readonly play: (card: Card, declareMarriage?: boolean) => void;
-    readonly playBot: () => void;
+    readonly play: (card: Card, declareMarriage?: boolean) => GameUpdate;
+    readonly playBot: () => GameUpdate;
     readonly continueTrick: () => void;
 
-    readonly score: () => void;
+    readonly score: () => GameUpdate;
 };
 
 // ##############

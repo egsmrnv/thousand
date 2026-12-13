@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { GAME_PHASES, SUITS, RANKS, getCardId } from "thousand-game";
+import { GAME_PHASES, SUITS, RANKS, MARRIAGE_ACE_POINTS, getCardId, getCardsPoints } from "thousand-game";
+import { createDeck } from "../src/engine/deck.ts";
 
 import { createGameController } from "../src/web/game/controller.ts";
+import { createGameEventDelivery } from "../src/web/game/events.ts";
 
 import { getAutomaticAction, getAutomaticDelay, getAutomaticPlayerId, runAutomaticAction } from "../src/web/game/automation.ts";
 
@@ -1026,17 +1028,44 @@ for (const playerCount of [2, 3, 4]) {
             if (observation.lastTrick !== null)
             {
                 completedTricks.push(observation.lastTrick);
-                controller.continueTrick();
+                const cursor = controller.getEventCursor();
+                assert.equal(runAutomaticAction(controller, "continueTrick"), undefined);
+                assert.equal(controller.getEventCursor(), cursor);
+                assert.deepEqual(controller.getObservation().players, observation.players);
                 continue;
             }
 
             if (observation.phase !== GAME_PHASES.PLAYING)
                 break;
 
-            if (observation.currentPlayerId === observation.playerId)
-                controller.play(observation.actions.legalMoves[0]);
+            const update = observation.currentPlayerId === observation.playerId
+                ? controller.play(observation.actions.legalMoves[0])
+                : runAutomaticAction(controller, "play");
+            const [played, trick, talon] = update.batch.events;
+            assert.equal(played.kind, "cardPlayed");
+            assert.equal(played.playerId, observation.currentPlayerId);
+
+            const finished = update.observation.lastTrick;
+            if (finished === null)
+            {
+                assert.equal(update.batch.events.length, 1);
+                assert.deepEqual(played.card, update.observation.currentTrick.at(-1).card);
+                continue;
+            }
+
+            assert.deepEqual(played.card, finished.cards.at(-1).card);
+            assert.deepEqual(trick, { kind: "trickCompleted", winnerId: finished.winnerId, trumpSuit: finished.trumpSuit, cards: finished.cards, points: getCardsPoints(finished.cards.map(({ card }) => card)) });
+            if (finished.remainingTalon.length === 0)
+                assert.equal(update.batch.events.length, 2);
             else
-                controller.playBot();
+            {
+                assert.equal(update.batch.events.length, 3);
+                assert.deepEqual(talon, { kind: "remainingTalonRevealed", winnerId: finished.winnerId, cards: finished.remainingTalon, points: getCardsPoints(finished.remainingTalon) });
+                assert.notEqual(talon.cards[0], finished.remainingTalon[0]);
+                assert.equal(update.observation.phase, GAME_PHASES.SCORING);
+                assert.equal(update.observation.roundResult, null);
+                assert.equal(update.observation.players[finished.winnerId].roundPoints, observation.players[finished.winnerId].roundPoints + trick.points + talon.points);
+            }
         }
 
         const after = controller.getObservation();
@@ -1059,6 +1088,16 @@ for (const playerCount of [2, 3, 4]) {
 
         assert.equal(allCards.length, 24);
         assert.equal(new Set(allCards.map(getCardId)).size, 24);
+
+        const cursor = controller.getEventCursor();
+        const scored = runAutomaticAction(controller, "score");
+        const result = scored.observation.roundResult;
+        assert.equal(scored.batch.sequence, cursor + 1);
+        assert.deepEqual(scored.observation.players.map(player => player.roundPoints), after.players.map(player => player.roundPoints));
+        assert.deepEqual(scored.batch.events, [{ kind: "roundScored", winnerId: result.winnerId, contractDone: result.contractDone, resigned: result.resigned, scores: result.players.map(({ playerId, previousPoints, totalPoints }) => ({ playerId, previousPoints, totalPoints })) }]);
+        assert.throws(() => controller.score());
+        assert.equal(controller.getEventCursor(), scored.batch.sequence);
+        assert.deepEqual(controller.getObservation(), scored.observation);
     });
 }
 
@@ -1091,14 +1130,146 @@ test("Browser declares a marriage and exposes the new trump", () => {
 
     assert.ok(marriageCard);
 
-    controller.play(marriageCard, true);
+    const input = { ...marriageCard, privateData: { text: "not public" } };
+    const { batch, observation } = controller.play(input, true);
 
     const after = controller.getObservation();
 
+    assert.deepEqual(observation, after);
     assert.equal(after.trump.suit, SUITS.HEARTS);
     assert.equal(after.trump.playerId, 0);
     assert.equal(after.players[0].roundPoints, 100);
     assert.deepEqual(after.lastMarriage, { playerId: 0, card: marriageCard });
+    assert.deepEqual(batch.events, [
+        { kind: "cardPlayed", playerId: 0, card: marriageCard },
+        { kind: "marriageDeclared", playerId: 0, marriage: { kind: "suit", suit: SUITS.HEARTS, points: 100 } },
+        { kind: "trumpChanged", playerId: 0, suit: SUITS.HEARTS }
+    ]);
+
+    input.rank = RANKS.NINE;
+    batch.events[0].card.rank = RANKS.JACK;
+    assert.deepEqual(observation.lastMarriage.card, marriageCard);
+    observation.lastMarriage.card.rank = RANKS.ACE;
+    assert.deepEqual(controller.getObservation(), after);
+});
+
+test("An ace marriage emits its bonus and preserves an existing trump", () => {
+    const deck = createDeck();
+    const humanCards = deck.filter(card => card.rank === RANKS.ACE || (card.suit === SUITS.HEARTS && [RANKS.TEN, RANKS.KING, RANKS.QUEEN].includes(card.rank)));
+    const otherCards = deck.filter(card => !humanCards.includes(card));
+    const bottom = { suit: SUITS.SPADES, rank: RANKS.QUEEN };
+    const afterCut = [];
+    for (const card of humanCards)
+        afterCut.push(card, otherCards.shift());
+    afterCut.push(...otherCards.filter(card => getCardId(card) !== getCardId(bottom)), bottom);
+
+    // Choose the dealer, then arrange the shuffled deck before the one-card cut.
+    // Выбираем сдающего, затем задаём порядок колоды перед снятием одной карты.
+    const samples = [0.99];
+    const beforeCut = [bottom, ...afterCut.slice(0, -1)];
+    for (let i = deck.length - 1; i > 0; i--) {
+        const index = deck.findIndex(card => getCardId(card) === getCardId(beforeCut[i]));
+        assert.ok(index >= 0 && index <= i);
+        samples.push((index + 0.5) / (i + 1));
+        [deck[i], deck[index]] = [deck[index], deck[i]];
+    }
+
+    const controller = createExchangeController(2, trickStrategy, { allowAceMarriage: true, requireTrickBeforeMarriage: false }, () => samples.shift() ?? 0.99);
+    controller.take(0);
+    const transfer = controller.getObservation().hand.find(card => card.suit !== SUITS.HEARTS && card.rank !== RANKS.ACE);
+    assert.ok(transfer);
+    controller.exchange([{ recipientId: 1, card: transfer }]);
+    controller.order(controller.getObservation().actions.minContract);
+    controller.reviewResignation(false);
+
+    controller.play({ suit: SUITS.HEARTS, rank: RANKS.KING }, true);
+    controller.playBot();
+    controller.continueTrick();
+
+    const before = controller.getObservation();
+    assert.deepEqual(before.trump, { playerId: 0, suit: SUITS.HEARTS });
+    const card = { suit: SUITS.DIAMONDS, rank: RANKS.ACE };
+    const { batch, observation } = controller.play(card, true);
+    assert.deepEqual(batch.events, [
+        { kind: "cardPlayed", playerId: 0, card },
+        { kind: "marriageDeclared", playerId: 0, marriage: { kind: "ace", points: MARRIAGE_ACE_POINTS } }
+    ]);
+    assert.deepEqual(observation.trump, before.trump);
+    assert.equal(observation.players[0].roundPoints, before.players[0].roundPoints + MARRIAGE_ACE_POINTS);
+});
+
+test("Confirmed batches reach the screen once and resume from the current cursor", () => {
+    const controller = createPlayingController();
+    const anotherGame = createPlayingController();
+    controller.reviewResignation(false);
+    anotherGame.reviewResignation(false);
+
+    const delivered = [];
+    const consume = batch => delivered.push(batch);
+    const deliver = createGameEventDelivery(controller.sessionId, controller.getEventCursor());
+    const foreign = anotherGame.play(anotherGame.getObservation().actions.legalMoves[0]).batch;
+    assert.notEqual(foreign.sessionId, controller.sessionId);
+    deliver(foreign, consume);
+    assert.deepEqual(delivered, []);
+
+    const first = controller.play(controller.getObservation().actions.legalMoves[0]);
+    deliver(first.batch, consume);
+    const second = runAutomaticAction(controller, "play");
+    deliver(second.batch, consume);
+    deliver(first.batch, consume);
+    deliver(second.batch, consume);
+    assert.deepEqual(delivered, [first.batch, second.batch]);
+    assert.equal(first.batch.sequence, 1);
+    assert.equal(second.batch.sequence, 2);
+    assert.equal(anotherGame.getEventCursor(), 1);
+
+    const resumedObservation = controller.getObservation();
+    const resumeCursor = controller.getEventCursor();
+    assert.deepEqual(controller.getObservation(), resumedObservation);
+    assert.equal(resumeCursor, 2);
+    const resumedDelivery = createGameEventDelivery(controller.sessionId, resumeCursor);
+    resumedDelivery(second.batch, consume);
+    assert.equal(delivered.length, 2);
+
+    const third = runAutomaticAction(controller, "play");
+    assert.equal(third.batch.sequence, 3);
+    resumedDelivery(third.batch);
+    resumedDelivery(third.batch, consume);
+    assert.equal(delivered.length, 2);
+    assert.equal(runAutomaticAction(controller, "continueTrick"), undefined);
+
+    const next = controller.getObservation();
+    const fourth = next.currentPlayerId === next.playerId
+        ? controller.play(next.actions.legalMoves[0])
+        : runAutomaticAction(controller, "play");
+    resumedDelivery(fourth.batch, () => { throw new Error("Presentation interrupted."); });
+    resumedDelivery(fourth.batch, consume);
+    assert.equal(delivered.length, 2);
+
+    const following = controller.getObservation();
+    const fifth = following.currentPlayerId === following.playerId
+        ? controller.play(following.actions.legalMoves[0])
+        : runAutomaticAction(controller, "play");
+    resumedDelivery(fifth.batch, consume);
+    assert.deepEqual(delivered, [first.batch, second.batch, fifth.batch]);
+    assert.equal(fifth.batch.sequence, 5);
+});
+
+test("A talon redeal reports a new deal attempt in the same round", () => {
+    const samples = [...Array(24).fill(0.99), 0.99, 0.5, 0.99];
+    const controller = createExchangeController(2, exchangeStrategy, { allowRedeal: true }, () => samples.shift() ?? 0.99);
+    controller.take(0);
+    const before = controller.getObservation();
+    assert.equal(getCardsPoints(before.visibleTalon), 3);
+
+    const { batch, observation } = controller.redealTalon();
+    assert.equal(batch.sessionId, controller.sessionId);
+    assert.equal(batch.sequence, 1);
+    assert.equal(batch.roundNumber, before.roundNumber);
+    assert.equal(batch.dealAttempt, before.dealAttempt + 1);
+    assert.equal(observation.phase, GAME_PHASES.CUTTING);
+    assert.deepEqual(observation.visibleTalon, []);
+    assert.deepEqual(batch.events, [{ kind: "dealAttemptStarted", previousDealAttempt: before.dealAttempt, dealAttempt: observation.dealAttempt }]);
 });
 
 test("Trick initiative transfers from the contractor to the trick winner", () => {
@@ -1167,16 +1338,18 @@ function createIllegalPlayScenario(dangerZone) {
 test("Illegal card play without DangerZone preserves game state", () => {
     const { controller, illegalCard } = createIllegalPlayScenario(false);
     const before = controller.getObservation();
+    const cursor = controller.getEventCursor();
 
     assert.throws(() => controller.play(illegalCard));
     assert.deepEqual(controller.getObservation(), before);
+    assert.equal(controller.getEventCursor(), cursor);
 });
 
 test("DangerZone penalizes an illegal card play", () => {
     const { controller, illegalCard } = createIllegalPlayScenario(true);
     const before = controller.getObservation();
 
-    controller.play(illegalCard);
+    const { observation, batch } = controller.play(illegalCard);
 
     const after = controller.getObservation();
 
@@ -1186,6 +1359,13 @@ test("DangerZone penalizes an illegal card play", () => {
     assert.equal(after.lastPlayPenalized, true);
     assert.equal(after.lastTrick, null);
     assert.equal(after.lastMarriage, null);
+    assert.deepEqual(observation, after);
+    assert.equal(batch.dealAttempt, before.dealAttempt + 1);
+    assert.equal(batch.roundNumber, before.roundNumber);
+    assert.deepEqual(batch.events, [
+        { kind: "dangerZonePenalty", dealAttempt: before.dealAttempt, playerId: 0, points: 100 },
+        { kind: "dealAttemptStarted", previousDealAttempt: before.dealAttempt, dealAttempt: after.dealAttempt }
+    ]);
     assert.ok(getTablePlayers(after, controller.getBotId).every(player => !player.hasInitiative));
     assert.ok(after.players.every(player => player.handSize === 0));
 });

@@ -151,7 +151,7 @@ export const en = {
     reselect: "3. Select another card",
     cardAction: "CARD ACTION",
     illegalMove: "DANGER ZONE — ILLEGAL MOVE",
-    attempted: (player: string, card: string) => `${player} attempted to play ${card}.`,
+    playPenalty: (player: string, points: number) => `${player} receives a penalty of −${points}.`,
     currentScore: (points: number) => `Current score: ${points}`,
     played: (player: string, card: string) => `${player} played ${card}.`,
     nextPlayer: (player: string) => `Next player: ${player}`,

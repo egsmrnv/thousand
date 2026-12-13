@@ -74,7 +74,8 @@ test("Archive projects public fields and ignores inconsistent player and round r
     let data = JSON.stringify({ version: 1, games: [withExtra, badPlayers, badRound] });
     withStorage({ getItem: () => data, setItem: (_, value) => { data = value; } }, () => {
         assert.deepEqual(readGameArchive(), [expected]);
-        storeGameArchive([withExtra]);
+        const badName = { ...entry, id: "bad-name", players: entry.players.map(player => ({ ...player, name: { ...player.name, ru: { hand: [] } } })) };
+        storeGameArchive([withExtra, badPlayers, badRound, badName]);
         assert.deepEqual(JSON.parse(data).games, [expected]);
     });
 });

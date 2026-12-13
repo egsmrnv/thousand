@@ -3,6 +3,10 @@ import { DEFAULT_GAME_RULES } from "./settings.ts";
 import type { GameRules } from "./settings.ts";
 import type { Card, Suit } from "./types.ts";
 
+export function copyCard({ suit, rank }: Card): Card {
+    return { suit, rank };
+}
+
 export function getCardId(card: Card): number {
     return card.suit * Object.keys(RANKS).length + card.rank;
 }

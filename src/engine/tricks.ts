@@ -2,7 +2,7 @@ import { getActivePlayers, applyPenalty, restartUnplayedRound } from "./state.ts
 import { RANKS, GAME_PHASES, MARRIAGE_ACE_POINTS } from "./constants.ts";
 import { DEFAULT_GAME_RULES } from "./settings.ts";
 import type { GameRules } from "./settings.ts";
-import { getCardId, getCardsPoints, findMarriages, findAceMarriage, getMarriagePoints } from "./cards.ts";
+import { copyCard, getCardId, getCardsPoints, findMarriages, findAceMarriage, getMarriagePoints } from "./cards.ts";
 import type { Card, Suit, PlayedCard, GameState, PlayerState, TrickResult, PlayCardResult, MarriageDeclaration } from "./types.ts";
 
 /**
@@ -277,7 +277,7 @@ export function playCard(game: GameState, playerId: number, card: Card, declareM
     ];
 
     const activePlayers = getActivePlayers(game);
-    const played = { playerId, card: { suit: selectedCard.suit, rank: selectedCard.rank } };
+    const played = { playerId, card: copyCard(selectedCard) };
 
     // (!) Complete the trick if everyone has played
     if (game.currentTrick.length === activePlayers.length)
@@ -330,7 +330,7 @@ function finishTrick(game: GameState): TrickResult {
     if (winner === undefined)
         throw new Error("Winning player not found.");
 
-    const cards = [...game.currentTrick];
+    const cards = game.currentTrick.map(({ playerId, card }) => ({ playerId, card: copyCard(card) }));
     let points = getTrickPoints(cards);
 
     const isLastTrick = activePlayers.every(player => player.hand.length === 0);
@@ -340,7 +340,7 @@ function finishTrick(game: GameState): TrickResult {
     // (!) Two-player game:
     // > The winner of the last trick receives the remaining talon points.
     if (isLastTrick && game.players.length === 2) {
-        remainingTalon = [...game.talon, ...game.secondTalon];
+        remainingTalon = [...game.talon, ...game.secondTalon].map(copyCard);
 
         points += getCardsPoints(remainingTalon);
 

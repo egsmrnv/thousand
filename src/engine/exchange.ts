@@ -1,6 +1,6 @@
 
 import { GAME_PHASES, MIN_TALON_POINTS } from "./constants.ts";
-import { getCardId, getCardsPoints, getCardsPointsWithMarriages } from "./cards.ts";
+import { copyCard, getCardId, getCardsPoints, getCardsPointsWithMarriages } from "./cards.ts";
 import { validateDeal } from "./deck.ts";
 import { getActivePlayers, restartUnplayedRound } from "./state.ts";
 import type { Card, CardTransfer, GameState, PlayerState } from "./types.ts";
@@ -61,15 +61,10 @@ export function getVisibleTalon(game: GameState, playerId: number): readonly Car
         return [];
 
     // (!) Reveal the talon to all players if required by the rules
-    if (game.rules.alwaysRevealTalon)
-        return exchange.selectedTalon;
-
     // (!) The winning bidder can always see the selected talon
-    if (bidding.highestBidderId === playerId)
-        return exchange.selectedTalon;
-
     // (!) Other players see it only if a bid was raised
-    return bidding.hasRaised ? exchange.selectedTalon : [];
+    const visible = game.rules.alwaysRevealTalon || bidding.highestBidderId === playerId || bidding.hasRaised;
+    return visible ? exchange.selectedTalon.map(copyCard) : [];
 }
 
 /**

@@ -71,7 +71,7 @@ The engine plays a full game from the first deal through victory on the barrel. 
 - `calculateRoundScores()` computes contract success or failure from unrounded points, opponent and resignation payouts, the four-player dealer's original talon value, rounding, bolts and exact ±555 score resets. It does not modify the game state.
 - `resolveBarrel()` resolves entry, attempts, displacement, simultaneous entry and victory using the calculated results of all players. `scoreRound()` commits the final scores and counters once, stores `roundResult`, and moves the game to `FINISHED` if someone wins. Otherwise `startRound()` can begin the next deal only after the result has been recorded.
 
-After the last trick or `resignContract()`, call `scoreRound(game)` explicitly while the game is in `SCORING`. Read its returned result (also stored in `game.roundResult`) before calling `startRound(game)` if the game has not finished.
+After the last trick or `resignContract()`, call `scoreRound(game)` explicitly while the game is in `SCORING`. It returns the result and stores an independent copy in `game.roundResult` until the next `startRound(game)`.
 
 ### Running the checks
 
@@ -234,7 +234,7 @@ npm run cli
 - `calculateRoundScores()` рассчитывает выполнение контракта по неокруглённым очкам, начисления соперникам, выплаты при росписи, очки исходного прикупа сдающему вчетвером, округление, болты и самосвал при точном попадании в ±555. Состояние партии при этом не изменяется.
 - `resolveBarrel()` обрабатывает вход на бочку, попытки, вытеснение, одновременное попадание и победу по результатам всех игроков. `scoreRound()` однократно записывает итоговые очки и счётчики, сохраняет `roundResult` и при победе переводит партию в `FINISHED`. В остальных случаях `startRound()` разрешает начать следующую раздачу только после записи результата.
 
-После последней взятки или `resignContract()` в фазе `SCORING` нужно явно вызвать `scoreRound(game)`. Возвращённый результат (он же `game.roundResult`) можно прочитать до вызова `startRound(game)`, если партия не закончилась.
+После последней взятки или `resignContract()` в фазе `SCORING` нужно явно вызвать `scoreRound(game)`. Функция возвращает итог раздачи и сохраняет его независимую копию в `game.roundResult` до следующего вызова `startRound(game)`.
 
 ### Проверка движка и CLI
 

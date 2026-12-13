@@ -157,7 +157,7 @@ export function storeGameArchive(games: readonly ArchiveEntry[]): void {
         if (typeof stored?.version === "number" && stored.version > STORAGE_VERSION)
             return;
 
-        const merged = mergeArchive(getStoredGames(stored), games);
+        const merged = mergeArchive(getStoredGames(stored), games.filter(isArchiveEntry));
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: STORAGE_VERSION, games: merged }));
     }
     catch

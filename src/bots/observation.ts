@@ -1,17 +1,13 @@
 
-import { GAME_PHASES, BID_STEP, getActivePlayers, canRequestRedeal, canChallengeBid, canRaiseBid, canPassBid, canTakeTalon, getVisibleTalon, canRequestTalonRedeal, getMinContract, getMaxContract, canResignContract, getPlayerLegalMoves, canDeclareMarriageOnPlay } from "thousand-game";
+import { GAME_PHASES, BID_STEP, copyCard, getActivePlayers, canRequestRedeal, canChallengeBid, canRaiseBid, canPassBid, canTakeTalon, getVisibleTalon, canRequestTalonRedeal, getMinContract, getMaxContract, canResignContract, getPlayerLegalMoves, canDeclareMarriageOnPlay } from "thousand-game";
 
-import type { GameState, Card } from "thousand-game";
+import type { GameState } from "thousand-game";
 import type { PlayerObservation, PublicPlayerState, PlayerActions } from "./types.ts";
 
 // ##############
 // Player observation helpers.
 // Вспомогательные функции наблюдения.
 // ##############
-
-function copyCards(cards: readonly Card[]): Card[] {
-    return cards.map(card => ({ suit: card.suit, rank: card.rank }));
-}
 
 /**
  * Возвращает общедоступную информацию об игроках.
@@ -127,8 +123,8 @@ function getPlayerActions(game: GameState, playerId: number): PlayerActions {
 
         canResign: canResignContract(game, playerId),
 
-        legalMoves: copyCards(legalMoves),
-        marriageMoves: copyCards(marriageMoves)
+        legalMoves: legalMoves.map(copyCard),
+        marriageMoves: marriageMoves.map(copyCard)
     };
 }
 
@@ -171,12 +167,12 @@ export function createPlayerObservation(game: GameState, playerId: number): Play
         currentPlayerId: game.currentPlayerId,
 
         // (!) Only the observing player's hand.
-        hand: copyCards(player.hand),
+        hand: player.hand.map(copyCard),
 
         players: getPublicPlayers(game),
 
         cutting: {
-            revealedCard: game.cutting.revealedCard ? { ...game.cutting.revealedCard } : null,
+            revealedCard: game.cutting.revealedCard ? copyCard(game.cutting.revealedCard) : null,
             jackCount: game.cutting.jackCount,
             nineCount: game.cutting.nineCount
         },
@@ -195,20 +191,15 @@ export function createPlayerObservation(game: GameState, playerId: number): Play
             resigned: contract.resigned
         },
 
-        trump: { ...game.trump },
+        trump: game.trump.suit === null ? { suit: null, playerId: null } : { suit: game.trump.suit, playerId: game.trump.playerId },
 
         currentTrick: game.currentTrick.map(play => ({
             playerId: play.playerId,
-            card: {
-                suit: play.card.suit,
-                rank: play.card.rank
-            }
+            card: copyCard(play.card)
         })),
 
         // (!) The engine determines talon visibility.
-        visibleTalon: copyCards(
-            getVisibleTalon(game, playerId)
-        ),
+        visibleTalon: getVisibleTalon(game, playerId),
 
         actions: getPlayerActions(game, playerId),
 

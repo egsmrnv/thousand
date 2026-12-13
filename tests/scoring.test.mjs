@@ -37,6 +37,16 @@ test('contract 110 uses unrounded trick points on both sides of the boundary', (
     }
 });
 
+test("The returned score is independent of the recorded round", () => {
+    const { game } = completedDeal(110, [110, 10, 0], [6, 1, 1]);
+    const result = scoreRound(game);
+    const before = structuredClone(game);
+    result.roundNumber++;
+    result.players[0].totalPoints = 999;
+    result.players.length = 0;
+    assert.deepEqual(game, before);
+});
+
 test('third bolt reaches exactly -555 after the failed contract', () => {
     for (const enableScoreReset of [false, true]) {
         for (const enableBolts of [false, true]) {

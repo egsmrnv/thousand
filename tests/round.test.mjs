@@ -20,6 +20,25 @@ const { ACE, TEN, KING, QUEEN, JACK, NINE } = RANKS;
 const weak = [card(CLUBS, NINE), card(HEARTS, KING)];
 const threshold = [card(SPADES, JACK), card(DIAMONDS, QUEEN)];
 
+test("Visible talon and completed trick cards cannot mutate the original talon", () => {
+    const game = takeWinningTalon(3);
+    const owner = finishExchange(game);
+    const before = structuredClone(game.exchange.selectedTalon);
+    const visible = getVisibleTalon(game, owner.id);
+    visible[0].rank = 999;
+    assert.deepEqual(game.exchange.selectedTalon, before);
+
+    declareContract(game, owner.id, 100);
+    playCard(game, owner.id, before[0]);
+    for (let i = 0; i < 2; i++) {
+        const id = game.currentPlayerId;
+        const result = playCard(game, id, getPlayerLegalMoves(game, id)[0]);
+        if (i === 1)
+            result.completedTrick.cards[0].card.rank = 999;
+    }
+    assert.deepEqual(game.exchange.selectedTalon, before);
+});
+
 for (const alwaysRevealTalon of [false, true]) {
     for (const raised of [false, true]) {
         test(`two talons: reveal=${alwaysRevealTalon}, raise=${raised}`, () => {

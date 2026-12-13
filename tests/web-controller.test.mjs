@@ -668,6 +668,17 @@ test("Human can select the second talon", () => {
     assert.equal(observation.visibleTalon.length, 2);
 });
 
+test("A missing choice cannot silently take the first of two talons", () => {
+    const controller = createExchangeController(2);
+    const before = controller.getObservation();
+    assert.deepEqual(before.actions.talonChoices, [0, 1]);
+    assert.throws(() => controller.take(), /talon/i);
+    assert.deepEqual(controller.getObservation(), before);
+    assert.equal(controller.getEventCursor(), 0);
+    controller.take(1);
+    assert.equal(controller.getObservation().selectedTalonIndex, 1);
+});
+
 test("Browser controller rejects repeated talon selection", () => {
     const controller = createExchangeController();
 
@@ -1139,7 +1150,7 @@ test("Browser declares a marriage and exposes the new trump", () => {
     assert.equal(after.trump.suit, SUITS.HEARTS);
     assert.equal(after.trump.playerId, 0);
     assert.equal(after.players[0].roundPoints, 100);
-    assert.deepEqual(after.lastMarriage, { playerId: 0, card: marriageCard });
+    assert.deepEqual(after.lastMarriage, { playerId: 0, card: marriageCard, kind: "suit", suit: SUITS.HEARTS, points: 100 });
     assert.deepEqual(batch.events, [
         { kind: "cardPlayed", playerId: 0, card: marriageCard },
         { kind: "marriageDeclared", playerId: 0, marriage: { kind: "suit", suit: SUITS.HEARTS, points: 100 } },
@@ -1148,6 +1159,8 @@ test("Browser declares a marriage and exposes the new trump", () => {
 
     input.rank = RANKS.NINE;
     batch.events[0].card.rank = RANKS.JACK;
+    batch.events[1].marriage.points = 0;
+    assert.equal(observation.lastMarriage.points, 100);
     assert.deepEqual(observation.lastMarriage.card, marriageCard);
     observation.lastMarriage.card.rank = RANKS.ACE;
     assert.deepEqual(controller.getObservation(), after);
@@ -1194,6 +1207,7 @@ test("An ace marriage emits its bonus and preserves an existing trump", () => {
         { kind: "cardPlayed", playerId: 0, card },
         { kind: "marriageDeclared", playerId: 0, marriage: { kind: "ace", points: MARRIAGE_ACE_POINTS } }
     ]);
+    assert.deepEqual(observation.lastMarriage, { playerId: 0, card, kind: "ace", points: MARRIAGE_ACE_POINTS });
     assert.deepEqual(observation.trump, before.trump);
     assert.equal(observation.players[0].roundPoints, before.players[0].roundPoints + MARRIAGE_ACE_POINTS);
 });
@@ -1253,6 +1267,23 @@ test("Confirmed batches reach the screen once and resume from the current cursor
     resumedDelivery(fifth.batch, consume);
     assert.deepEqual(delivered, [first.batch, second.batch, fifth.batch]);
     assert.equal(fifth.batch.sequence, 5);
+});
+
+test("A rejected asynchronous effect cannot replay a batch or block the next one", async () => {
+    const controller = createPlayingController();
+    controller.reviewResignation(false);
+    const deliver = createGameEventDelivery(controller.sessionId, controller.getEventCursor());
+    const first = controller.play(controller.getObservation().actions.legalMoves[0]);
+    const delivered = [];
+    deliver(first.batch, async batch => {
+        delivered.push(batch.sequence);
+        throw new Error("Audio unavailable.");
+    });
+    deliver(first.batch, batch => delivered.push(batch.sequence));
+    const second = runAutomaticAction(controller, "play");
+    deliver(second.batch, batch => delivered.push(batch.sequence));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(delivered, [1, 2]);
 });
 
 test("A talon redeal reports a new deal attempt in the same round", () => {

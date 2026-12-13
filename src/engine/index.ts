@@ -19,7 +19,7 @@ export { beats, getTrickWinner, getPlayerLegalMoves, canPlayCard, canDeclareMarr
 export { roundPoints, calculateRoundScores, scoreRound } from "./scoring.ts";
 
 export {
-    getCardId, getCardPoints, getCardsPoints, getMarriagePoints, findMarriages,
+    copyCard, getCardId, getCardPoints, getCardsPoints, getMarriagePoints, findMarriages,
     findAceMarriage, getHandMarriagePoints, getCardsPointsWithMarriages
 } from "./cards.ts";
 export { validateDeck, validateDeal } from "./deck.ts";

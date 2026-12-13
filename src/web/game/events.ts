@@ -23,7 +23,7 @@ export type GameEventBatch = {
     readonly events: readonly GameEvent[];
 };
 
-export type GameEventConsumer = (batch: GameEventBatch) => void;
+export type GameEventConsumer = (batch: GameEventBatch) => void | Promise<void>;
 
 /**
  * Delivers each batch at most once to the current screen.
@@ -38,7 +38,11 @@ export function createGameEventDelivery(sessionId: string, initialCursor: number
 
         cursor = batch.sequence;
         try {
-            consume?.(batch);
+            // (!) Never wait for an effect or retry a failed delivery.
+            // (!) Не ждём завершения эффекта и не повторяем доставку при ошибке.
+            const pending = consume?.(batch);
+            if (pending !== undefined)
+                void Promise.resolve(pending).catch(() => {});
         } catch {
             // (!) A presentation error cannot replay a committed command.
             // (!) Ошибка представления не приводит к повтору принятой команды.

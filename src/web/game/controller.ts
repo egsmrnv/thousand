@@ -1,5 +1,5 @@
-import { GAME_PHASES, createGame, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards, declareContract, canResignContract, resignContract, playCard, getCardsPoints, scoreRound } from "thousand-game";
-import type { CutResult, CardTransfer, Card, PlayedCard, TrickResult, PlayCardResult, RoundResult, TrumpState } from "thousand-game";
+import { GAME_PHASES, createGame, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards, declareContract, canResignContract, resignContract, playCard, copyCard, getCardsPoints, scoreRound } from "thousand-game";
+import type { CutResult, CardTransfer, Card, PlayedCard, MarriageDeclaration, TrickResult, PlayCardResult, RoundResult, TrumpState } from "thousand-game";
 
 import { createBotSession, createPlayerObservation } from "../../bots/index.ts";
 import type { BotStrategy } from "../../bots/index.ts";
@@ -23,12 +23,12 @@ function botRandom(): number {
     return values[0] / 2 ** 32;
 }
 
-function copyCard({ suit, rank }: Card): Card {
-    return { suit, rank };
-}
-
 function copyPlayedCard({ playerId, card }: PlayedCard): PlayedCard {
     return { playerId, card: copyCard(card) };
+}
+
+function copyMarriage(marriage: MarriageDeclaration): MarriageDeclaration {
+    return marriage.kind === "suit" ? { kind: "suit", suit: marriage.suit, points: marriage.points } : { kind: "ace", points: marriage.points };
 }
 
 // ##############
@@ -90,7 +90,7 @@ export function createGameController(configuration: GameConfiguration, random: G
     // ##############
 
     let lastTrick: TrickResult | null = null;
-    let lastMarriage: PlayedCard | null = null;
+    let lastMarriage: TableObservation["lastMarriage"] = null;
     let lastPlayPenalized = false;
 
     // ##############
@@ -189,7 +189,7 @@ export function createGameController(configuration: GameConfiguration, random: G
             lastChallenge: lastChallenge === null ? null : { ...lastChallenge },
             resignationPlayerId: getResignationPlayerId(),
             lastTrick: copyLastTrick(),
-            lastMarriage: lastMarriage === null ? null : copyPlayedCard(lastMarriage),
+            lastMarriage: lastMarriage === null ? null : { ...copyPlayedCard(lastMarriage), ...copyMarriage(lastMarriage) },
             lastPlayPenalized,
             roundResult: game.roundResult === null ? null : copyRoundResult(game.roundResult),
             roundHistory: roundHistory.map(copyCompletedRound)
@@ -475,6 +475,9 @@ export function createGameController(configuration: GameConfiguration, random: G
     // ##############
 
     function take(index: 0 | 1): void {
+        if (index !== 0 && index !== 1)
+            throw new TypeError("Invalid talon index.");
+
         takeTalon(game, humanPlayerId, index);
     }
 
@@ -596,8 +599,8 @@ export function createGameController(configuration: GameConfiguration, random: G
         const marriage = result.marriage;
         if (marriage !== null)
         {
-            lastMarriage = copyPlayedCard(result.played);
-            events.push({ kind: "marriageDeclared", playerId, marriage: marriage.kind === "suit" ? { kind: "suit", suit: marriage.suit, points: marriage.points } : { kind: "ace", points: marriage.points } });
+            lastMarriage = { ...copyPlayedCard(result.played), ...copyMarriage(marriage) };
+            events.push({ kind: "marriageDeclared", playerId, marriage: copyMarriage(marriage) });
         }
 
         const { suit, playerId: trumpOwnerId } = game.trump;
@@ -696,7 +699,7 @@ export function createGameController(configuration: GameConfiguration, random: G
         // (!) Record history only after successful scoring.
         // (!) Записываем историю только после успешного начисления очков.
         roundHistory.push({
-            result: copyRoundResult(result),
+            result,
             contractPlayerId: contract.playerId,
             contractAmount: contract.amount,
             players: game.players.map(player => ({

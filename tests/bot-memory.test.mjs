@@ -129,6 +129,22 @@ test("only the sender records exact exchange ownership", () => {
     assert.deepEqual(other.knownOwners, []);
 });
 
+test("Bot memory and public cut cards exclude unrelated nested data", () => {
+    const game = takeWinningTalon(2);
+    const privateData = { hand: game.players[1].hand };
+    const revealed = game.cutting.revealedCard;
+    game.cutting.revealedCard = { ...revealed, privateData };
+    const observation = createPlayerObservation(game, 0);
+    assert.deepEqual(observation.cutting.revealedCard, revealed);
+
+    const transfer = { recipientId: 1, card: { ...heart(RANKS.ACE), privateData } };
+    const memory = rememberExchange(createCardMemory(0, 1), 0, [transfer]);
+    const trick = [play(0, { ...club(RANKS.KING), privateData }), play(1, club(RANKS.ACE))];
+    const saved = rememberCompletedTrick(memory, trick, null, true);
+    assert.deepEqual(saved.knownOwners, [{ recipientId: 1, card: heart(RANKS.ACE) }]);
+    assert.deepEqual(saved.playedCards[0].card, club(RANKS.KING));
+});
+
 test("a played transferred card is removed from known owners", () => {
     const transfers = [
         { recipientId: 1, card: heart(RANKS.ACE) },

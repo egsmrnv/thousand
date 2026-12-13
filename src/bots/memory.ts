@@ -1,4 +1,4 @@
-import { getCardId } from "thousand-game";
+import { copyCard, getCardId } from "thousand-game";
 import type { CardTransfer, PlayedCard, Suit } from "thousand-game";
 import type { PlayerObservation } from "./types.ts";
 
@@ -57,7 +57,7 @@ export function rememberExchange(memory: CardMemory, senderId: number, transfers
 
     return {
         ...memory,
-        knownOwners: transfers.map(transfer => ({ recipientId: transfer.recipientId, card: { ...transfer.card } }))
+        knownOwners: transfers.map(transfer => ({ recipientId: transfer.recipientId, card: copyCard(transfer.card) }))
     };
 }
 
@@ -112,7 +112,7 @@ export function rememberCompletedTrick(memory: CardMemory, cards: readonly Playe
 
     return {
         ...memory,
-        playedCards: [...memory.playedCards, ...cards.map(play => ({ playerId: play.playerId, card: { ...play.card } }))],
+        playedCards: [...memory.playedCards, ...cards.map(play => ({ playerId: play.playerId, card: copyCard(play.card) }))],
         voidSuits,
         knownOwners: memory.knownOwners.filter(transfer => !playedIds.has(getCardId(transfer.card)))
     };
@@ -128,9 +128,9 @@ export function copyCardMemory(memory: CardMemory): CardMemory {
     return {
         observerId: memory.observerId,
         roundNumber: memory.roundNumber,
-        playedCards: memory.playedCards.map(play => ({ playerId: play.playerId, card: { ...play.card } })),
-        voidSuits: memory.voidSuits.map(entry => ({ ...entry })),
-        knownOwners: memory.knownOwners.map(owner => ({ recipientId: owner.recipientId, card: { ...owner.card } }))
+        playedCards: memory.playedCards.map(play => ({ playerId: play.playerId, card: copyCard(play.card) })),
+        voidSuits: memory.voidSuits.map(({ playerId, suit }) => ({ playerId, suit })),
+        knownOwners: memory.knownOwners.map(owner => ({ recipientId: owner.recipientId, card: copyCard(owner.card) }))
     };
 }
 

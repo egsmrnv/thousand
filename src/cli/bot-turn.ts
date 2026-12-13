@@ -75,9 +75,9 @@ export async function handleBotTurn(input: CLIInput, game: GameState, session: B
         case "playCard":
             if (result.kind !== "play" || result.result.outcome !== 0)
                 throw new Error(messages.invalidBotPlayResult);
-            renderTXT(messages.played(name, formatCard(decision.card)));
-            if (decision.declareMarriage)
-                renderMarriageDeclaration(playerId, decision.card, game);
+            renderTXT(messages.played(name, formatCard(result.result.played.card)));
+            if (result.result.marriage !== null)
+                renderMarriageDeclaration(playerId, result.result.marriage, game);
             renderTrump(game);
             if (result.result.completedTrick !== null)
                 renderTrickResult(result.result.completedTrick, game);

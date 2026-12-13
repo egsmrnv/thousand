@@ -3,7 +3,7 @@ import { createGameRules, DEFAULT_GAME_RULES } from "./settings.ts";
 import type { GameRules } from "./settings.ts";
 import { getRandomIndex, validateDeck, dealCards, validateDeal } from "./deck.ts";
 import type { Card, GameState, PlayerState, CutResult } from "./types.ts";
-import { getCardsPoints } from "./cards.ts";
+import { copyCard, getCardsPoints } from "./cards.ts";
 import { getActivePlayers, applyPenalty, restartUnplayedRound, resetRoundState, setGameRandomSource, getGameRandomSource, shuffleRoundDeck } from "./state.ts";
 
 // ##############
@@ -157,13 +157,13 @@ export function cutDeck(game: GameState, cutCount: number): CutResult {
     const cutCards = [...bottom, ...top];
 
     // Reveal the bottom card
-    const revealedCard = { ...cutCards[cutCards.length - 1] };
+    const revealedCard = copyCard(cutCards[cutCards.length - 1]);
 
     // (!) Check the revealed card
     if (revealedCard.rank !== RANKS.JACK && revealedCard.rank !== RANKS.NINE) {
         // > Successful cut
         game.deck = cutCards;
-        game.cutting.revealedCard = { ...revealedCard };
+        game.cutting.revealedCard = copyCard(revealedCard);
         game.phase = GAME_PHASES.DEALING;
         game.currentPlayerId = null;
 
@@ -175,7 +175,7 @@ export function cutDeck(game: GameState, cutCount: number): CutResult {
 
     // > Shuffle the deck and repeat the cut
     game.deck = shuffleRoundDeck(game, cutCards);
-    game.cutting.revealedCard = { ...revealedCard };
+    game.cutting.revealedCard = copyCard(revealedCard);
     if (revealedCard.rank === RANKS.JACK)
         game.cutting.jackCount++;
     else

@@ -253,7 +253,10 @@ export function scoreRound(game: GameState): RoundResult {
         player.barrelAttemptsUsed = score.barrelAttemptsUsed;
     }
 
-    game.roundResult = result;
+    game.roundResult = {
+        ...result,
+        players: result.players.map(player => ({ ...player }))
+    };
     game.winnerId = result.winnerId;
 
     // FINISH THE GAME if a winner has been determined.

@@ -105,6 +105,17 @@ test("Versioned preferences take precedence over old design, including defaults 
     assert.deepEqual(readPreferences(storage), DEFAULT_PREFERENCES);
 });
 
+test("Preferences persist only known fields, including nested rule settings", () => {
+    const storage = makeStorage();
+    const gameplay = DEFAULT_PREFERENCES.gameplay;
+    storePreferences({
+        ...DEFAULT_PREFERENCES,
+        hand: ["private"],
+        gameplay: { ...gameplay, deck: [], preferredRules: { ...gameplay.preferredRules, talon: [] } }
+    }, storage);
+    assert.deepEqual(JSON.parse(storage.getItem(key)).preferences, DEFAULT_PREFERENCES);
+});
+
 test("Preferences do not overwrite settings created by a newer version", () => {
     const newer = JSON.stringify({ version: 2, preferences: { extra: true } });
     const storage = makeStorage([[key, newer]]);

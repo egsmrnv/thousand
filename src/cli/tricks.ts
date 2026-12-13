@@ -1,11 +1,11 @@
 import { getBotSession } from "./bot-session.ts";
 import { messages } from "./i18n.ts";
-import { RANKS, MARRIAGE_ACE_POINTS, getActivePlayers, getPlayerLegalMoves, canDeclareMarriageOnPlay, getMarriagePoints, playCard } from "thousand-game";
+import { getActivePlayers, getPlayerLegalMoves, canDeclareMarriageOnPlay, playCard } from "thousand-game";
 import { passTerminal } from "./hotseat.ts";
 import { ask, askChoice } from "./input.ts";
 import { clearScreen, renderHDR, renderTXT, renderMNU, renderRoundInfo, renderContract, renderHand, renderTrump, renderCurrentTrick, renderTrickResult, renderCardChoices, formatPlayer, formatCard, formatSuit } from "./render.ts";
 
-import type { GameState, Card } from "thousand-game";
+import type { GameState, Card, MarriageDeclaration } from "thousand-game";
 import type { CLIInput } from "./input.ts";
 
 // ##############
@@ -17,18 +17,13 @@ import type { CLIInput } from "./input.ts";
  * Отображает объявление марьяжа.
  * Displays the marriage declaration.
  */
-export function renderMarriageDeclaration(playerId: number, card: Card, game?: GameState): void {
-    if (card.rank === RANKS.ACE)
-    {
+export function renderMarriageDeclaration(playerId: number, marriage: MarriageDeclaration, game?: GameState): void {
+    if (marriage.kind === "ace")
         renderTXT(messages.aceMarriage(formatPlayer(playerId, game)));
-        renderTXT(messages.marriageBonus(MARRIAGE_ACE_POINTS));
-    }
     else
-    {
-        renderTXT(messages.suitMarriage(formatPlayer(playerId, game), formatSuit(card.suit)));
-        renderTXT(messages.marriageBonus(getMarriagePoints(card.suit)));
-    }
+        renderTXT(messages.suitMarriage(formatPlayer(playerId, game), formatSuit(marriage.suit)));
 
+    renderTXT(messages.marriageBonus(marriage.points));
     renderTXT("");
 }
 
@@ -212,11 +207,11 @@ export async function handlePlaying(input: CLIInput, game: GameState): Promise<b
     // Публичный результат хода.
     // ##############
 
-    renderTXT(messages.played(formatPlayer(playerId, game), formatCard(selectedCard)));
+    renderTXT(messages.played(formatPlayer(playerId, game), formatCard(result.played.card)));
     renderTXT("");
 
-    if (declareMarriage)
-        renderMarriageDeclaration(playerId, selectedCard, game);
+    if (result.marriage !== null)
+        renderMarriageDeclaration(playerId, result.marriage, game);
 
     renderTrump(game);
 

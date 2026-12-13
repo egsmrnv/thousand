@@ -94,7 +94,7 @@ export function storePreferences(preferences: UserPreferences, storage?: Prefere
         if (typeof saved?.version === "number" && saved.version > STORAGE_VERSION)
             return;
 
-        target.setItem(STORAGE_KEY, JSON.stringify({ version: STORAGE_VERSION, preferences }));
+        target.setItem(STORAGE_KEY, JSON.stringify({ version: STORAGE_VERSION, preferences: validatePreferences(preferences) }));
     } catch {
         // Keep preferences in memory. / Настройки продолжают действовать в этой сессии.
     }

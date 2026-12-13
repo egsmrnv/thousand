@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 
-import { GAME_PHASES, RANKS, MARRIAGE_ACE_POINTS, getMarriagePoints } from "thousand-game";
+import { GAME_PHASES } from "thousand-game";
 import type { Suit } from "thousand-game";
 import { Icon } from "../PlayingCard.tsx";
 import type { CardStyle } from "../PlayingCard.tsx";
@@ -51,8 +51,6 @@ export function TrickControls({ observation, players, style }: TrickControlsProp
     if (observation.phase !== GAME_PHASES.PLAYING && lastTrick === null)
         return null;
 
-    const marriagePoints = lastMarriage === null ? null : lastMarriage.card.rank === RANKS.ACE ? MARRIAGE_ACE_POINTS : getMarriagePoints(lastMarriage.card.suit);
-
     return (
         <section className="trick-controls" aria-label={t("trickPlay")}>
             <div className="trump-summary">
@@ -66,8 +64,8 @@ export function TrickControls({ observation, players, style }: TrickControlsProp
 
             {lastMarriage !== null && (
                 <div className="marriage-result" role="status">
-                    <strong className="suit-heading">{lastMarriage.card.rank === RANKS.ACE ? t("aceMarriage") : <>{t("marriageLabel")} <SuitLabel suit={lastMarriage.card.suit} style={style}/></>}</strong>
-                    <span>{getPlayerName(lastMarriage.playerId)} · +{marriagePoints}</span>
+                    <strong className="suit-heading">{lastMarriage.kind === "ace" ? t("aceMarriage") : <>{t("marriageLabel")} <SuitLabel suit={lastMarriage.suit} style={style}/></>}</strong>
+                    <span>{getPlayerName(lastMarriage.playerId)} · +{lastMarriage.points}</span>
                 </div>
             )}
 

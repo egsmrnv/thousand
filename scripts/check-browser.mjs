@@ -421,8 +421,10 @@ async function openSession({count, width, height, language, touch = false, dange
     await start.focus();
     await page.keyboard.press("h");
     assert(await page.locator("#user-preferences[open]").isVisible());
-    assert(await page.locator(".keyboard-guide").isVisible());
-    assert.match(await page.locator(".keyboard-guide").innerText(), /Q[\s\S]*S \/ H/);
+    const keyboardGuide = page.locator(".keyboard-guide");
+    assert(await keyboardGuide.isVisible());
+    assert.equal(await keyboardGuide.locator("section h3").count(),5);
+    assert.deepEqual(await keyboardGuide.locator("section").last().locator("kbd").allTextContents(),["Q","S","H","R"]);
     const keyboardCategory = page.locator(".preferences-categories").getByRole("button",{name:ru?"Клавиатура":"Keyboard",exact:true});
     await page.waitForFunction(() => document.activeElement.matches(".preferences-categories button[aria-pressed=true]"));
     assert.equal(await keyboardCategory.evaluate(el=>el === document.activeElement),true);
@@ -561,6 +563,17 @@ async function run(config) {
             }
             const decision = page.locator("#game-decision[open]");
             const preview = decision.getByRole("switch");
+            if (await decision.count()) {
+                const title = await decision.locator("h2").innerText();
+                const allowsPreview = /^(Challenge the bid\?|Оспорить ставку\?|Review your hand|Проверьте свою руку)$/.test(title);
+                assert.equal(await preview.count(),Number(allowsPreview));
+                const resignation = decision.locator(".resignation-summary");
+                if (await resignation.count()) {
+                    const summary = await resignation.innerText();
+                    assert.match(summary,/\d+ (points|очков)/);
+                    assert.equal(/сдающий|non-playing dealer/.test(summary),count === 4);
+                }
+            }
             if (!checkedPreview && await preview.count()) {
                 await press(preview);
                 assert.equal(await preview.getAttribute("aria-checked"),"true");
@@ -615,7 +628,7 @@ async function run(config) {
                 completed++;
                 await fit(page,"round results",width);
                 await checkWindowScroll(page.locator(".round-controls"),false);
-                if (mode === "smoke" && observedCardAction && preferencesVerified && checkedPreview) break;
+                if (mode === "smoke" && observedCardAction && preferencesVerified) break;
             }
             const focusCard=page.locator(".hand-zone[data-playing=true] .hand-slot:not(:disabled)").first();
             if (await focusCard.count()) {
@@ -829,7 +842,7 @@ async function run(config) {
                     await checkCardFace(talonCard,config.layout !== "full",config.style,false);
                     checkedTalonCard = true;
                 }
-                const available = exchange.locator(".hand-slot:not(:disabled)");
+                const available = exchange.locator(".hand-slot:not(:disabled, [data-assigned=true])");
                 const selected = exchange.locator(".hand-slot[aria-pressed=true]");
                 const recipients = exchange.locator(".seat-transfer-target");
                 const assigned = exchange.locator(".hand-slot[data-assigned=true]");
@@ -838,22 +851,52 @@ async function run(config) {
                 await press(available.first(),"ArrowUp");
                 if (!checkedExchange) {
                     await fit(page,"card exchange",width);
+                    const talon = exchange.locator(".hand-slot[data-talon=true]");
+                    const handLabels = await talon.evaluateAll(cards => cards.map(card => card.getAttribute("aria-label")).sort());
+                    const talonLabels = await exchange.locator(".talon-cards .playing-card").evaluateAll(cards => cards.map(card => card.getAttribute("aria-label")).sort());
+                    assert.equal(await talon.locator(".hand-talon").count(),count === 2 ? 2 : 3);
+                    assert.deepEqual(handLabels,talonLabels);
                     assert.equal(await recipients.count(),count === 2 ? 1 : 2);
                     if (count === 4) assert.equal(await exchange.locator('.player-seat[data-active="false"] .seat-transfer-target').count(),0);
                     if (count > 2) {
                         const redealAvailable = await redeal.count();
+                        await press(talon.first(),"ArrowUp");
                         const cardId = await selected.getAttribute("data-card-id");
                         await press(recipients.first());
                         assert.equal(await assigned.getAttribute("data-card-id"),cardId);
-                        assert(await assigned.isDisabled());
+                        assert(await assigned.isEnabled());
                         assert(await assigned.locator(".hand-assignment").isVisible());
+                        assert.equal(await assigned.locator(".hand-talon").count(),0);
                         await press(available.first(),"ArrowUp");
                         assert.equal(await assigned.evaluate(card=>Number(getComputedStyle(card).getPropertyValue("--brightness"))),0.42);
                         await page.keyboard.press("Escape");
                         assert.equal(await redeal.count(),0);
+                        await press(assigned,"ArrowUp");
+                        const undo = exchange.locator(".exchange-undo");
+                        assert(await undo.isVisible());
+                        assert.equal(await exchange.locator(".exchange-transfer").count(),0);
+                        await page.keyboard.press("Escape");
+                        assert.equal(await undo.count(),0);
+                        if (touch) await assigned.tap();
+                        else await press(assigned);
+                        assert(await undo.isVisible());
+                        assert.equal(await assigned.evaluate(card=>Number(getComputedStyle(card).getPropertyValue("--brightness"))),0.42);
                         await page.locator(".round-history-trigger").click();
                         await page.keyboard.press("Escape");
                         assert.equal(await assigned.getAttribute("data-card-id"),cardId);
+                        assert(await undo.isVisible());
+                        if (touch) await undo.tap();
+                        else {
+                            await assigned.focus();
+                            await page.keyboard.press("Tab");
+                            assert(await undo.evaluate(button=>button === document.activeElement));
+                            await page.keyboard.press("Enter");
+                        }
+                        assert.equal(await assigned.count(),0);
+                        assert.equal(await talon.locator(".hand-talon").count(),3);
+                        assert.equal(await redeal.count(),redealAvailable);
+                        await press(available.first(),"ArrowUp");
+                        await press(recipients.first());
                         await press(exchange.locator(".seat-transfer-undo"));
                         assert.equal(await assigned.count(),0);
                         assert.equal(await redeal.count(),redealAvailable);
@@ -867,7 +910,10 @@ async function run(config) {
                 const lastTransfer = await recipients.count() === 1;
                 if (touch) await exchange.locator(".exchange-transfer").tap();
                 else await press(selected);
-                if (lastTransfer) assert(await page.locator("#game-decision[open] .contract-amount").isVisible());
+                if (lastTransfer) {
+                    assert(await page.locator("#game-decision[open] .contract-amount").isVisible());
+                    assert.equal(await page.locator(".hand-talon").count(),0);
+                }
                 actions++;
                 continue;
             }
@@ -886,7 +932,6 @@ async function run(config) {
         assert(observedCardAction);
         assert(preferencesVerified);
         assert(checkedPause);
-        assert(checkedPreview);
         if (mode === "full") {
             if (allowMarriageHighlights) assert(checkedMarriageHighlight);
             assert(finished);

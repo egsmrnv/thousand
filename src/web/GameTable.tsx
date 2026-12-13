@@ -29,7 +29,7 @@ type GameTableProps = {
     readonly tableRef: Ref<HTMLElement>;
     readonly handInteraction: ReturnType<typeof getHandInteraction>;
 
-    readonly selectedCardId: number | null;
+    readonly actionCardId: number | null;
     readonly onSelectCard: (card: Card, keepSelected?: boolean) => void;
     readonly onConfirmCard: (declareMarriage: boolean) => void;
     readonly onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
@@ -49,6 +49,7 @@ type GameTableProps = {
         readonly onAssign?: (recipientId: number) => void;
         readonly onRandom: () => void;
         readonly onUndo: (recipientId: number) => void;
+        readonly onSelectAssigned: (card: Card, keepSelected?: boolean) => void;
         readonly guide: ReactNode;
     } | null;
     readonly roundResults: ReactNode;
@@ -59,9 +60,10 @@ type GameTableProps = {
 // Игровой стол.
 // ##############
 
-export function GameTable({ observation, players, tableRef, handInteraction, selectedCardId, onSelectCard, onConfirmCard, onKeyDown, toolbar, tableStatus, decision, historyDialog, onPreferencesOpenChange, playerActivity, centerStatus, centerActions, secondaryActions, cardActions, exchange, roundResults }: GameTableProps): ReactElement {
+export function GameTable({ observation, players, tableRef, handInteraction, actionCardId, onSelectCard, onConfirmCard, onKeyDown, toolbar, tableStatus, decision, historyDialog, onPreferencesOpenChange, playerActivity, centerStatus, centerActions, secondaryActions, cardActions, exchange, roundResults }: GameTableProps): ReactElement {
     const { t } = useTranslation();
     const { preferences: { appearance, gameplay, accessibility: { cardLayout, showCardDecorations } } } = usePreferences();
+    const talonCardIds = exchange === null ? undefined : new Set(observation.visibleTalon.map(getCardId));
     const assignedRecipients = new Map<number, TablePlayer>();
     for (const { recipientId, card } of exchange?.transfers ?? [])
     {
@@ -96,7 +98,7 @@ export function GameTable({ observation, players, tableRef, handInteraction, sel
                     </div>
                     {exchange?.guide}
                 </div>
-                <PlayerHand cards={observation.hand} style={appearance.style} compact={cardLayout === "compact"} highlightMarriages={gameplay.highlightMarriages && handInteraction.allowMarriageHighlights} selectedCardId={selectedCardId} legalCardIds={handInteraction.legalCardIds} canPlay={handInteraction.canPlay} assignedRecipients={assignedRecipients} onSelect={onSelectCard} onConfirm={onConfirmCard} onTransfer={exchange?.onRandom}>{cardActions}</PlayerHand>
+                <PlayerHand cards={observation.hand} style={appearance.style} compact={cardLayout === "compact"} highlightMarriages={gameplay.highlightMarriages && handInteraction.allowMarriageHighlights} actionCardId={actionCardId} legalCardIds={handInteraction.legalCardIds} canPlay={handInteraction.canPlay} assignedRecipients={assignedRecipients} talonCardIds={talonCardIds} onSelect={onSelectCard} onSelectAssigned={exchange?.onSelectAssigned} onConfirm={onConfirmCard} onTransfer={exchange?.onRandom}>{cardActions}</PlayerHand>
             </div>)}
             {decision !== null && (
                 <ModalDialog key={decision.kind} id="game-decision" className="decision-modal" title={decision.title} allowTablePreview={decision.allowTablePreview} open>

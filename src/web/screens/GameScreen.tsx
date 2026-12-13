@@ -34,6 +34,7 @@ import { getPhaseName } from "../i18n.ts";
 type CardSelection = {
     readonly observation: TableObservation;
     readonly cardId: number;
+    readonly kind: "card" | "undo";
 };
 
 const EMPTY_TRANSFERS: readonly CardTransfer[] = [];
@@ -78,7 +79,10 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     const assignedCardIds = new Set(transfers.map(({ card }) => getCardId(card)));
     const remainingRecipientIds = recipientIds.filter(recipientId => !transfers.some(transfer => transfer.recipientId === recipientId));
 
-    const selectedCardId = selection?.observation === observation ? selection.cardId : null;
+    const activeSelection = selection?.observation === observation ? selection : null;
+    const selectedCardId = activeSelection?.kind === "card" ? activeSelection.cardId : null;
+    const selectedTransfer = activeSelection?.kind === "undo" ? transfers.find(({ card }) => getCardId(card) === activeSelection.cardId) : undefined;
+    const actionCardId = selectedTransfer === undefined ? selectedCardId : getCardId(selectedTransfer.card);
     const selectedCard = observation.hand.find(card => getCardId(card) === selectedCardId) ?? null;
     const canTransferSelected = isExchanging && selectedCardId !== null && selectedCard !== null && !assignedCardIds.has(selectedCardId);
     const canPlaySelected = handInteraction.canPlay && selectedCard !== null && (handInteraction.legalCardIds?.has(getCardId(selectedCard)) ?? true);
@@ -136,7 +140,13 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
         const cardId = getCardId(card);
 
         if (handInteraction.canPlay || (isExchanging && !assignedCardIds.has(cardId)))
-            setSelection(selectedCardId === cardId && !keepSelected ? null : { observation, cardId });
+            setSelection(selectedCardId === cardId && !keepSelected ? null : { observation, cardId, kind: "card" });
+    }
+
+    function selectAssignedCard(card: Card, keepSelected: boolean = false): void {
+        const cardId = getCardId(card);
+        if (isExchanging && assignedCardIds.has(cardId))
+            setSelection(actionCardId === cardId && !keepSelected ? null : { observation, cardId, kind: "undo" });
     }
 
     function confirmCard(declareMarriage: boolean): void {
@@ -168,7 +178,12 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
 
     function undoTransfer(recipientId: number): void {
         if (isExchanging)
+        {
+            if (selectedTransfer?.recipientId === recipientId)
+                setSelection(null);
+
             setExchangeDraft(transfers.filter(transfer => transfer.recipientId !== recipientId));
+        }
     }
 
     function handleTableKey(event: KeyboardEvent<HTMLElement>): void {
@@ -185,7 +200,7 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
         const inHand = target !== null && target.closest(".hand-zone") !== null;
         if (event.key === "ArrowUp" && !inHand && (handInteraction.canPlay || isExchanging))
         {
-            const first = event.currentTarget.querySelector<HTMLButtonElement>(".hand-slot:not(:disabled)");
+            const first = event.currentTarget.querySelector<HTMLButtonElement>(".hand-slot:not(:disabled, [data-assigned='true'])");
             if (first !== null)
             {
                 event.preventDefault();
@@ -194,7 +209,7 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
             return;
         }
 
-        if (selectedCard === null)
+        if (actionCardId === null)
             return;
 
         if (event.key === "Escape" || (event.key === "ArrowDown" && inHand))
@@ -366,12 +381,12 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
         switch (decisionKind) {
             case "bid":
             case "challenge":
-                return { kind: decisionKind, title: t(decisionKind === "bid" ? "phaseBidding" : "challengePrompt"), allowTablePreview: true, content: <BiddingControls observation={observation} players={players} decision={decisionKind} onRaise={game.raise} onPass={game.pass} onChallenge={game.challenge}/> };
+                return { kind: decisionKind, title: t(decisionKind === "bid" ? "phaseBidding" : "challengePrompt"), allowTablePreview: decisionKind === "challenge", content: <BiddingControls observation={observation} players={players} decision={decisionKind} onRaise={game.raise} onPass={game.pass} onChallenge={game.challenge}/> };
             case "take":
                 return observation.bidding === null ? null : { kind: decisionKind, title: t("youWonBidding", { amount: observation.bidding.currentBid }), allowTablePreview: false, content: <ExchangeControls observation={observation} players={players} onTake={game.take}/> };
             case "contract":
             case "resignation":
-                return { kind: decisionKind, title: t(decisionKind === "contract" ? "finalContract" : "resignationDecision"), allowTablePreview: decisionKind === "resignation", content: <ContractControls observation={observation} players={players} interactive onOrder={game.order} onResignation={game.reviewResignation}/> };
+                return { kind: decisionKind, title: t(decisionKind === "contract" ? "finalContract" : "resignationDecision"), allowTablePreview: false, content: <ContractControls observation={observation} players={players} interactive onOrder={game.order} onResignation={game.reviewResignation}/> };
             case "review":
                 return { kind: decisionKind, title: t("reviewHand"), allowTablePreview: true, content: <div className="center-actions">{reviewActions}</div> };
             default:
@@ -393,6 +408,7 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
         onAssign: canTransferSelected ? assignCard : undefined,
         onRandom: assignCardAtRandom,
         onUndo: undoTransfer,
+        onSelectAssigned: selectAssignedCard,
         guide: (
             <section className="exchange-guide scroll-panel" aria-label={t("phaseExchanging")}>
                 <div role="status">
@@ -406,7 +422,14 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
         )
     } : null;
 
-    const cardActions = canTransferSelected ? (
+    const cardActions = selectedTransfer !== undefined ? (
+        <div className="card-actions">
+            <button type="button" className="exchange-undo" onClick={() => {
+                tableRef.current?.querySelector<HTMLButtonElement>(".hand-slot[data-assigned='true'][aria-pressed='true']")?.focus({ preventScroll: true });
+                undoTransfer(selectedTransfer.recipientId);
+            }}>{t("undoTransfer")}</button>
+        </div>
+    ) : canTransferSelected ? (
         <div className="card-actions">
             <button type="button" className="primary-table-action exchange-transfer" aria-keyshortcuts="Enter" aria-describedby={showRandomHint ? "exchange-random-hint" : undefined} onClick={assignCardAtRandom}>{t("transferCard")}<KeyHint keyName="Enter" stacked/></button>
         </div>
@@ -423,5 +446,5 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
         </div>
     );
 
-    return (<GameTable observation={observation} players={players} tableRef={tableRef} handInteraction={handInteraction} selectedCardId={selectedCardId} onSelectCard={selectCard} onConfirmCard={confirmCard} onKeyDown={handleTableKey} toolbar={toolbar} tableStatus={tableStatus} decision={decision === null ? null : { ...decision, content: <>{errorMessage}{decision.content}</> }} historyDialog={historyDialog} onPreferencesOpenChange={setPreferencesOpen} playerActivity={playerActivity} centerStatus={centerStatus} centerActions={centerActions} secondaryActions={secondaryActions} cardActions={cardActions} exchange={exchange} roundResults={roundResults}/>);
+    return (<GameTable observation={observation} players={players} tableRef={tableRef} handInteraction={handInteraction} actionCardId={actionCardId} onSelectCard={selectCard} onConfirmCard={confirmCard} onKeyDown={handleTableKey} toolbar={toolbar} tableStatus={tableStatus} decision={decision === null ? null : { ...decision, content: <>{errorMessage}{decision.content}</> }} historyDialog={historyDialog} onPreferencesOpenChange={setPreferencesOpen} playerActivity={playerActivity} centerStatus={centerStatus} centerActions={centerActions} secondaryActions={secondaryActions} cardActions={cardActions} exchange={exchange} roundResults={roundResults}/>);
 }

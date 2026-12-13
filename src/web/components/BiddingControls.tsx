@@ -31,8 +31,9 @@ export function BiddingControls({ observation, players, decision, onRaise, onPas
     const { t } = useTranslation();
     const { bidding, actions, lastChallenge } = observation;
 
-    function getPlayerName(playerId: number): string {
-        return players.find(player => player.playerId === playerId)?.name ?? t("player", { number: playerId + 1 });
+    function renderPlayer(playerId: number): ReactElement {
+        const player = players.find(player => player.playerId === playerId);
+        return (<span className="bidding-player">{player !== undefined && (<span aria-hidden="true">{player.symbol}</span>)}{player?.name ?? t("player", { number: playerId + 1 })}</span>);
     }
 
     const isBidding = observation.phase === GAME_PHASES.BIDDING && bidding !== null;
@@ -46,7 +47,7 @@ export function BiddingControls({ observation, players, decision, onRaise, onPas
             {decision === undefined && lastChallenge !== null && (
                 <div role="status" className="challenge-result">
                     <strong>{lastChallenge.confirmed ? t("bluffConfirmed") : t("bidJustified")}</strong>
-                    <span>{getPlayerName(lastChallenge.bidderId)} · {lastChallenge.amount}</span>
+                    <span>{renderPlayer(lastChallenge.bidderId)} · {lastChallenge.amount}</span>
                     <small>{lastChallenge.confirmed ? t("roundCancelled") : t("biddingContinues")}</small>
                 </div>
             )}
@@ -55,7 +56,7 @@ export function BiddingControls({ observation, players, decision, onRaise, onPas
                     <div className="bidding-summary">
                         <small>{t("currentBid")}</small>
                         <strong>{bidding.currentBid}</strong>
-                        <span>{getPlayerName(bidding.highestBidderId)}</span>
+                        {renderPlayer(bidding.highestBidderId)}
                     </div>
                     {decision === "challenge" && (
                         <div className="bidding-actions">

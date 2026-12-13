@@ -119,10 +119,16 @@ export function ContractControls({ observation, players, interactive = false, on
     return (
         <section className="contract-controls" aria-label={t("declaredContract")}>
             {interactive && resignationPlayerId === observation.playerId && (
-                <div className="contract-actions">
-                    <button type="button" onClick={() => onResignation(false)}>{t("startPlaying")}</button>
-                    <button type="button" onClick={() => onResignation(true)}>{t("resign")}</button>
-                </div>
+                <>
+                    <div className="resignation-summary" id="resignation-summary">
+                        <p>{t("resignationScore", { amount: contract.amount })}{observation.players.length === 4 && <> {t("resignationDealer")}</>}</p>
+                        <p>{t("resignationEnd")}</p>
+                    </div>
+                    <div className="contract-actions">
+                        <button type="button" onClick={() => onResignation(false)}>{t("startPlaying")}</button>
+                        <button type="button" aria-describedby="resignation-summary" onClick={() => onResignation(true)}>{t("resign")}</button>
+                    </div>
+                </>
             )}
             {contract.resigned && (<span role="status">{t("contractResigned")}</span>)}
         </section>

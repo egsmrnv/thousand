@@ -404,22 +404,18 @@ button { cursor: pointer; }
 }
 .hand-zone[data-playing="false"][data-exchanging="false"] .hand-slot { --brightness: .72; }
 .hand-slot[data-assigned="true"] { --brightness: .42; }
-.hand-slot:is([aria-pressed="true"], :focus-visible):not(:disabled) { --lift: var(--raised); z-index: 1; }
-.hand-slot[aria-pressed="true"]:not(:disabled) { z-index: 2; }
-.hand-slot:is([aria-pressed="true"], :focus-visible):not(:disabled) .playing-card { border-color: var(--mini-card-border-active); box-shadow: var(--halo); }
-.player-hand:has(.hand-slot:is([aria-pressed="true"], :focus-visible):not(:disabled)) .hand-slot:not([aria-pressed="true"], :focus-visible, [data-assigned="true"]) { --brightness: .78; }
+.hand-slot:is([aria-pressed="true"], :focus-visible):not(:disabled, [data-assigned="true"]) { --lift: var(--raised); z-index: 1; }
+.hand-slot[aria-pressed="true"]:not(:disabled, [data-assigned="true"]) { z-index: 2; }
+.hand-slot:is([aria-pressed="true"], :focus-visible):not(:disabled, [data-assigned="true"]) .playing-card { border-color: var(--mini-card-border-active); box-shadow: var(--halo); }
+.player-hand:has(.hand-slot:is([aria-pressed="true"], :focus-visible):not(:disabled, [data-assigned="true"])) .hand-slot:not([aria-pressed="true"], :focus-visible, [data-assigned="true"]) { --brightness: .78; }
 @media (hover: hover) and (pointer: fine) {
-    .hand-slot:hover:not(:disabled) { --lift: var(--raised); z-index: 1; }
-    .hand-slot:hover:not(:disabled) .playing-card { border-color: var(--mini-card-border-active); box-shadow: var(--halo); }
-    .player-hand:has(.hand-slot:hover:not(:disabled)) .hand-slot:not(:hover, [aria-pressed="true"], :focus-visible, [data-assigned="true"]) { --brightness: .78; }
+    .hand-slot:hover:not(:disabled, [data-assigned="true"]) { --lift: var(--raised); z-index: 1; }
+    .hand-slot:hover:not(:disabled, [data-assigned="true"]) .playing-card { border-color: var(--mini-card-border-active); box-shadow: var(--halo); }
+    .player-hand:has(.hand-slot:hover:not(:disabled, [data-assigned="true"])) .hand-slot:not(:hover, [aria-pressed="true"], :focus-visible, [data-assigned="true"]) { --brightness: .78; }
 }
-.hand-assignment {
-    position: absolute;
-    z-index: 3;
-    inset-inline-start: 2px;
-    inset-block-end: 4px;
+.hand-assignment,
+.hand-talon {
     width: max-content;
-    max-width: calc(var(--card-width) - 4px);
     padding: 2px 4px;
     border-radius: 4px;
     color: var(--ink);
@@ -430,6 +426,45 @@ button { cursor: pointer; }
     text-align: start;
     overflow-wrap: anywhere;
     pointer-events: none;
+}
+
+.hand-assignment {
+    position: absolute;
+    z-index: 3;
+    inset-inline-start: 2px;
+    inset-block-end: 4px;
+    max-width: calc(var(--card-width) - 4px);
+}
+.hand-talon-marker {
+    position: absolute;
+    z-index: 3;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: var(--card-width);
+    transform: var(--lift, none);
+    transition: transform var(--motion-duration) ease-out;
+    pointer-events: none;
+}
+.hand-talon {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 2px;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    max-width: max(calc(var(--card-width) - 4px), calc(2 * var(--step) - 4px));
+    padding: 1px 3px;
+    font-size: calc(9px * var(--text-scale));
+    translate: 0 -60%;
+}
+.hand-talon .icon { width: 1.2em; height: 1.2em; padding: 1px; border-radius: 3px; flex: none; }
+.hand-slot:last-child .hand-talon { inset-inline: auto 2px; }
+
+/* Stagger labels on cramped hands to keep adjacent talon cards readable. */
+/* На узкой руке разводим подписи соседних карт прикупа по высоте. */
+@container (max-width: 460px) {
+    .hand-rail:has(.hand-talon) { padding-block-end: 6px; }
+    .hand-slot:nth-child(even of [data-talon="true"]) .hand-talon { inset-block: auto 0; translate: 0 60%; }
 }
 [data-reduced-motion] .game-table {
     --motion-duration: 0ms;
@@ -551,7 +586,8 @@ button { cursor: pointer; }
 .swatches input:checked + span { outline: 2px solid var(--ink); outline-offset: 2px; }
 button:focus-visible, select:focus-visible, .preferences-choice input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
 .hand-slot:focus-visible { outline: none; }
-.hand-slot:focus-visible:not(:disabled) .playing-card { outline: 2px solid var(--highlight); outline-offset: -2px; }
+.hand-slot:focus-visible:not(:disabled, [data-assigned="true"]) .playing-card { outline: 2px solid var(--highlight); outline-offset: -2px; }
+.hand-slot[data-assigned="true"]:focus-visible .hand-assignment { outline: 2px dashed var(--highlight); }
 .preferences-categories {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -589,15 +625,18 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     border-top: 1px solid var(--seam);
 }
 
-.keyboard-guide { display: grid; gap: 8px; margin: 0; font-size: calc(14px * var(--text-scale)); }
-.keyboard-guide > div { display: grid; grid-template-columns: minmax(90px, 1fr) 3fr; align-items: start; gap: 10px; }
+.keyboard-guide { display: grid; gap: 12px; font-size: calc(14px * var(--text-scale)); }
+.keyboard-guide h3 { margin: 0 0 6px; font-size: calc(15px * var(--text-scale)); }
+.keyboard-guide dl { display: grid; gap: 5px; margin: 0; }
+.keyboard-guide dl > div { display: grid; grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr); align-items: start; gap: 10px; }
 .keyboard-guide kbd { font: inherit; font-weight: 700; }
 .keyboard-guide dd { margin: 0; }
+.keyboard-guide p { margin: 0; }
 
 @media (max-width: 390px) {
     .preferences-categories { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .preferences-panel .segments:has(input[name="card-layout"]) { flex-direction: column; gap: 3px; }
-    .keyboard-guide > div { grid-template-columns: minmax(62px, 1fr) 3fr; gap: 8px; }
+    .keyboard-guide dl > div { grid-template-columns: minmax(0, 5em) minmax(0, 1fr); gap: 8px; }
 }
 
 /* ############## */
@@ -677,7 +716,7 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     border-radius: 50%;
     box-shadow: 0 0 0 1px #241d0db3;
 }
-.dealer-indicator { background: var(--gold); color: #242014; }
+.dealer-indicator, .hand-talon .icon { background: var(--gold); color: #242014; }
 .initiative-indicator { background: var(--highlight); color: #18241e; }
 .dealer-indicator .icon,
 .initiative-indicator .icon { width: 15px; height: 15px; }
@@ -1000,10 +1039,13 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 }
 
 .bidding-summary small,
-.bidding-summary span {
+.bidding-summary .bidding-player {
     font-size: calc(12px * var(--text-scale));
     opacity: .75;
 }
+
+.bidding-player { display: inline-flex; align-items: center; gap: .3em; }
+.bidding-player > span { line-height: 1; }
 
 .table-notices { padding: 3px 8px; }
 .bidding-controls[data-compact="true"] { gap: 4px; }
@@ -1109,6 +1151,8 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 }
 
 .contract-captions { display: grid; gap: 4px; }
+.resignation-summary { display: grid; gap: 6px; font-size: calc(13px * var(--text-scale)); line-height: 1.35; }
+.resignation-summary p { margin: 0; }
 
 .contract-stepper strong {
     font-size: calc(32px * var(--text-scale));

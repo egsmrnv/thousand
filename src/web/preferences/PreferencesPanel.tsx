@@ -47,31 +47,55 @@ function Choice<T extends string | number>({ name, label, value, options, onChan
     );
 }
 
-const KEYBOARD_ACTIONS = [
-    ["Tab / Shift+Tab", "keyboardTab"],
-    ["↑ / ↓", "keyboardMenu"],
-    ["Enter / Space", "keyboardActivate"],
-    ["Enter", "keyboardEnter"],
-    ["Q", "keyboardBack"],
-    ["R", "keyboardRandom"],
-    ["S / H", "keyboardPanels"],
-    ["↑ / ↓", "keyboardAmounts"],
-    ["← / →", "keyboardHandFocus"],
-    ["↑ / ↓", "keyboardHandSelect"],
-    ["M", "keyboardMarriage"],
-    ["Esc", "keyboardEscape"]
+const KEYBOARD_GROUPS = [
+    ["keyboardBasics", [
+        ["Tab / Shift+Tab", "keyboardTab"],
+        ["Enter / Space", "keyboardActivate"],
+        ["Esc", "keyboardEscape"]
+    ]],
+    ["mainMenu", [
+        ["↑ / ↓", "keyboardMenu"],
+        ["Enter", "keyboardMenuEnter"]
+    ]],
+    ["keyboardCutAndContract", [
+        ["↑ / ↓", "keyboardAmounts"],
+        ["Enter", "keyboardConfirmAmount"]
+    ]],
+    ["keyboardCardActions", [
+        ["↑", "keyboardHandSelect"],
+        ["← / →", "keyboardHandFocus"],
+        ["↓ / Esc", "keyboardClearSelection"],
+        ["Enter", "keyboardPlayOrTransfer"],
+        ["↑ / Enter", "keyboardUndoTransfer"],
+        ["M", "keyboardMarriage"]
+    ]],
+    ["keyboardAdditional", [
+        ["Q", "keyboardBack"],
+        ["S", "keyboardOpenSettings"],
+        ["H", "keyboardOpenGuide"],
+        ["R", "keyboardRandom"]
+    ]]
 ] as const;
 
 function KeyboardGuide(): ReactElement {
     const { t } = useTranslation();
 
     return (
-        <dl className="keyboard-guide">{KEYBOARD_ACTIONS.map(([keys, description]) => (
-            <div key={description}>
-                <dt><kbd>{keys}</kbd></dt>
-                <dd>{t(description)}</dd>
-            </div>
-        ))}</dl>
+        <div className="keyboard-guide">
+            {KEYBOARD_GROUPS.map(([heading, actions]) => (
+                <section key={heading}>
+                    <h3>{t(heading)}</h3>
+                    <dl>{actions.map(([keys, description]) => (
+                        <div key={description}>
+                            <dt><kbd>{keys}</kbd></dt>
+                            <dd>{t(description)}</dd>
+                        </div>
+                    ))}</dl>
+                </section>
+            ))}
+            <p>{t("keyboardLetterNote")}</p>
+            <p>{t("keyboardModalNote")}</p>
+        </div>
     );
 }
 

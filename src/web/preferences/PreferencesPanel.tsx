@@ -49,6 +49,7 @@ function Choice<T extends string | number>({ name, label, value, options, onChan
 
 const KEYBOARD_ACTIONS = [
     ["Tab / Shift+Tab", "keyboardTab"],
+    ["↑ / ↓", "keyboardMenu"],
     ["Enter / Space", "keyboardActivate"],
     ["Enter", "keyboardEnter"],
     ["Q", "keyboardBack"],

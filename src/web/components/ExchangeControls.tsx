@@ -36,7 +36,7 @@ export function ExchangeControls({ observation, players, onTake }: ExchangeContr
 
     return (
         <section className="exchange-controls" aria-label={t("phaseExchanging")}>
-            <strong>{t("biddingWinner", { name: winner?.name ?? t("opponent") })} · {bidding.currentBid}</strong>
+            {onTake === undefined && (<strong>{t("biddingWinner", { name: winner?.name ?? t("opponent") })} · {bidding.currentBid}</strong>)}
             {isHuman && onTake !== undefined && actions.talonChoices.map(index => (<button type="button" key={index} aria-keyshortcuts={actions.talonChoices.length === 1 ? "Enter" : undefined} onClick={() => onTake(index)}>{observation.players.length === 2 ? `${t("takeTalon")} ${index + 1}` : t("takeTalon")}<KeyHint keyName="Enter"/></button>))}
             {isHuman && selectedTalonIndex !== null && (<span>{t("talonPoints", { points: getCardsPoints(visibleTalon) })}</span>)}
         </section>

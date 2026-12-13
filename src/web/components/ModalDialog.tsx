@@ -13,18 +13,22 @@ type ModalDialogProps = {
     readonly onDismiss?: () => void;
     readonly closeLabel?: string;
     readonly closeShortcut?: "Q";
+    readonly allowTablePreview?: boolean;
     readonly onKeyDown?: (event: KeyboardEvent<HTMLDialogElement>) => void;
     readonly children: ReactNode;
 };
 
-export function ModalDialog({ id, title, open, className = "", onDismiss, closeLabel, closeShortcut, onKeyDown, children }: ModalDialogProps): ReactElement {
+export function ModalDialog({ id, title, open, className = "", onDismiss, closeLabel, closeShortcut, allowTablePreview = false, onKeyDown, children }: ModalDialogProps): ReactElement {
     const { t } = useTranslation();
     const dialogRef = useRef<HTMLDialogElement>(null);
     const backdropPress = useRef(false);
     const keyboardInput = useRef(false);
+    const previewToggle = useRef<HTMLButtonElement>(null);
     const [mousePreview, setMousePreview] = useState(false);
     const [tableView, setTableView] = useState(false);
     const required = onDismiss === undefined;
+    const canPreview = required && allowTablePreview;
+    const previewing = canPreview && (mousePreview || tableView);
     const titleId = `${id}-title`;
 
     useLayoutEffect(() => {
@@ -41,8 +45,7 @@ export function ModalDialog({ id, title, open, className = "", onDismiss, closeL
     function handleCancel(event: SyntheticEvent<HTMLDialogElement>): void {
         event.preventDefault();
         event.stopPropagation();
-        if (required) setTableView(false);
-        else onDismiss?.();
+        onDismiss?.();
     }
 
     function handleBackdropClick(event: MouseEvent<HTMLDialogElement>): void {
@@ -54,21 +57,39 @@ export function ModalDialog({ id, title, open, className = "", onDismiss, closeL
     function previewOnLeave(event: PointerEvent<HTMLDivElement>): void {
         // Keep keyboard focus and the browser's native input popups readable.
         // Сохраняем читаемость при работе с клавиатурой и нативными списками.
-        if (required && event.pointerType === "mouse" && !keyboardInput.current && !event.currentTarget.querySelector(":focus-visible, select:focus, input:focus, textarea:focus"))
+        if (canPreview && !tableView && event.pointerType === "mouse" && !keyboardInput.current && !event.currentTarget.querySelector(":focus-visible, select:focus, input:focus, textarea:focus, [contenteditable]:focus, [role=combobox]:focus"))
+        {
+            if (event.currentTarget.contains(document.activeElement))
+                previewToggle.current?.focus({ preventScroll: true });
+
             setMousePreview(true);
+        }
+    }
+
+    function handlePreviewKey(event: KeyboardEvent<HTMLDialogElement>): void {
+        if (event.altKey || event.ctrlKey || event.metaKey || (event.shiftKey && event.key !== "Tab") || event.nativeEvent.isComposing)
+            return;
+
+        keyboardInput.current = true;
+        if (mousePreview && !tableView)
+        {
+            setMousePreview(false);
+            if (event.key !== "Tab")
+                event.preventDefault();
+        }
     }
 
     return (
-        <dialog ref={dialogRef} id={id} className="modal-overlay" aria-labelledby={titleId} data-auxiliary={!required || undefined} data-preview={tableView || mousePreview} onCancel={handleCancel} onPointerDown={event => { backdropPress.current = event.target === event.currentTarget && event.button === 0; }} onPointerCancel={() => { backdropPress.current = false; }} onClick={handleBackdropClick} onKeyDownCapture={() => { keyboardInput.current = true; setMousePreview(false); }} onKeyDown={onKeyDown}>
+        <dialog ref={dialogRef} id={id} className="modal-overlay" aria-labelledby={titleId} data-auxiliary={!required || undefined} data-preview={previewing} onCancel={handleCancel} onPointerDown={event => { backdropPress.current = event.target === event.currentTarget && event.button === 0; }} onPointerCancel={() => { backdropPress.current = false; }} onClick={handleBackdropClick} onKeyDownCapture={canPreview ? handlePreviewKey : undefined} onKeyDown={onKeyDown}>
             <div className={`modal-frame ${className}`}>
-                <div className="modal-surface scroll-panel" inert={tableView} onPointerEnter={event => { if (event.pointerType === "mouse") setMousePreview(false); }} onPointerMove={event => { if (event.pointerType === "mouse") keyboardInput.current = false; }} onPointerLeave={previewOnLeave}>
+                <div className="modal-surface scroll-panel" onPointerEnter={event => { if (event.pointerType === "mouse" && canPreview) setMousePreview(false); }} onPointerMove={event => { if (event.pointerType === "mouse") keyboardInput.current = false; }} onPointerLeave={previewOnLeave}>
                     <header className="modal-header">
                         <h2 id={titleId}>{title}</h2>
                         {!required && (<button type="button" className="modal-close" aria-label={closeLabel} aria-keyshortcuts={closeShortcut} onClick={onDismiss}><Icon name="x"/>{closeShortcut && <KeyHint keyName={closeShortcut}/>}</button>)}
                     </header>
-                    {children}
+                    <div inert={previewing}>{children}</div>
                 </div>
-                {required && (<button type="button" className="table-view-toggle" aria-pressed={tableView} onClick={event => { event.currentTarget.focus(); setTableView(!tableView); }}>{t(tableView ? "returnToDecision" : "viewTable")}</button>)}
+                {canPreview && (<button ref={previewToggle} type="button" className="table-view-toggle" role="switch" aria-checked={tableView} onClick={event => { event.currentTarget.focus(); setMousePreview(false); setTableView(!tableView); }}><span className="table-view-track" aria-hidden="true"/>{t("viewTable")}</button>)}
             </div>
         </dialog>
     );

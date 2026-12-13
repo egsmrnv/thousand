@@ -110,7 +110,7 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
         // (!) A phase change can remove the focused control.
         // (!) Смена фазы может убрать элемент, на котором был фокус.
         const focused = document.activeElement;
-        if (focused !== document.body && focused !== null && !focused.matches(":disabled"))
+        if (focused !== document.body && focused !== document.documentElement && focused !== null && !focused.matches(":disabled") && (focused !== tableRef.current || handInteraction.canPlay || isExchanging))
             return;
 
         const table = tableRef.current;
@@ -119,9 +119,8 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
 
         const action = table?.querySelector<HTMLElement>(".cut-controls select")
             ?? table?.querySelector<HTMLElement>(".center-actions button:not(:disabled), .next-round-button");
-        const card = handInteraction.canPlay || isExchanging ? table?.querySelector<HTMLElement>(".hand-slot[tabindex='0']:not(:disabled)") : null;
-        (action ?? card)?.focus();
-    }, [observation, handInteraction.canPlay, isExchanging, exchangeDraft]);
+        (action ?? table)?.focus({ preventScroll: true });
+    }, [observation, handInteraction.canPlay, isExchanging, exchangeDraft, historyOpen, preferencesOpen]);
 
     // ##############
     // Automatic action presentation.
@@ -173,16 +172,30 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     }
 
     function handleTableKey(event: KeyboardEvent<HTMLElement>): void {
-        if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
+        if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.nativeEvent.isComposing)
             return;
 
         if (event.repeat && event.key === " " && event.target instanceof HTMLButtonElement)
             event.preventDefault();
 
-        if (event.currentTarget.querySelector("dialog[open]") !== null || selectedCard === null || (event.target instanceof HTMLElement && event.target.matches("input, select, textarea, [contenteditable]")))
+        const target = event.target instanceof Element ? event.target : null;
+        if (event.currentTarget.querySelector("dialog[open]") !== null || target?.closest("input, select, textarea, [contenteditable], [role=combobox], [role=spinbutton]"))
             return;
 
-        const inHand = event.target instanceof HTMLElement && event.target.closest(".hand-zone") !== null;
+        const inHand = target !== null && target.closest(".hand-zone") !== null;
+        if (event.key === "ArrowUp" && !inHand && (handInteraction.canPlay || isExchanging))
+        {
+            const first = event.currentTarget.querySelector<HTMLButtonElement>(".hand-slot:not(:disabled)");
+            if (first !== null)
+            {
+                event.preventDefault();
+                if (!event.repeat) first.focus();
+            }
+            return;
+        }
+
+        if (selectedCard === null)
+            return;
 
         if (event.key === "Escape" || (event.key === "ArrowDown" && inHand))
         {
@@ -190,7 +203,7 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
 
             if (!event.repeat)
             {
-                if (event.target instanceof HTMLElement && event.target.closest(".card-actions, .seat-transfer-target") !== null)
+                if (target?.closest(".card-actions, .seat-transfer-target"))
                     event.currentTarget.querySelector<HTMLButtonElement>(".hand-slot[aria-pressed=true]")?.focus();
 
                 setSelection(null);
@@ -353,14 +366,14 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
         switch (decisionKind) {
             case "bid":
             case "challenge":
-                return { kind: decisionKind, title: t(decisionKind === "bid" ? "phaseBidding" : "challengePrompt"), content: <BiddingControls observation={observation} players={players} decision={decisionKind} onRaise={game.raise} onPass={game.pass} onChallenge={game.challenge}/> };
+                return { kind: decisionKind, title: t(decisionKind === "bid" ? "phaseBidding" : "challengePrompt"), allowTablePreview: true, content: <BiddingControls observation={observation} players={players} decision={decisionKind} onRaise={game.raise} onPass={game.pass} onChallenge={game.challenge}/> };
             case "take":
-                return { kind: decisionKind, title: t("takeTalon"), content: <ExchangeControls observation={observation} players={players} onTake={game.take}/> };
+                return observation.bidding === null ? null : { kind: decisionKind, title: t("youWonBidding", { amount: observation.bidding.currentBid }), allowTablePreview: false, content: <ExchangeControls observation={observation} players={players} onTake={game.take}/> };
             case "contract":
             case "resignation":
-                return { kind: decisionKind, title: t(decisionKind === "contract" ? "finalContract" : "resignationDecision"), content: <ContractControls observation={observation} players={players} interactive onOrder={game.order} onResignation={game.reviewResignation}/> };
+                return { kind: decisionKind, title: t(decisionKind === "contract" ? "finalContract" : "resignationDecision"), allowTablePreview: decisionKind === "resignation", content: <ContractControls observation={observation} players={players} interactive onOrder={game.order} onResignation={game.reviewResignation}/> };
             case "review":
-                return { kind: decisionKind, title: t("reviewHand"), content: <div className="center-actions">{reviewActions}</div> };
+                return { kind: decisionKind, title: t("reviewHand"), allowTablePreview: true, content: <div className="center-actions">{reviewActions}</div> };
             default:
                 return null;
         }
@@ -376,7 +389,7 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     const showRandomHint = canTransferSelected && remainingRecipientIds.length > 1;
     const exchange = isExchanging ? {
         remainingRecipientIds,
-        assignedCardIds,
+        transfers,
         onAssign: canTransferSelected ? assignCard : undefined,
         onRandom: assignCardAtRandom,
         onUndo: undoTransfer,

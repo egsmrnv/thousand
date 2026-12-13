@@ -107,6 +107,7 @@ async function checkMarriageHighlights(hand) {
     const cards = await hand.evaluateAll(slots => slots.map(slot => ({
         label: slot.getAttribute("aria-label"),
         marked: slot.hasAttribute("data-marriage"),
+        assigned: slot.hasAttribute("data-assigned"),
         glowing: getComputedStyle(slot.querySelector(".playing-card")).backgroundImage !== "none"
     })));
     const labels = new Set(cards.map(card=>card.label));
@@ -114,7 +115,7 @@ async function checkMarriageHighlights(hand) {
         const [rank, suit] = card.label.split(" · ");
         const paired = (rank === "K" && labels.has(`Q · ${suit}`)) || (rank === "Q" && labels.has(`K · ${suit}`));
         assert.equal(card.marked,paired,card.label);
-        assert.equal(card.glowing,paired,card.label);
+        assert.equal(card.glowing,paired && !card.assigned,card.label);
     }
     return cards.some(card=>card.marked);
 }
@@ -169,6 +170,15 @@ async function checkPreferences() {
         const start = page.getByRole("button",{name:"Новая партия",exact:true});
         const panel = page.locator("#user-preferences[open]");
         await settings.waitFor();
+        await press(start,"ArrowUp");
+        assert.equal(await page.locator(".menu-about:focus").count(),1);
+        await page.keyboard.press("ArrowDown");
+        assert.equal(await page.locator(".start-menu-button:focus").count(),1);
+        await page.keyboard.press("ArrowUp");
+        await page.keyboard.press("Enter");
+        assert(await page.getByRole("heading",{name:"О проекте",exact:true}).isVisible());
+        await page.keyboard.press("q");
+        await start.waitFor();
         await page.keyboard.press("s");
         await panel.waitFor();
         const backPattern = panel.getByRole("checkbox",{name:"Паттерн на рубашке"});
@@ -510,6 +520,7 @@ async function run(config) {
         let checkedMarriageHighlight = false;
         let checkedCut = false;
         let checkedContract = false;
+        let checkedPreview = false;
         let finished = false;
         const maxSteps = mode === "full" ? 3600 : 140;
         for (let i = 0; i < maxSteps; i++) {
@@ -547,6 +558,21 @@ async function run(config) {
             if (!checkedPhases.has(phase)) {
                 checkedPhases.add(phase);
                 await fit(page, phase, width);
+            }
+            const decision = page.locator("#game-decision[open]");
+            const preview = decision.getByRole("switch");
+            if (!checkedPreview && await preview.count()) {
+                await press(preview);
+                assert.equal(await preview.getAttribute("aria-checked"),"true");
+                assert.equal(await decision.getAttribute("data-preview"),"true");
+                assert.equal(await decision.locator(".modal-surface [inert]").count(),1);
+                for (const key of ["q","s","h"]) await page.keyboard.press(key);
+                assert.equal(await page.locator("dialog[open][data-auxiliary]").count(),0);
+                assert(await decision.isVisible());
+                await press(preview);
+                assert.equal(await preview.getAttribute("aria-checked"),"false");
+                assert.equal(await decision.getAttribute("data-preview"),"false");
+                checkedPreview = true;
             }
 
             const trump = page.locator(".trump-summary .suit-label");
@@ -589,7 +615,7 @@ async function run(config) {
                 completed++;
                 await fit(page,"round results",width);
                 await checkWindowScroll(page.locator(".round-controls"),false);
-                if (mode === "smoke" && observedCardAction) break;
+                if (mode === "smoke" && observedCardAction && preferencesVerified && checkedPreview) break;
             }
             const focusCard=page.locator(".hand-zone[data-playing=true] .hand-slot:not(:disabled)").first();
             if (await focusCard.count()) {
@@ -625,7 +651,11 @@ async function run(config) {
                     checkedTrickCard = true;
                 }
                 if (!observedCardAction) {
-                    await focusCard.focus();
+                    assert.equal(await page.locator(".hand-slot:focus").count(),0);
+                    await page.locator(".round-history-trigger").focus();
+                    await page.keyboard.press("ArrowUp");
+                    assert(await focusCard.evaluate(card=>card === document.activeElement));
+                    assert.equal(await page.locator(".hand-slot[aria-pressed=true]").count(),0);
                     await checkHandTargets(page,width,height);
                     if (width >= 1000 && height >= 650) {
                         const bottomSeat = await page.locator(".seat-bottom").boundingBox();
@@ -675,7 +705,7 @@ async function run(config) {
                 actions++;
                 continue;
             }
-            if (!preferencesVerified && await review.count()) {
+            if (!preferencesVerified && await review.count() && !(await decision.count())) {
                 const before=await page.locator(".table-phase").textContent();
                 const hand = await page.locator(".hand-slot");
                 const handSize = await hand.count();
@@ -742,6 +772,7 @@ async function run(config) {
             if (!checkedCut && await cut.count()) {
                 const cutCount = page.locator(".cut-controls select");
                 const initial = Number(await cutCount.inputValue());
+                assert.match(await page.locator(".cut-summary").innerText(),/^(Nines|Девятки): \d+\/\d+ · (Jacks|Валеты): \d+\/\d+$/);
                 assert.equal(await cut.locator("kbd").textContent(),"Enter");
                 await cutCount.focus();
                 await confirmKeyboardExit(page,false);
@@ -764,18 +795,15 @@ async function run(config) {
                 await press(order,"ArrowUp");
                 const draft = canIncrease ? initial + 5 : initial;
                 assert.equal(Number(await amount.textContent()),draft);
-                const decision = page.locator("#game-decision[open]");
                 await page.keyboard.press("Escape");
                 await page.mouse.click(3,3);
                 assert(await decision.isVisible());
-                const viewTable = decision.locator(".table-view-toggle");
-                await press(viewTable);
-                assert.equal(await decision.getAttribute("data-preview"),"true");
-                await press(viewTable);
-                await decision.locator(".round-history-trigger").click();
-                assert(await page.locator("#round-history[open]").isVisible());
-                await page.keyboard.press("q");
-                assert.equal(await page.locator("#round-history[open]").count(),0);
+                assert.equal(await decision.getAttribute("data-preview"),"false");
+                assert.equal(await preview.count(),0);
+                assert.equal(await page.locator("main > .table-toolbar .round-history-trigger").count(),1);
+                assert.equal(await decision.locator(".round-history-trigger").count(),0);
+                for (const key of ["q","s","h"]) await page.keyboard.press(key);
+                assert.equal(await page.locator("dialog[open][data-auxiliary]").count(),0);
                 assert(await decision.isVisible());
                 assert.equal(Number(await amount.textContent()),draft);
                 await press(order,"ArrowDown");
@@ -787,7 +815,13 @@ async function run(config) {
                 continue;
             }
             const take = page.getByRole("button",{name:choices.take});
-            if (await take.count()) assert.equal(await take.locator("kbd").textContent(),"(Enter)");
+            if (await take.count()) {
+                assert.equal(await take.locator("kbd").textContent(),"(Enter)");
+                assert.match(await decision.locator("h2").textContent(),/^(You won the bidding|Вы победитель торгов) \(\d+\)$/);
+                assert.equal(await decision.locator(".exchange-controls strong").count(),0);
+                assert.equal(await decision.locator(".exchange-controls button").count(),count === 2 ? 2 : 1);
+                assert.equal(await preview.count(),0);
+            }
             const exchange = page.locator(".table-layout[data-exchanging=true]");
             if (await exchange.count()) {
                 if (!checkedTalonCard) {
@@ -812,6 +846,10 @@ async function run(config) {
                         await press(recipients.first());
                         assert.equal(await assigned.getAttribute("data-card-id"),cardId);
                         assert(await assigned.isDisabled());
+                        assert(await assigned.locator(".hand-assignment").isVisible());
+                        await press(available.first(),"ArrowUp");
+                        assert.equal(await assigned.evaluate(card=>Number(getComputedStyle(card).getPropertyValue("--brightness"))),0.42);
+                        await page.keyboard.press("Escape");
                         assert.equal(await redeal.count(),0);
                         await page.locator(".round-history-trigger").click();
                         await page.keyboard.press("Escape");
@@ -848,6 +886,7 @@ async function run(config) {
         assert(observedCardAction);
         assert(preferencesVerified);
         assert(checkedPause);
+        assert(checkedPreview);
         if (mode === "full") {
             if (allowMarriageHighlights) assert(checkedMarriageHighlight);
             assert(finished);

@@ -392,7 +392,7 @@ button { cursor: pointer; }
     transition: transform var(--motion-duration) ease-out, box-shadow var(--motion-duration) ease-out, filter var(--motion-duration) ease-out, border-color var(--motion-duration) ease-out;
 }
 
-.hand-slot[data-marriage="true"] .playing-card {
+.hand-slot[data-marriage="true"]:not([data-assigned="true"]) .playing-card {
     --marriage-glow: color-mix(in srgb, var(--pigment) 65%, var(--highlight));
     background-image: radial-gradient(ellipse 85% clamp(6px, 1.1vw, 13px) at bottom, color-mix(in srgb, var(--marriage-glow) 72%, transparent), transparent);
 }
@@ -403,14 +403,33 @@ button { cursor: pointer; }
         0 0 16px color-mix(in srgb, var(--highlight) 52%, transparent), 0 9px 14px #0005;
 }
 .hand-zone[data-playing="false"][data-exchanging="false"] .hand-slot { --brightness: .72; }
+.hand-slot[data-assigned="true"] { --brightness: .42; }
 .hand-slot:is([aria-pressed="true"], :focus-visible):not(:disabled) { --lift: var(--raised); z-index: 1; }
-.hand-slot[aria-pressed="true"] { z-index: 2; }
-.hand-slot:is([aria-pressed="true"], :focus-visible) .playing-card { border-color: var(--mini-card-border-active); box-shadow: var(--halo); }
-.player-hand:has(.hand-slot:is([aria-pressed="true"], :focus-visible)) .hand-slot:not([aria-pressed="true"], :focus-visible) { --brightness: .78; }
+.hand-slot[aria-pressed="true"]:not(:disabled) { z-index: 2; }
+.hand-slot:is([aria-pressed="true"], :focus-visible):not(:disabled) .playing-card { border-color: var(--mini-card-border-active); box-shadow: var(--halo); }
+.player-hand:has(.hand-slot:is([aria-pressed="true"], :focus-visible):not(:disabled)) .hand-slot:not([aria-pressed="true"], :focus-visible, [data-assigned="true"]) { --brightness: .78; }
 @media (hover: hover) and (pointer: fine) {
     .hand-slot:hover:not(:disabled) { --lift: var(--raised); z-index: 1; }
     .hand-slot:hover:not(:disabled) .playing-card { border-color: var(--mini-card-border-active); box-shadow: var(--halo); }
-    .player-hand:has(.hand-slot:hover:not(:disabled)) .hand-slot:not(:hover, [aria-pressed="true"], :focus-visible) { --brightness: .78; }
+    .player-hand:has(.hand-slot:hover:not(:disabled)) .hand-slot:not(:hover, [aria-pressed="true"], :focus-visible, [data-assigned="true"]) { --brightness: .78; }
+}
+.hand-assignment {
+    position: absolute;
+    z-index: 3;
+    inset-inline-start: 2px;
+    inset-block-end: 4px;
+    width: max-content;
+    max-width: calc(var(--card-width) - 4px);
+    padding: 2px 4px;
+    border-radius: 4px;
+    color: var(--ink);
+    background: var(--panel);
+    font: inherit;
+    font-size: calc(10px * var(--text-scale));
+    line-height: 1.15;
+    text-align: start;
+    overflow-wrap: anywhere;
+    pointer-events: none;
 }
 [data-reduced-motion] .game-table {
     --motion-duration: 0ms;
@@ -425,7 +444,6 @@ button { cursor: pointer; }
         --thinking-animation: none;
     }
 }
-.hand-zone[data-exchanging="true"] .hand-slot[data-assigned="true"] { --brightness: .42; }
 .settings-trigger {
     display: grid;
     place-items: center;
@@ -461,8 +479,7 @@ button { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
     .modal-overlay::backdrop { transition: none; }
 }
-.modal-overlay[data-preview="true"]::backdrop,
-.game-table:has(dialog[open][data-auxiliary]) #game-decision::backdrop { background: #070e1124; }
+.modal-overlay[data-preview="true"]::backdrop { background: #070e1124; }
 .modal-frame { display: flex; flex-direction: column; gap: 6px; width: min(100%, 440px); max-block-size: 100%; }
 .modal-surface {
     min-width: 0;
@@ -473,9 +490,12 @@ button { cursor: pointer; }
     color: var(--ink);
     text-align: start;
     box-shadow: 0 12px 36px #081e1945;
+}
+.modal-overlay[data-preview="true"] > .modal-frame > .modal-surface {
+    opacity: .25;
+    overflow: hidden;
     transition: opacity var(--motion-duration) ease-out;
 }
-.modal-overlay[data-preview="true"] > .modal-frame > .modal-surface { opacity: .25; }
 .modal-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .modal-header h2 { font-size: calc(21px * var(--text-scale)); margin: 0; letter-spacing: -.03em; overflow-wrap: anywhere; }
 .modal-close,
@@ -493,10 +513,27 @@ button { cursor: pointer; }
 }
 .modal-close { flex: 0 0 auto; }
 .table-view-toggle { align-self: center; font-size: calc(13px * var(--text-scale)); }
+.table-view-track {
+    display: flex;
+    align-items: center;
+    width: 26px;
+    height: 16px;
+    padding: 2px;
+    border: 1px solid currentColor;
+    border-radius: 10px;
+}
+.table-view-track::before {
+    content: "";
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: currentColor;
+    transition: transform var(--motion-duration) ease-out;
+}
+.table-view-toggle[aria-checked="true"] .table-view-track { background: var(--highlight); color: var(--panel); }
+.table-view-toggle[aria-checked="true"] .table-view-track::before { transform: translateX(10px); }
 .modal-close:hover, .table-view-toggle:hover { background: var(--active); }
 .decision-controls { width: 100%; max-width: none; padding: 0; overflow-wrap: anywhere; }
-.decision-toolbar { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--seam); }
-.decision-toolbar .table-tools { flex: 0 0 auto; }
 .preferences-choice { margin: 16px 0 0; padding: 0; border: none; min-width: 0; }
 .preferences-choice legend { margin-bottom: 5px; padding: 0; font-size: calc(14px * var(--text-scale)); font-weight: 600; }
 .preferences-toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 12px; font-size: calc(14px * var(--text-scale)); cursor: pointer; }
@@ -514,7 +551,7 @@ button { cursor: pointer; }
 .swatches input:checked + span { outline: 2px solid var(--ink); outline-offset: 2px; }
 button:focus-visible, select:focus-visible, .preferences-choice input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
 .hand-slot:focus-visible { outline: none; }
-.hand-slot:focus-visible .playing-card { outline: 2px solid var(--highlight); outline-offset: -2px; }
+.hand-slot:focus-visible:not(:disabled) .playing-card { outline: 2px solid var(--highlight); outline-offset: -2px; }
 .preferences-categories {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -847,7 +884,7 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 
 .cut-display { display: grid; justify-items: center; gap: 4px; min-width: 0; }
 .cut-status { display: grid; gap: 2px; padding: 3px 8px; border-radius: 8px; background: var(--panel); color: var(--ink); font-size: calc(clamp(11px, 2vw, 13px) * var(--text-scale)); line-height: 1.2; }
-.cut-summary { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 8px; }
+.cut-summary { font-size: calc(15px * var(--text-scale)); }
 
 @media (max-height: 500px) and (orientation: landscape) {
     .cut-display { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
@@ -1070,6 +1107,8 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 
     width: 100%;
 }
+
+.contract-captions { display: grid; gap: 4px; }
 
 .contract-stepper strong {
     font-size: calc(32px * var(--text-scale));

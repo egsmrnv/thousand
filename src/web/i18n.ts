@@ -84,7 +84,6 @@ export const MESSAGES = {
     closeSettings: { ru: "Закрыть настройки", en: "Close settings" },
     closeRoundHistory: { ru: "Закрыть историю раздач", en: "Close round history" },
     viewTable: { ru: "Посмотреть стол", en: "View table" },
-    returnToDecision: { ru: "Вернуться к решению", en: "Return to decision" },
     resignationDecision: { ru: "Роспись заказа", en: "Contract resignation" },
     showKeyHints: { ru: "Показывать подсказки клавиш", en: "Show keyboard hints" },
     preferencesCategories: { ru: "Разделы настроек", en: "Preference categories" },
@@ -207,9 +206,8 @@ export const MESSAGES = {
 
     cutDeck: { ru: "Снять колоду", en: "Cut deck" },
     cutAgain: { ru: "Снять ещё раз", en: "Cut again" },
-    cuttingPlayer: { ru: "Снимает: {name}", en: "Cutter: {name}" },
-    cutJacks: { ru: "Валеты: {count}", en: "Jacks: {count}" },
-    cutNines: { ru: "Девятки: {count}", en: "Nines: {count}" },
+    cutJacks: { ru: "Валеты: {count}/{limit}", en: "Jacks: {count}/{limit}" },
+    cutNines: { ru: "Девятки: {count}/{limit}", en: "Nines: {count}/{limit}" },
     cutSucceeded: { ru: "Колода снята.", en: "Cut complete." },
     cutRetry: { ru: "Колода перемешана. Нужно повторить снятие.", en: "Deck shuffled. Cut again." },
     cutPenalty: { ru: "Штраф: {name} (−{points}).", en: "Penalty: {name} (−{points})." },
@@ -245,10 +243,11 @@ export const MESSAGES = {
     transferCard: { ru: "Передать карту", en: "Transfer card" },
     transferCardTo: { ru: "Передать карту игроку {name}", en: "Transfer card to {name}" },
     exchangeRandomHint: { ru: "Кнопка «Передать карту» выбирает случайного получателя из оставшихся.", en: "Transfer card picks a random recipient from those remaining." },
-    exchangeCardAssigned: { ru: "Карта назначена получателю", en: "Card assigned to a recipient" },
+    exchangeCardAssigned: { ru: "Получатель карты: {name}", en: "Card recipient: {name}" },
     exchangeUndo: { ru: "Отменить", en: "Undo" },
     undoCardTransfer: { ru: "Отменить передачу карты игроку {name}", en: "Undo card transfer to {name}" },
     biddingWinner: { ru: "Победитель торгов: {name}", en: "Bidding winner: {name}" },
+    youWonBidding: { ru: "Вы победитель торгов ({amount})", en: "You won the bidding ({amount})" },
 
     // Contract. / Заказ.
 
@@ -275,7 +274,8 @@ export const MESSAGES = {
     keyboardPanels: { ru: "S открывает настройки. За столом H открывает этот раздел.", en: "S opens settings. H opens this section from the table." },
     keyboardAmounts: { ru: "Менять число при снятии и заказе. Стрелки также работают в списках и переключателях.", en: "Adjust the cut or contract. Arrow keys also work in lists and radio groups." },
     keyboardHandFocus: { ru: "Перемещать фокус по картам в руке при обмене и во время своего хода.", en: "Move focus through your hand during exchange or on your turn." },
-    keyboardHandSelect: { ru: "Выбрать карту в фокусе или снять выбор.", en: "Select the focused card or clear the selection." },
+    keyboardHandSelect: { ru: "Вверх — перейти к первой доступной карте или выбрать карту в фокусе. Вниз — снять выбор.", en: "Up: focus the first available card or select the focused card. Down: clear the selection." },
+    keyboardMenu: { ru: "Перемещаться по кнопкам главного меню.", en: "Move between buttons in the main menu." },
     keyboardMarriage: { ru: "Сыграть выбранную карту с марьяжем, если он доступен.", en: "Play the selected card and declare an available marriage." },
     keyboardEscape: { ru: "Закрыть настройки или снять выбор карты.", en: "Close settings or clear the selected card." },
     dangerActive: { ru: "DangerZone включён", en: "DangerZone active" },

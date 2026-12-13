@@ -8,6 +8,7 @@ import { PlayingCard } from "../PlayingCard.tsx";
 import type { CardStyle } from "../PlayingCard.tsx";
 
 import { toCardFace } from "../game/card-adapter.ts";
+import type { TablePlayer } from "../game/table-model.ts";
 
 import { useTranslation } from "../locale-context.ts";
 import { usePreferences } from "../preferences/context.ts";
@@ -88,7 +89,7 @@ type PlayerHandProps = {
     readonly selectedCardId: number | null;
     readonly legalCardIds: ReadonlySet<number> | null;
     readonly canPlay: boolean;
-    readonly assignedCardIds?: ReadonlySet<number>;
+    readonly assignedRecipients: ReadonlyMap<number, Pick<TablePlayer, "name" | "symbol">>;
     readonly onSelect: (card: Card, keepSelected?: boolean) => void;
     readonly onConfirm: (declareMarriage: boolean) => void;
     readonly onTransfer?: () => void;
@@ -100,7 +101,7 @@ type PlayerHandProps = {
 // Рука игрока.
 // ##############
 
-export function PlayerHand({ cards, style, compact, highlightMarriages, selectedCardId, legalCardIds, canPlay, assignedCardIds, onSelect, onConfirm, onTransfer, children }: PlayerHandProps): ReactElement | null {
+export function PlayerHand({ cards, style, compact, highlightMarriages, selectedCardId, legalCardIds, canPlay, assignedRecipients, onSelect, onConfirm, onTransfer, children }: PlayerHandProps): ReactElement | null {
     const { language, t } = useTranslation();
     const { preferences: { accessibility } } = usePreferences();
     const [focusedCardId, setFocusedCardId] = useState<number | null>(null);
@@ -116,11 +117,11 @@ export function PlayerHand({ cards, style, compact, highlightMarriages, selected
     const marriageSuits = highlightMarriages ? findMarriages(cards) : [];
 
     function isSelectable(cardId: number): boolean {
-        return isExchanging ? !assignedCardIds?.has(cardId) : canPlay && (legalCardIds?.has(cardId) ?? true);
+        return isExchanging ? !assignedRecipients.has(cardId) : canPlay && (legalCardIds?.has(cardId) ?? true);
     }
 
     function handleCardKey(event: KeyboardEvent<HTMLButtonElement>, card: Card): void {
-        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing)
             return;
 
         if (event.key === "ArrowLeft" || event.key === "ArrowRight")
@@ -165,12 +166,13 @@ export function PlayerHand({ cards, style, compact, highlightMarriages, selected
                         const cardId = getCardId(card);
                         const face = toCardFace(card, language);
                         const isLegal = legalCardIds === null || legalCardIds.has(cardId);
-                        const assigned = assignedCardIds?.has(cardId) ?? false;
+                        const recipient = assignedRecipients.get(cardId);
                         const isMarriage = (card.rank === RANKS.KING || card.rank === RANKS.QUEEN) && marriageSuits.includes(card.suit);
 
                         return (
-                            <button type="button" className="hand-slot" key={cardId} aria-label={`${face.rank} · ${face.suit.name}`} aria-description={assigned ? t("exchangeCardAssigned") : isMarriage ? t("marriageCardHint") : undefined} aria-pressed={selectedCardId === cardId} data-card-id={cardId} data-assigned={assigned || undefined} data-marriage={isMarriage || undefined} data-legal={isLegal} disabled={!isSelectable(cardId)} tabIndex={cardId === tabCardId ? 0 : -1} onFocus={() => setFocusedCardId(cardId)} onKeyDown={event => handleCardKey(event, card)} onClick={() => onSelect(card)}>
+                            <button type="button" className="hand-slot" key={cardId} aria-label={`${face.rank} · ${face.suit.name}`} aria-description={recipient !== undefined ? t("exchangeCardAssigned", { name: recipient.name }) : isMarriage ? t("marriageCardHint") : undefined} aria-pressed={recipient === undefined && selectedCardId === cardId} data-card-id={cardId} data-assigned={recipient !== undefined || undefined} data-marriage={isMarriage || undefined} data-legal={isLegal} disabled={!isSelectable(cardId)} tabIndex={cardId === tabCardId ? 0 : -1} onFocus={() => setFocusedCardId(cardId)} onKeyDown={event => handleCardKey(event, card)} onClick={() => onSelect(card)}>
                                 <PlayingCard {...face} style={style} compact={compact}/>
+                                {recipient !== undefined && (<span className="hand-assignment" aria-hidden="true">{recipient.symbol} {recipient.name}</span>)}
                             </button>
                         );
                     })}

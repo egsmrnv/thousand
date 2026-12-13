@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import type { KeyboardEvent, ReactElement } from "react";
 
 import { PlayingCard, suits } from "../PlayingCard.tsx";
 import { KeyHint } from "../components/KeyHint.tsx";
@@ -34,6 +34,25 @@ export function MainMenu({ activeGame, onContinue, onNewGame, onHistory, onRules
     const { t } = useTranslation();
     const { preferences, onChange } = usePreferences();
     const { appearance, general, accessibility: { showCardDecorations } } = preferences;
+
+    function handleMenuKey(event: KeyboardEvent<HTMLElement>): void {
+        if ((event.key !== "ArrowUp" && event.key !== "ArrowDown") || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.nativeEvent.isComposing)
+            return;
+
+        const menu = event.currentTarget;
+        if (menu.querySelector("dialog[open]"))
+            return;
+
+        const buttons = Array.from(menu.querySelectorAll<HTMLButtonElement>("button:not(:disabled, dialog *, [hidden], [hidden] *, [inert] *)"));
+        const index = buttons.findIndex(button => button === event.target);
+        if (index < 0)
+            return;
+
+        event.preventDefault();
+        const offset = event.key === "ArrowUp" ? -1 : 1;
+        buttons[(index + offset + buttons.length) % buttons.length]?.focus();
+    }
+
     return (
         <main className="game-table main-menu" data-table-theme={appearance.theme} data-felt={appearance.felt} aria-label={t("mainMenu")}>
             <header className="menu-toolbar">
@@ -56,7 +75,7 @@ export function MainMenu({ activeGame, onContinue, onNewGame, onHistory, onRules
                     <p>{t("cardGame")}</p>
                 </header>
 
-                <nav className="menu-actions" aria-label={t("gameMenu")}>
+                <nav className="menu-actions" aria-label={t("gameMenu")} onKeyDown={handleMenuKey}>
                     <button type="button" className="menu-button start-menu-button" aria-keyshortcuts="Enter" aria-label={t(activeGame === null ? "newGame" : "continueGame")} aria-describedby={activeGame === null ? undefined : "menu-session-summary"} onClick={activeGame === null ? onNewGame : onContinue}>
                         <span className="menu-action-title"><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M9 5l11 7l-11 7z"/></svg>{t(activeGame === null ? "newGame" : "continueGame")}<KeyHint keyName="Enter" stacked/></span>
                         {activeGame !== null && (<small id="menu-session-summary" className="menu-session-summary">{t("menuGameSummary", { count: activeGame.playerCount, number: activeGame.roundNumber })}<span className="menu-session-score">{t("menuGameScore", { score: activeGame.score })}</span></small>)}

@@ -1,6 +1,7 @@
 import type { KeyboardEvent, ReactElement, ReactNode, Ref } from "react";
 
-import type { Card } from "thousand-game";
+import { getCardId } from "thousand-game";
+import type { Card, CardTransfer } from "thousand-game";
 
 import { usePreferences } from "./preferences/context.ts";
 import { PreferencesPanel } from "./preferences/PreferencesPanel.tsx";
@@ -34,7 +35,7 @@ type GameTableProps = {
     readonly onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
     readonly toolbar: ReactNode;
     readonly tableStatus: ReactNode;
-    readonly decision: { readonly kind: string; readonly title: string; readonly content: ReactNode } | null;
+    readonly decision: { readonly kind: string; readonly title: string; readonly allowTablePreview: boolean; readonly content: ReactNode } | null;
     readonly historyDialog: ReactNode;
     readonly onPreferencesOpenChange: (open: boolean) => void;
     readonly playerActivity: { readonly playerId: number; readonly status: ReactNode } | null;
@@ -44,7 +45,7 @@ type GameTableProps = {
     readonly cardActions: ReactNode;
     readonly exchange: {
         readonly remainingRecipientIds: readonly number[];
-        readonly assignedCardIds: ReadonlySet<number>;
+        readonly transfers: readonly CardTransfer[];
         readonly onAssign?: (recipientId: number) => void;
         readonly onRandom: () => void;
         readonly onUndo: (recipientId: number) => void;
@@ -61,14 +62,20 @@ type GameTableProps = {
 export function GameTable({ observation, players, tableRef, handInteraction, selectedCardId, onSelectCard, onConfirmCard, onKeyDown, toolbar, tableStatus, decision, historyDialog, onPreferencesOpenChange, playerActivity, centerStatus, centerActions, secondaryActions, cardActions, exchange, roundResults }: GameTableProps): ReactElement {
     const { t } = useTranslation();
     const { preferences: { appearance, gameplay, accessibility: { cardLayout, showCardDecorations } } } = usePreferences();
-    const tools = (<div className="table-tools"><PreferencesPanel showKeyboardButton allowMarriageHighlights={handInteraction.allowMarriageHighlights} onOpenChange={onPreferencesOpenChange}/></div>);
+    const assignedRecipients = new Map<number, TablePlayer>();
+    for (const { recipientId, card } of exchange?.transfers ?? [])
+    {
+        const recipient = players.find(player => player.playerId === recipientId);
+        if (recipient !== undefined)
+            assignedRecipients.set(getCardId(card), recipient);
+    }
 
     return (
-        <main ref={tableRef} className="game-table play-screen" data-table-theme={appearance.theme} data-felt={appearance.felt} aria-label={t("gameTable")} onKeyDown={onKeyDown}>
+        <main ref={tableRef} className="game-table play-screen" tabIndex={-1} data-table-theme={appearance.theme} data-felt={appearance.felt} aria-label={t("gameTable")} onKeyDown={onKeyDown}>
             <header className="table-toolbar">
-                {decision === null && toolbar}
+                {toolbar}
                 {tableStatus}
-                {decision === null && tools}
+                <div className="table-tools"><PreferencesPanel showKeyboardButton allowMarriageHighlights={handInteraction.allowMarriageHighlights} onOpenChange={onPreferencesOpenChange}/></div>
             </header>
             {roundResults || (<div className="layout table-layout" data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-player-count={players.length} data-card-decorations={showCardDecorations} data-card-back-pattern={appearance.showCardBackPattern} data-exchanging={exchange !== null}>
                 {players.map(player => {
@@ -81,7 +88,7 @@ export function GameTable({ observation, players, tableRef, handInteraction, sel
                 <div className="table-middle">
                     <div className="table-display">
                         {centerStatus}
-                        <TableCards observation={observation} players={players} style={appearance.style} compact={cardLayout !== "full"} showCutter={playerActivity?.playerId !== observation.currentPlayerId}/>
+                        <TableCards observation={observation} players={players} style={appearance.style} compact={cardLayout !== "full"}/>
                         {secondaryActions}
                     </div>
                     <div className="table-actions scroll-panel">
@@ -89,12 +96,11 @@ export function GameTable({ observation, players, tableRef, handInteraction, sel
                     </div>
                     {exchange?.guide}
                 </div>
-                <PlayerHand cards={observation.hand} style={appearance.style} compact={cardLayout === "compact"} highlightMarriages={gameplay.highlightMarriages && handInteraction.allowMarriageHighlights} selectedCardId={selectedCardId} legalCardIds={handInteraction.legalCardIds} canPlay={handInteraction.canPlay} assignedCardIds={exchange?.assignedCardIds} onSelect={onSelectCard} onConfirm={onConfirmCard} onTransfer={exchange?.onRandom}>{cardActions}</PlayerHand>
+                <PlayerHand cards={observation.hand} style={appearance.style} compact={cardLayout === "compact"} highlightMarriages={gameplay.highlightMarriages && handInteraction.allowMarriageHighlights} selectedCardId={selectedCardId} legalCardIds={handInteraction.legalCardIds} canPlay={handInteraction.canPlay} assignedRecipients={assignedRecipients} onSelect={onSelectCard} onConfirm={onConfirmCard} onTransfer={exchange?.onRandom}>{cardActions}</PlayerHand>
             </div>)}
             {decision !== null && (
-                <ModalDialog key={decision.kind} id="game-decision" className="decision-modal" title={decision.title} open>
+                <ModalDialog key={decision.kind} id="game-decision" className="decision-modal" title={decision.title} allowTablePreview={decision.allowTablePreview} open>
                     <div className="game-controls decision-controls">{decision.content}</div>
-                    <footer className="table-toolbar decision-toolbar">{toolbar}{tools}</footer>
                 </ModalDialog>
             )}
             {historyDialog}

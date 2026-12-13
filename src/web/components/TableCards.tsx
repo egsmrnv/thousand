@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 
-import { GAME_PHASES, getCardId } from "thousand-game";
+import { CUT_PENALTY_LIMIT, GAME_PHASES, getCardId } from "thousand-game";
 
 import { PlayingCard } from "../PlayingCard.tsx";
 import type { CardStyle } from "../PlayingCard.tsx";
@@ -25,17 +25,15 @@ type TableCardsProps = {
     readonly players: readonly TablePlayer[];
     readonly style: CardStyle;
     readonly compact: boolean;
-    readonly showCutter: boolean;
 };
 
-export function TableCards({ observation, players, style, compact, showCutter }: TableCardsProps): ReactElement | null {
+export function TableCards({ observation, players, style, compact }: TableCardsProps): ReactElement | null {
     const { language, t } = useTranslation();
 
     const isExchange = observation.phase === GAME_PHASES.EXCHANGING;
     const isCutting = observation.phase === GAME_PHASES.CUTTING || (observation.phase === GAME_PHASES.DEALING && observation.deckCount > 0);
     const isTwoPlayerGame = observation.players.length === 2;
 
-    const cutter = showCutter && observation.phase === GAME_PHASES.CUTTING ? players.find(player => player.playerId === observation.currentPlayerId) : undefined;
     const dealerChange = observation.lastCut?.dealerChange;
     const counts = dealerChange ?? observation.cutting;
     const nextDealer = dealerChange === undefined ? undefined : players.find(player => player.playerId === observation.dealerId);
@@ -54,10 +52,7 @@ export function TableCards({ observation, players, style, compact, showCutter }:
             {isCutting && (
                 <div className="cut-display" role="status">
                     <div className="cut-status">
-                        <div className="cut-summary">
-                            {cutter !== undefined && (<strong>{t("cuttingPlayer", { name: cutter.name })}</strong>)}
-                            <span>{t("cutJacks", { count: counts.jackCount })} · {t("cutNines", { count: counts.nineCount })}</span>
-                        </div>
+                        <span className="cut-summary">{t("cutNines", { count: counts.nineCount, limit: CUT_PENALTY_LIMIT })} · {t("cutJacks", { count: counts.jackCount, limit: CUT_PENALTY_LIMIT })}</span>
                         {observation.lastCut?.outcome === 0 && (<span>{t("cutSucceeded")}</span>)}
                         {observation.lastCut?.outcome === 1 && (<span>{t("cutRetry")}</span>)}
                         {nextDealer !== undefined && (<span>{penalty !== null && penalizedPlayer !== undefined ? t("cutPenalty", { name: penalizedPlayer.name, points: penalty.points }) : t("cutNoPenalty")} {t("cutNewDealer", { name: nextDealer.name })}</span>)}

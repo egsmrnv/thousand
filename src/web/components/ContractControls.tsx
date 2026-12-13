@@ -28,7 +28,7 @@ type ContractControlsProps = {
 // Выбор окончательного заказа.
 // ##############
 
-function ContractAmount({ min, max, onOrder }: { readonly min: number; readonly max: number; readonly onOrder: (amount: number) => void; }): ReactElement {
+function ContractAmount({ winningBid, min, max, onOrder }: { readonly winningBid: number; readonly min: number; readonly max: number; readonly onOrder: (amount: number) => void; }): ReactElement {
     const { t } = useTranslation();
     const [amount, setAmount] = useState(min);
 
@@ -55,7 +55,10 @@ function ContractAmount({ min, max, onOrder }: { readonly min: number; readonly 
 
     return (
         <div className="contract-amount" onKeyDown={handleAmountKey}>
-            <small>{t("contractRange", { min, max })}</small>
+            <div className="contract-captions">
+                <small>{t("winningBid", { amount: winningBid })}</small>
+                <small>{t("contractRange", { min, max })}</small>
+            </div>
 
             <div className="contract-stepper">
                 <button type="button" aria-label={t("decreaseContract")} aria-keyshortcuts="ArrowDown" disabled={amount <= min} onClick={() => changeAmount(-BID_STEP)}>−</button>
@@ -95,9 +98,12 @@ export function ContractControls({ observation, players, interactive = false, on
     {
         return (
             <section className="contract-controls" aria-label={t("finalContract")}>
-                <strong>{t("contractor")}: {bidder?.name}</strong>
-                <span>{t("winningBid", { amount: bidding.currentBid })}</span>
-                {interactive && isHuman && min !== null && max !== null && (<ContractAmount min={min} max={max} onOrder={onOrder}/>)}
+                {interactive && isHuman && min !== null && max !== null ? (<ContractAmount winningBid={bidding.currentBid} min={min} max={max} onOrder={onOrder}/>) : (
+                    <>
+                        <strong>{t("contractor")}: {bidder?.name}</strong>
+                        <span>{t("winningBid", { amount: bidding.currentBid })}</span>
+                    </>
+                )}
             </section>
         );
     }

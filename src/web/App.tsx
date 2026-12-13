@@ -71,6 +71,9 @@ function handleShortcut(event: KeyboardEvent): void {
     }
 
     const scope = main.querySelector("dialog[open][data-auxiliary]") ?? main.querySelector("dialog[open]") ?? main;
+    if (scope.getAttribute("data-preview") === "true")
+        return;
+
     const button = scope.querySelector<HTMLButtonElement>(`button[aria-keyshortcuts="${shortcut}"]:not(:disabled, [inert] *, dialog:not([open]) *)`);
     if (button === null)
         return;

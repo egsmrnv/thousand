@@ -485,7 +485,6 @@ const choices = {
     pass: /^(Pass|Пас)$/,
     cut: /^(Cut deck|Cut again|Снять колоду|Снять ещё раз)$/,
     take: /^(Take talon|Взять прикуп)( 1)?$/,
-    give: /^(Transfer cards|Передать карты)$/,
     order: /^(Declare |Заказать )\d+$/,
     play: /^(Start playing|Начать розыгрыш)$/,
     next: /^(Next round|Следующая раздача)$/
@@ -503,6 +502,7 @@ async function run(config) {
         let checkedTrump = false;
         let checkedTrickCard = false;
         let checkedTalonCard = false;
+        let checkedExchange = false;
         let checkedMarriage = false;
         let observedCardAction = false;
         let preferencesVerified = false;
@@ -788,26 +788,52 @@ async function run(config) {
             }
             const take = page.getByRole("button",{name:choices.take});
             if (await take.count()) assert.equal(await take.locator("kbd").textContent(),"(Enter)");
-            let moved=false;
-            const selects=page.locator(".exchange-recipient select");
-            const give=page.getByRole("button",{name:choices.give});
-            if (await give.count() && !(await give.isEnabled())) {
+            const exchange = page.locator(".table-layout[data-exchanging=true]");
+            if (await exchange.count()) {
                 if (!checkedTalonCard) {
                     const talonCard = page.locator(".talon-cards .playing-card").first();
                     await checkCardFace(talonCard,config.layout !== "full",config.style,false);
                     checkedTalonCard = true;
                 }
-                for (const select of await selects.all()) {
-                    if (await select.inputValue()==="") {
-                        // Native list type-ahead works without the platform popup.
-                        // Поиск по первой букве или цифре работает без системного меню.
-                        const firstCard = await select.locator("option").nth(1).innerText();
-                        await press(select, firstCard[0].toLowerCase());
-                        assert.notEqual(await select.inputValue(), "", "Native card list type-ahead");
-
+                const available = exchange.locator(".hand-slot:not(:disabled)");
+                const selected = exchange.locator(".hand-slot[aria-pressed=true]");
+                const recipients = exchange.locator(".seat-transfer-target");
+                const assigned = exchange.locator(".hand-slot[data-assigned=true]");
+                const redeal = exchange.locator(".exchange-redeal");
+                assert.equal(await page.locator("#game-decision[open]").count(),0);
+                await press(available.first(),"ArrowUp");
+                if (!checkedExchange) {
+                    await fit(page,"card exchange",width);
+                    assert.equal(await recipients.count(),count === 2 ? 1 : 2);
+                    if (count === 4) assert.equal(await exchange.locator('.player-seat[data-active="false"] .seat-transfer-target').count(),0);
+                    if (count > 2) {
+                        const redealAvailable = await redeal.count();
+                        const cardId = await selected.getAttribute("data-card-id");
+                        await press(recipients.first());
+                        assert.equal(await assigned.getAttribute("data-card-id"),cardId);
+                        assert(await assigned.isDisabled());
+                        assert.equal(await redeal.count(),0);
+                        await page.locator(".round-history-trigger").click();
+                        await page.keyboard.press("Escape");
+                        assert.equal(await assigned.getAttribute("data-card-id"),cardId);
+                        await press(exchange.locator(".seat-transfer-undo"));
+                        assert.equal(await assigned.count(),0);
+                        assert.equal(await redeal.count(),redealAvailable);
+                        await press(available.first(),"ArrowUp");
+                        await press(recipients.first());
+                        await press(available.first(),"ArrowUp");
+                        assert.equal(await recipients.count(),1);
                     }
+                    checkedExchange = true;
                 }
+                const lastTransfer = await recipients.count() === 1;
+                if (touch) await exchange.locator(".exchange-transfer").tap();
+                else await press(selected);
+                if (lastTransfer) assert(await page.locator("#game-decision[open] .contract-amount").isVisible());
+                actions++;
+                continue;
             }
+            let moved=false;
             for (const name of Object.values(choices)) {
                 const button=page.getByRole("button",{name}).first();
                 if (await button.count() && await button.isEnabled()) {
@@ -827,6 +853,7 @@ async function run(config) {
             assert(finished);
             assert(checkedTrickCard);
             assert(checkedTalonCard);
+            assert(checkedExchange);
             assert(checkedCut);
             assert(checkedContract);
             assert(checkedMarriage);

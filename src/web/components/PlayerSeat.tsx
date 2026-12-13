@@ -11,6 +11,9 @@ import { useTranslation } from "../locale-context.ts";
 type PlayerSeatProps = {
     readonly player: TablePlayer;
     readonly activity?: ReactNode;
+    readonly awaitingCard?: boolean;
+    readonly onReceiveCard?: () => void;
+    readonly onUndoTransfer?: () => void;
     readonly children?: ReactNode;
 };
 
@@ -19,13 +22,18 @@ type PlayerSeatProps = {
 // Место игрока.
 // ##############
 
-export function PlayerSeat({ player, activity, children }: PlayerSeatProps): ReactElement {
+export function PlayerSeat({ player, activity, awaitingCard, onReceiveCard, onUndoTransfer, children }: PlayerSeatProps): ReactElement {
     const { t } = useTranslation();
     const progress = player.contractProgress;
 
     return (
-        <section className={`player-seat seat-${player.seat}`} data-current={player.isCurrent} data-active={player.isActive} data-human={player.isHuman} data-winner={player.isWinner} aria-label={player.name} data-passed={player.hasPassed} data-bidder={player.isHighestBidder} data-contractor={progress !== null} data-initiative={player.hasInitiative}>
-            {!player.isHuman && (<div className="seat-activity" role="status" aria-label={player.name}>{activity}</div>)}
+        <section className={`player-seat seat-${player.seat}`} data-player-id={player.playerId} data-current={player.isCurrent} data-active={player.isActive} data-human={player.isHuman} data-winner={player.isWinner} aria-label={player.name} data-passed={player.hasPassed} data-bidder={player.isHighestBidder} data-contractor={progress !== null} data-initiative={player.hasInitiative} data-awaiting-card={awaitingCard || undefined}>
+            {!player.isHuman && (
+                <div className="seat-activity">
+                    <div className="seat-activity-status" role="status" aria-label={player.name}>{activity}</div>
+                    {onUndoTransfer && (<button type="button" className="seat-transfer-undo" aria-label={t("undoCardTransfer", { name: player.name })} onClick={onUndoTransfer}><span aria-hidden="true">✓</span> {t("exchangeUndo")}</button>)}
+                </div>
+            )}
             <div className="seat-body">
                 <div className="seat-info">
                     <div className="seat-heading">
@@ -61,6 +69,7 @@ export function PlayerSeat({ player, activity, children }: PlayerSeatProps): Rea
                         {player.isHighestBidder && (<span>{t("leadingBidder")}</span>)}
                         {player.hasPassed && (<span>{t("pass")}</span>)}
                     </div>
+                    {onReceiveCard && (<button type="button" className="seat-transfer-target" aria-label={t("transferCardTo", { name: player.name })} onClick={onReceiveCard}/>)}
                 </div>
                 {children}
             </div>

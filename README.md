@@ -35,7 +35,7 @@ The browser saves appearance, language, speed and accessibility settings, along 
 
 The table and the [card studio](./tools/card-studio) share [PlayingCard](./src/web/PlayingCard.tsx), the custom suit icons and Outfit. Appearance offers mixed, outline-only and filled-only suits. Card faces and backs pick up a subtle tint from the felt. The card back pattern is on by default and follows the deck theme. Turn it off for plain backs. Accessibility offers full cards, mini cards on the table with full cards in hand, or mini cards everywhere. Turning off Card decorations hides the large suits on full cards and dims the inverted rank and suit to 20% opacity. Run `npm run web:studio` to preview 24-, 36- and 52-card decks, custom ranks and suits. See [card design principles](./tools/card-studio/README.md).
 
-Human decisions in bidding, talon exchange and contract declaration open over the table. Use View table in a decision window to inspect the cards. Round history, settings and keyboard help also open over the table and pause local automation.
+Human decisions in bidding, taking the talon and declaring a contract open over the table. After taking the talon, select a card in your hand and choose a recipient at the table. Use Transfer card or Enter to pick a remaining recipient at random. Use View table in a decision window to inspect the cards. Round history, settings and keyboard help also open over the table and pause local automation.
 
 In Gameplay, Highlight marriages is on by default and adds a soft glow under each king–queen pair of the same suit in your hand. A game with penalties and either DangerZone or bidding bluff locks the hint off for that game.
 
@@ -194,7 +194,7 @@ npm run cli
 
 Игровой стол и [конструктор карт](./tools/card-studio) используют общий [PlayingCard](./src/web/PlayingCard.tsx), авторские SVG-масти и шрифт Outfit. В «Оформлении» можно выбрать смешанные масти, только обводку или только заливку. Лицевые стороны карт и рубашки слегка тонируются в цвет сукна. «Паттерн на рубашке» включён по умолчанию и меняет цвет по теме колоды. Отключите его для однотонных рубашек. В «Доступности» выбирается формат карт — везде обычные, мини на столе и обычные в руке или везде мини. Если отключить «Декоративные элементы», крупные масти на обычных картах скроются, а непрозрачность перевёрнутых ранга и масти снизится до 20%. Команда `npm run web:studio` запускает конструктор с колодами на 24, 36 и 52 карты и произвольными рангами и мастями. Подробнее о [дизайне карт](./tools/card-studio/README.md).
 
-Решения человека в торгах, при обмене и заказе открываются поверх стола. Кнопка «Посмотреть стол» позволяет осмотреть карты. История раздач, настройки и справка также открываются поверх стола и приостанавливают локальные автоматические действия.
+Решения человека в торгах, при получении прикупа и заказе открываются поверх стола. После получения прикупа выберите карту в руке и нажмите на получателя за столом. Кнопка «Передать карту» или Enter выбирает одного из оставшихся получателей случайно. Кнопка «Посмотреть стол» позволяет осмотреть карты. История раздач, настройки и справка также открываются поверх стола и приостанавливают локальные автоматические действия.
 
 В «Игровом процессе» настройка «Подсвечивать марьяжи» по умолчанию включена и отмечает короля и даму одной масти мягким свечением снизу. Если в партии включены штрафы и действует DangerZone или блеф в торгах, подсветка отключается до конца партии.
 

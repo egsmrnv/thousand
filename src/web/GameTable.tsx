@@ -42,6 +42,14 @@ type GameTableProps = {
     readonly centerActions: ReactNode;
     readonly secondaryActions: ReactNode;
     readonly cardActions: ReactNode;
+    readonly exchange: {
+        readonly remainingRecipientIds: readonly number[];
+        readonly assignedCardIds: ReadonlySet<number>;
+        readonly onAssign?: (recipientId: number) => void;
+        readonly onRandom: () => void;
+        readonly onUndo: (recipientId: number) => void;
+        readonly guide: ReactNode;
+    } | null;
     readonly roundResults: ReactNode;
 };
 
@@ -50,7 +58,7 @@ type GameTableProps = {
 // Игровой стол.
 // ##############
 
-export function GameTable({ observation, players, tableRef, handInteraction, selectedCardId, onSelectCard, onConfirmCard, onKeyDown, toolbar, tableStatus, decision, historyDialog, onPreferencesOpenChange, playerActivity, centerStatus, centerActions, secondaryActions, cardActions, roundResults }: GameTableProps): ReactElement {
+export function GameTable({ observation, players, tableRef, handInteraction, selectedCardId, onSelectCard, onConfirmCard, onKeyDown, toolbar, tableStatus, decision, historyDialog, onPreferencesOpenChange, playerActivity, centerStatus, centerActions, secondaryActions, cardActions, exchange, roundResults }: GameTableProps): ReactElement {
     const { t } = useTranslation();
     const { preferences: { appearance, gameplay, accessibility: { cardLayout, showCardDecorations } } } = usePreferences();
     const tools = (<div className="table-tools"><PreferencesPanel showKeyboardButton allowMarriageHighlights={handInteraction.allowMarriageHighlights} onOpenChange={onPreferencesOpenChange}/></div>);
@@ -62,8 +70,14 @@ export function GameTable({ observation, players, tableRef, handInteraction, sel
                 {tableStatus}
                 {decision === null && tools}
             </header>
-            {roundResults || (<div className="layout table-layout" data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-player-count={players.length} data-card-decorations={showCardDecorations} data-card-back-pattern={appearance.showCardBackPattern}>
-                {players.map(player => (<PlayerSeat key={player.playerId} player={player} activity={playerActivity?.playerId === player.playerId ? playerActivity.status : undefined}>{!player.isHuman && player.handSize > 0 && (<HiddenHand count={player.handSize}/>)}</PlayerSeat>))}
+            {roundResults || (<div className="layout table-layout" data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-player-count={players.length} data-card-decorations={showCardDecorations} data-card-back-pattern={appearance.showCardBackPattern} data-exchanging={exchange !== null}>
+                {players.map(player => {
+                    const { playerId } = player;
+                    const remaining = exchange?.remainingRecipientIds.includes(playerId) ?? false;
+                    const assigned = exchange !== null && !remaining && observation.actions.exchangeRecipients.includes(playerId);
+                    const assign = remaining ? exchange?.onAssign : undefined;
+                    return (<PlayerSeat key={playerId} player={player} activity={playerActivity?.playerId === playerId ? playerActivity.status : undefined} awaitingCard={remaining} onReceiveCard={assign && (() => assign(playerId))} onUndoTransfer={assigned ? () => exchange?.onUndo(playerId) : undefined}>{!player.isHuman && player.handSize > 0 && (<HiddenHand count={player.handSize}/>)}</PlayerSeat>);
+                })}
                 <div className="table-middle">
                     <div className="table-display">
                         {centerStatus}
@@ -73,8 +87,9 @@ export function GameTable({ observation, players, tableRef, handInteraction, sel
                     <div className="table-actions scroll-panel">
                         {centerActions}
                     </div>
+                    {exchange?.guide}
                 </div>
-                <PlayerHand cards={observation.hand} style={appearance.style} compact={cardLayout === "compact"} highlightMarriages={gameplay.highlightMarriages && handInteraction.allowMarriageHighlights} selectedCardId={selectedCardId} legalCardIds={handInteraction.legalCardIds} canPlay={handInteraction.canPlay} onSelect={onSelectCard} onConfirm={onConfirmCard}>{cardActions}</PlayerHand>
+                <PlayerHand cards={observation.hand} style={appearance.style} compact={cardLayout === "compact"} highlightMarriages={gameplay.highlightMarriages && handInteraction.allowMarriageHighlights} selectedCardId={selectedCardId} legalCardIds={handInteraction.legalCardIds} canPlay={handInteraction.canPlay} assignedCardIds={exchange?.assignedCardIds} onSelect={onSelectCard} onConfirm={onConfirmCard} onTransfer={exchange?.onRandom}>{cardActions}</PlayerHand>
             </div>)}
             {decision !== null && (
                 <ModalDialog key={decision.kind} id="game-decision" className="decision-modal" title={decision.title} open>

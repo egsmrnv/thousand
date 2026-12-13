@@ -120,6 +120,7 @@ button { cursor: pointer; }
 .game-controls select,
 .center-actions button,
 .center-actions select,
+.exchange-guide button,
 .card-actions button {
     min-height: 44px;
     padding: 6px 12px;
@@ -133,6 +134,7 @@ button { cursor: pointer; }
 .table-toolbar button:hover,
 .game-controls button:hover:not(:disabled),
 .center-actions button:hover:not(.primary-table-action),
+.exchange-guide button:hover,
 .card-actions button:hover:not(.primary-table-action) {
     background: var(--active);
 }
@@ -343,7 +345,7 @@ button { cursor: pointer; }
     --anchor: calc(50% - var(--rail-width) / 2 + var(--card-width) / 2 + var(--selected-index) * var(--step));
 }
 
-.hand-zone[data-playing="true"] .hand-action-row { min-height: calc(67px * var(--text-scale)); }
+.hand-zone:is([data-playing="true"], [data-exchanging="true"]) .hand-action-row { min-height: calc(67px * var(--text-scale)); }
 
 .card-actions {
     position: absolute;
@@ -400,7 +402,7 @@ button { cursor: pointer; }
     --halo: inset 0 1px 1px var(--bevel), 0 0 0 1px var(--highlight),
         0 0 16px color-mix(in srgb, var(--highlight) 52%, transparent), 0 9px 14px #0005;
 }
-.hand-zone[data-playing="false"] .hand-slot { --brightness: .72; }
+.hand-zone[data-playing="false"][data-exchanging="false"] .hand-slot { --brightness: .72; }
 .hand-slot:is([aria-pressed="true"], :focus-visible):not(:disabled) { --lift: var(--raised); z-index: 1; }
 .hand-slot[aria-pressed="true"] { z-index: 2; }
 .hand-slot:is([aria-pressed="true"], :focus-visible) .playing-card { border-color: var(--mini-card-border-active); box-shadow: var(--halo); }
@@ -423,6 +425,7 @@ button { cursor: pointer; }
         --thinking-animation: none;
     }
 }
+.hand-zone[data-exchanging="true"] .hand-slot[data-assigned="true"] { --brightness: .42; }
 .settings-trigger {
     display: grid;
     place-items: center;
@@ -494,8 +497,6 @@ button { cursor: pointer; }
 .decision-controls { width: 100%; max-width: none; padding: 0; overflow-wrap: anywhere; }
 .decision-toolbar { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--seam); }
 .decision-toolbar .table-tools { flex: 0 0 auto; }
-.decision-modal .exchange-recipient { flex-wrap: wrap; }
-.decision-modal .exchange-recipient select { max-width: 100%; }
 .preferences-choice { margin: 16px 0 0; padding: 0; border: none; min-width: 0; }
 .preferences-choice legend { margin-bottom: 5px; padding: 0; font-size: calc(14px * var(--text-scale)); font-weight: 600; }
 .preferences-toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 12px; font-size: calc(14px * var(--text-scale)); cursor: pointer; }
@@ -585,6 +586,7 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 .seat-bottom { grid-area: 4 / 1 / 5 / -1; width: auto; }
 .seat-body { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; min-width: 0; }
 .seat-activity { display: grid; align-items: end; width: 100%; min-block-size: calc(3lh + 4px); font-size: calc(11px * var(--text-scale)); line-height: 1.15; }
+.seat-activity > * { grid-area: 1 / 1; }
 .seat-activity .automatic-status { padding: 2px 4px; gap: 4px; font-size: inherit; text-align: center; overflow-wrap: anywhere; }
 .seat-activity .thinking-indicator { gap: 2px; }
 .seat-activity .thinking-indicator i { width: 4px; height: 4px; }
@@ -727,7 +729,8 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     border-color: color-mix(in srgb, var(--highlight) 75%, transparent);
 }
 
-.player-seat[data-current="true"] .seat-info {
+:where(.table-layout:not([data-exchanging="true"])) .player-seat[data-current="true"] .seat-info,
+.player-seat .seat-info:has(.seat-transfer-target) {
     border-color: var(--highlight);
     box-shadow: 0 0 14px
         color-mix(in srgb, var(--highlight) 25%, transparent);
@@ -798,7 +801,7 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     }
     :root:is([data-text-size="115"], [data-text-size="130"]) .table-middle:has(.table-display:not(:empty)) .table-actions { max-block-size: 100%; }
     .hand-zone { --card-width: clamp(34px, 12dvh, 58px); }
-    .hand-zone[data-playing="true"] .hand-action-row { min-height: calc(54px * var(--text-scale)); }
+    .hand-zone:is([data-playing="true"], [data-exchanging="true"]) .hand-action-row { min-height: calc(54px * var(--text-scale)); }
     .card-actions { inset-block-end: 8px; }
     .trick-area .trump-summary { padding-block: 2px; }
     .trick-area :is(.trick-result, .marriage-result) { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 2px 5px; }
@@ -1008,21 +1011,51 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     width: 100%;
 }
 
-.exchange-recipient {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-}
+.table-layout[data-exchanging="true"] .table-middle { position: relative; }
+.table-layout[data-exchanging="true"] .table-display { opacity: .48; }
+.table-layout[data-exchanging="true"] .player-seat[data-human="false"]:not([data-awaiting-card]) :is(.seat-details, .seat-round, .seat-status, .hidden-hand) { opacity: .58; }
 
-.exchange-recipient select {
-    min-width: 120px;
+.exchange-guide {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    width: min(100%, 340px);
+    block-size: max-content;
+    max-block-size: 100%;
+    margin: auto;
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    padding: 6px 10px;
+    color: var(--ink);
+    background: var(--panel);
+    border: 1px solid var(--seam);
+    border-radius: 12px;
+    font-size: calc(clamp(12px, 2.5vw, 15px) * var(--text-scale));
 }
+.exchange-guide [role="status"] { display: grid; gap: 2px; }
+.exchange-guide small { font-size: .85em; }
 
-.exchange-controls button:disabled {
-    opacity: .4;
-    cursor: not-allowed;
+.table-layout[data-exchanging="true"] .seat-info { position: relative; }
+.seat-transfer-target {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
 }
+.seat-transfer-target:hover { box-shadow: inset 0 0 0 1px var(--highlight); }
+
+.seat-transfer-undo {
+    justify-self: center;
+    padding: 4px 8px;
+    color: var(--ink);
+    background: var(--panel);
+    border: 1px solid var(--seam);
+    border-radius: 6px;
+}
+.seat-transfer-undo:hover { background: var(--active); }
+.seat-transfer-undo span { color: var(--table-green); }
 
 /* ############## */
 /* Contract controls. */

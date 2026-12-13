@@ -82,7 +82,30 @@ function isHistoryRound(value: unknown): value is HistoryRound {
 }
 
 function isArchiveEntry(value: unknown): value is ArchiveEntry {
-    return isRecord(value) && typeof value.id === "string" && isInteger(value.finishedAt) && value.finishedAt >= 0 && value.finishedAt <= 8_640_000_000_000_000 && isInteger(value.winnerId) && Array.isArray(value.players) && value.players.length >= 2 && value.players.length <= 4 && value.players.every(isHistoryPlayer) && value.players.some((player: unknown) => isHistoryPlayer(player) && player.playerId === value.winnerId) && Array.isArray(value.rounds) && value.rounds.every(isHistoryRound);
+    if (!isRecord(value))
+        return false;
+
+    const { id, finishedAt, winnerId, players, rounds } = value;
+    if (typeof id !== "string" || id.length === 0 || !isInteger(finishedAt) || finishedAt < 0 || finishedAt > 8_640_000_000_000_000 || !isInteger(winnerId))
+        return false;
+
+    if (!Array.isArray(players) || players.length < 2 || players.length > 4 || !players.every(isHistoryPlayer) || !Array.isArray(rounds) || !rounds.every(isHistoryRound))
+        return false;
+
+    const playerIds = new Set(players.map(player => player.playerId));
+    if (playerIds.size !== players.length || !playerIds.has(winnerId))
+        return false;
+
+    const roundNumbers = new Set(rounds.map(round => round.number));
+    return roundNumbers.size === rounds.length && rounds.every(round => playerIds.has(round.contractorId) && round.scores.length === playerIds.size && new Set(round.scores.map(score => score.playerId)).size === playerIds.size && round.scores.every(score => playerIds.has(score.playerId)));
+}
+
+function copyArchiveEntry({ id, finishedAt, winnerId, players, rounds }: ArchiveEntry): ArchiveEntry {
+    return {
+        id, finishedAt, winnerId,
+        players: players.map(({ playerId, name, symbol, points }) => ({ playerId, name: { ru: name.ru, en: name.en }, symbol, points })),
+        rounds: rounds.map(({ number, contractorId, amount, outcome, scores }) => ({ number, contractorId, amount, outcome, scores: scores.map(({ playerId, total, delta }) => ({ playerId, total, delta })) }))
+    };
 }
 
 function parseGameArchive(raw: string | null): Record<string, unknown> | null {
@@ -100,13 +123,24 @@ function parseGameArchive(raw: string | null): Record<string, unknown> | null {
     }
 }
 
+function getStoredGames(stored: Record<string, unknown> | null): ArchiveEntry[] {
+    return stored?.version === STORAGE_VERSION && Array.isArray(stored.games) ? stored.games.filter(isArchiveEntry) : [];
+}
+
+function mergeArchive(persisted: readonly ArchiveEntry[], games: readonly ArchiveEntry[]): ArchiveEntry[] {
+    const entries = new Map<string, ArchiveEntry>();
+    for (const entry of [...persisted, ...games])
+        if (!entries.has(entry.id))
+            entries.set(entry.id, copyArchiveEntry(entry));
+
+    return [...entries.values()].sort((first, second) => second.finishedAt - first.finishedAt);
+}
+
 export function readGameArchive(): ArchiveEntry[] {
     try
     {
         const stored = parseGameArchive(localStorage.getItem(STORAGE_KEY));
-        if (stored?.version !== STORAGE_VERSION || !Array.isArray(stored.games))
-            return [];
-        return stored.games.filter(isArchiveEntry);
+        return mergeArchive(getStoredGames(stored), []);
     }
     catch
     {
@@ -123,7 +157,8 @@ export function storeGameArchive(games: readonly ArchiveEntry[]): void {
         if (typeof stored?.version === "number" && stored.version > STORAGE_VERSION)
             return;
 
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: STORAGE_VERSION, games }));
+        const merged = mergeArchive(getStoredGames(stored), games);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: STORAGE_VERSION, games: merged }));
     }
     catch
     {

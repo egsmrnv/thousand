@@ -60,6 +60,7 @@ export type CompletedRound = {
 // ##############
 
 export type TableObservation = PlayerObservation & {
+    readonly dealAttempt: number;
     readonly deckCount: number;
     readonly talonCounts: readonly [number, number];
     readonly selectedTalonIndex: 0 | 1 | null;

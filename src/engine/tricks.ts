@@ -224,6 +224,11 @@ export function playCard(game: GameState, playerId: number, card: Card, declareM
     if (selectedCard === undefined)
         throw new Error("Card not found in the player's hand.");
 
+    // (!) Reject an invalid declaration before considering a DangerZone penalty.
+    // (!) Отклоняем неверное объявление до проверки штрафа DangerZone.
+    if (declareMarriage && !canDeclareMarriageOnPlay(game, playerId, selectedCard))
+        throw new Error("Cannot declare a marriage.");
+
     // (!) Check if the card can be played
     if (!canPlayCard(game, playerId, selectedCard)) {
 
@@ -241,9 +246,6 @@ export function playCard(game: GameState, playerId: number, card: Card, declareM
 
     // (!) Marriage declaration
     if (declareMarriage) {
-        if (!canDeclareMarriageOnPlay(game, playerId, selectedCard))
-            throw new Error("Cannot declare a marriage.");
-
         if (selectedCard.rank === RANKS.ACE)
             player.roundPoints += MARRIAGE_ACE_POINTS;
 

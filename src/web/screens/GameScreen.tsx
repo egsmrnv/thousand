@@ -102,7 +102,7 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
 
     useLayoutEffect(() => {
         setExchangeDraft(EMPTY_TRANSFERS);
-    }, [controller, isExchanging, observation.roundNumber]);
+    }, [controller, isExchanging, observation.dealAttempt]);
 
     useLayoutEffect(() => {
         if (resultsRef.current !== null)

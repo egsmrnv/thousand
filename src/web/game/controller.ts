@@ -1,4 +1,4 @@
-import { GAME_PHASES, createGame, createGameRules, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards, declareContract, canResignContract, resignContract, playCard, canDeclareMarriageOnPlay, scoreRound } from "thousand-game";
+import { GAME_PHASES, createGame, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards, declareContract, canResignContract, resignContract, playCard, scoreRound } from "thousand-game";
 import type { CutResult, CardTransfer, Card, PlayedCard, TrickResult, PlayCardResult, RoundResult } from "thousand-game";
 
 import { createBotSession, createPlayerObservation } from "../../bots/index.ts";
@@ -45,7 +45,7 @@ export function createGameController(configuration: GameConfiguration, random: G
     if (configuration.opponents.length !== configuration.playerCount - 1)
         throw new Error("Invalid opponent count.");
 
-    const game = createGame(configuration.playerCount, createGameRules(configuration.rules), random.game ?? Math.random);
+    const game = createGame(configuration.playerCount, configuration.rules, random.game ?? Math.random);
     const botSession = createBotSession(game, configuration.opponents.map((botId, index) => ({ playerId: index + 1, botId: botId })), random.bots ?? botRandom, strategy);
 
     // ##############
@@ -167,6 +167,7 @@ export function createGameController(configuration: GameConfiguration, random: G
     function getObservation(): TableObservation {
         return {
             ...createPlayerObservation(game, humanPlayerId),
+            dealAttempt: game.dealAttempt,
             deckCount: game.deck.length,
             talonCounts: [game.talon.length, game.secondTalon.length],
             selectedTalonIndex: game.exchange?.talonIndex ?? null,
@@ -283,6 +284,9 @@ export function createGameController(configuration: GameConfiguration, random: G
     }
 
     function reviewHand(redeal: boolean): void {
+        if (typeof redeal !== "boolean")
+            throw new TypeError("Invalid hand review option.");
+
         if (getHandReviewPlayerId() !== humanPlayerId)
             throw new Error("Human hand review is not available.");
 
@@ -398,6 +402,9 @@ export function createGameController(configuration: GameConfiguration, random: G
     }
 
     function challenge(check: boolean): void {
+        if (typeof check !== "boolean")
+            throw new TypeError("Invalid challenge option.");
+
         if (getChallengePlayerId() !== humanPlayerId)
             throw new Error("Human challenge is not available.");
 
@@ -497,6 +504,9 @@ export function createGameController(configuration: GameConfiguration, random: G
     // ##############
 
     function reviewResignation(resign: boolean): void {
+        if (typeof resign !== "boolean")
+            throw new TypeError("Invalid resignation option.");
+
         if (getResignationPlayerId() !== humanPlayerId)
             throw new Error("Human resignation is not available.");
 
@@ -561,11 +571,6 @@ export function createGameController(configuration: GameConfiguration, random: G
 
     function play(card: Card, declareMarriage: boolean = false): void {
         checkPlayingTurn(humanPlayerId);
-
-        // (!) An invalid marriage command must not trigger DangerZone.
-        // (!) Ошибочная команда объявления марьяжа не должна вызывать DangerZone.
-        if (declareMarriage && !canDeclareMarriageOnPlay(game, humanPlayerId, card))
-            throw new Error("Cannot declare a marriage.");
 
         const result = playCard(game, humanPlayerId, card, declareMarriage);
 

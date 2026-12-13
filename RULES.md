@@ -598,7 +598,7 @@ const canBluff = rules.enablePenalties && rules.allowBidBluff;
 
 | Механика | Модуль и функции |
 |---|---|
-| Случайный первый сдающий, снятие, раздача и пересдача по руке, включая порог 28 для десятикарточной руки | [engine.ts](./src/engine/engine.ts): `createGame()`, `startRound()`, `cutDeck()`, `dealRound()`, `canRequestRedeal()`, `requestRedeal()` |
+| Случайный первый сдающий, снятие, раздача и пересдача по руке, включая порог 28 для десятикарточной руки | [engine.ts](./src/engine/engine.ts): `createGame()`, `startRound()`, `cutDeck()`, `dealRound()`, `getHandRedealReasons()`, `canRequestRedeal()`, `requestRedeal()` |
 | Ограничение необоснованной ставки 320 очками и оспаривание блефа | [bidding.ts](./src/engine/bidding.ts): `canRaiseBid()`, `challengeBid()`; [constants.ts](./src/engine/constants.ts): `MAX_BLUFF_BID` |
 | Выбор и видимость прикупа, пересдача по прикупу, обмен и сохранение очков сдающего | [exchange.ts](./src/engine/exchange.ts): `takeTalon()`, `getVisibleTalon()`, `requestTalonRedeal()`, `exchangeCards()` |
 | Окончательный заказ и роспись | [contract.ts](./src/engine/contract.ts): `declareContract()`, `resignContract()` |

@@ -146,12 +146,22 @@ export const DEFAULT_GAME_RULES: Readonly<GameRules> = Object.freeze({
 export function createGameRules(overrides: Partial<GameRules> & { readonly enableDrums?: boolean } = {}): GameRules {
     // (!) Normalize older rule configs at the input boundary.
     // (!) Приводим старые конфигурации правил к текущему формату на входе.
-    const { enableDrums, ...current } = overrides;
-    const enableBananas = current.enableBananas ?? (enableDrums === true);
-
-    return {
+    const rules = {
         ...DEFAULT_GAME_RULES,
-        ...current,
-        enableBananas
+        enableBananas: Object.hasOwn(overrides, "enableDrums") && overrides.enableDrums === true
     };
+
+    for (const key of Object.keys(DEFAULT_GAME_RULES) as (keyof GameRules)[])
+    {
+        const value = Object.hasOwn(overrides, key) ? overrides[key] : undefined;
+        if (value === undefined)
+            continue;
+
+        if (typeof value !== "boolean")
+            throw new TypeError(`Invalid game rule: ${key}.`);
+
+        rules[key] = value;
+    }
+
+    return rules;
 }

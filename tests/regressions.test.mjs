@@ -5,7 +5,7 @@ import {
     canExchangeCards, exchangeCards,
     challengeBid,
     declareContract, resignContract,
-    playCard,
+    canPlayCard, playCard,
     scoreRound,
     GAME_PHASES, RANKS, SUITS,
     createGameRules
@@ -20,6 +20,16 @@ test('createGame rejects unsupported table sizes at the entry point', () => {
 test('a restart cannot create round zero', () => {
     const game = createGame(3);
     expectUnchanged(game, () => restartUnplayedRound(game), /restart/i);
+});
+
+test('rules accept only their own known boolean fields', () => {
+    const overrides = Object.assign(Object.create({ enablePenalties: false }), { allowRedeal: false, extra: "metadata", mustTrump: undefined });
+    const { rules } = createGame(3, overrides);
+    assert.equal(rules.enablePenalties, true);
+    assert.equal(rules.allowRedeal, false);
+    assert.equal(rules.mustTrump, true);
+    assert.equal("extra" in rules, false);
+    assert.throws(() => createGame(3, { enablePenalties: "false" }), /Invalid game rule/);
 });
 
 test('malformed card transfers return false and the command preserves both hands', () => {
@@ -64,6 +74,18 @@ test('failed DangerZone cancellation preserves the barrel, hand and current tric
     player.barrelAttemptsUsed = 2;
     player.hand = [{ suit: SUITS.HEARTS, rank: RANKS.NINE }, { suit: SUITS.CLUBS, rank: RANKS.TEN }];
     expectUnchanged(game, () => playCard(game, 1, player.hand[1]), /Dealer not found/);
+});
+
+test('an invalid marriage on a forbidden card is rejected before DangerZone', () => {
+    const game = takeWinningTalon(3, { enableDangerZone: true });
+    const winner = finishExchange(game);
+    declareContract(game, winner.id, 100);
+    playCard(game, winner.id, winner.hand[0]);
+
+    const player = game.players[game.currentPlayerId];
+    const illegal = player.hand.find(card => !canPlayCard(game, player.id, card));
+    assert.ok(illegal);
+    expectUnchanged(game, () => playCard(game, player.id, illegal, true), /Cannot declare a marriage/);
 });
 
 test('invalid random samples cannot corrupt the deck or charge a cut penalty', () => {

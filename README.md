@@ -29,9 +29,11 @@ Run `npm ci` and `npm run web`, then open the local URL printed in the terminal.
 
 The table stays within the viewport in portrait and landscape. Setup, settings and results scroll inside their own panels. Player panels group the total score, round points, tricks and status. A gold card icon marks the dealer. The bidder’s panel shows points earned this round, the declared contract and the points still needed. A check mark indicates that the target has been reached. Bot activity appears above the acting player. Round results mark the dealer and show the contract outcome inside the contractor’s card. Trump appears next to the current trick. Turn, hand-review and talon actions appear next to the relevant cards. For a trick, select a card and confirm it above your hand. A warning label identifies active DangerZone. During a cut, the table shows the cutter, separate jack and nine counts, and the result, including any penalty and the new dealer.
 
-Press Enter on **Start game** or S to open **Settings**. The **Keyboard** section lists the shortcuts for setup, the table and the hand. H opens it from the table.
+Use ↑ and ↓ to move through the main menu and Enter to open the focused item. The **Keyboard** section lists contextual shortcuts. With letter shortcuts enabled, S opens settings and H opens the guide from the table. In your hand, Shift + ←/→ jumps to the first or last available card.
 
 The browser saves appearance, language, speed and accessibility settings, along with the default player count and rules for new games. Language, appearance, speed and accessibility can change during play. Reset one category or all preferences. The shortcuts and their labels can be controlled separately. In Accessibility, Text size offers 100%, 115% and 130% without resizing the cards.
+
+The main menu offers **Continue game** while the current page holds an unfinished session. **Game history** stores completed matches in the browser, including scores and public round results. The active session and the full game state live in memory on the device. [Architecture and trust boundaries](./SCHEME.md)
 
 The table and the [card studio](./tools/card-studio) share [PlayingCard](./src/web/PlayingCard.tsx), the custom suit icons and Outfit. Appearance offers mixed, outline-only and filled-only suits. Card faces and backs pick up a subtle tint from the felt. The card back pattern is on by default and follows the deck theme. Turn it off for plain backs. Accessibility offers full cards, mini cards on the table with full cards in hand, or mini cards everywhere. Turning off Card decorations hides the large suits on full cards and dims the inverted rank and suit to 20% opacity. Run `npm run web:studio` to preview 24-, 36- and 52-card decks, custom ranks and suits. See [card design principles](./tools/card-studio/README.md).
 
@@ -97,8 +99,7 @@ The mathematical models, heuristic weights, personality
 coefficients and strategy architecture are documented in
 [BOTS.md](./BOTS.md).
 
-Computer opponents are currently in development
-as part of v0.3.0.
+The CLI and browser use the same opponent profiles, strategies and rules engine.
 
 ### Development Roadmap
 
@@ -108,7 +109,7 @@ as part of v0.3.0.
 | v0.2.0 | Console Edition | CLI, Hot Seat multiplayer, English and Russian localization | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.2.0) |
 | v0.3.0 | Computer Opponents | Computer players, decision algorithms, strategies and difficulty levels | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.3.0) |
 | v0.4.0 | Browser Edition | React-based browser client and interactive game interface | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.4.0) |
-| v0.5.0 | Visual Design | Custom SVG playing cards, visual identity and animations | In development |
+| v0.5.0 | Visual Design | Custom SVG cards and table visuals. Animation and audio are upcoming | In development |
 | v0.6.0 | Multiplayer | Game server, online rooms and state synchronization | Planned |
 | v0.9.0 | Beta | Comprehensive testing, optimization and bug fixes | Planned |
 | v1.0.0 | Release | First stable public release | Planned |
@@ -188,9 +189,11 @@ npm run cli
 
 Стол помещается в экран в портретной и альбомной ориентации. Настройки, подготовка партии и итоги прокручиваются внутри своих окон. Общий счёт, очки раздачи, взятки и статус собраны в карточке игрока. Золотой значок карт отмечает сдающего. В карточке заказчика видны набранные за раздачу очки, размер заказа и сколько ещё нужно набрать. Галочка отмечает достижение цели. Действия ботов видны над соответствующими игроками. В итогах раздачи отмечен сдающий, а результат заказа показан в карточке заказчика. Козырь виден рядом с текущей взяткой. Действия начала партии, проверки руки и получения прикупа находятся в центре. Чтобы сыграть карту, выберите её и подтвердите ход кнопкой над рукой. Активный DangerZone отмечен предупреждающей плашкой. При снятии видны снимающий, отдельные счётчики валетов и девяток и результат, включая штраф и нового сдающего.
 
-В главном меню Enter запускает создание партии, S открывает **Настройки**. В разделе **Клавиатура** перечислены сочетания для меню, стола и руки. За столом этот раздел открывается по H.
+В главном меню ↑ и ↓ перемещают фокус, а Enter открывает выбранный пункт. Сочетания по контекстам перечислены в разделе **Клавиатура**. При включённых буквенных сочетаниях S открывает настройки, а H за столом открывает справку. В руке Shift + ←/→ переводит фокус к крайней доступной карте.
 
 Браузер сохраняет оформление, язык, скорость, настройки доступности, число игроков по умолчанию и правила для новых партий. Язык, оформление, скорость и доступность можно менять во время игры. Есть сброс отдельного раздела и всех настроек. Буквенные сочетания и подписи на кнопках можно отключить отдельно. В «Доступности» можно выбрать размер текста 100%, 115% или 130%. Размер карт от него не зависит.
+
+Пункт **Продолжить партию** доступен, пока открытая страница хранит незавершённую сессию. **История игр** сохраняет в браузере итоги завершённых партий, включая счёт и публичные результаты раздач. Активная сессия и полное состояние игры живут в памяти на устройстве. [Архитектура и границы доверия](./SCHEME.md)
 
 Игровой стол и [конструктор карт](./tools/card-studio) используют общий [PlayingCard](./src/web/PlayingCard.tsx), авторские SVG-масти и шрифт Outfit. В «Оформлении» можно выбрать смешанные масти, только обводку или только заливку. Лицевые стороны карт и рубашки слегка тонируются в цвет сукна. «Паттерн на рубашке» включён по умолчанию и меняет цвет по теме колоды. Отключите его для однотонных рубашек. В «Доступности» выбирается формат карт — везде обычные, мини на столе и обычные в руке или везде мини. Если отключить «Декоративные элементы», крупные масти на обычных картах скроются, а непрозрачность перевёрнутых ранга и масти снизится до 20%. Команда `npm run web:studio` запускает конструктор с колодами на 24, 36 и 52 карты и произвольными рангами и мастями. Подробнее о [дизайне карт](./tools/card-studio/README.md).
 
@@ -257,8 +260,7 @@ npm run simulate -- 1 10
 коэффициенты характера и алгоритмы принятия решений
 описаны в [BOTS.md](./BOTS.md).
 
-Компьютерные соперники находятся в разработке
-в рамках версии v0.3.0.
+CLI и браузер используют общие профили, стратегии и движок правил.
 
 ### План разработки
 
@@ -268,7 +270,7 @@ npm run simulate -- 1 10
 | v0.2.0 | Console Edition | CLI, локальная игра Hot Seat, русский и английский языки | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.2.0) |
 | v0.3.0 | Computer Opponents | Компьютерные соперники, алгоритмы принятия решений, стратегии и уровни сложности | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.3.0) |
 | v0.4.0 | Browser Edition | Браузерный клиент на React и интерактивный игровой интерфейс | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.4.0) |
-| v0.5.0 | Visual Design | Собственные SVG-карты, визуальный стиль и анимации | В разработке |
+| v0.5.0 | Visual Design | Собственные SVG-карты и оформление стола. Анимации и звук предстоят | В разработке |
 | v0.6.0 | Multiplayer | Игровой сервер, сетевые комнаты и синхронизация состояния | Запланировано |
 | v0.9.0 | Beta | Комплексное тестирование, оптимизация и исправление ошибок | Запланировано |
 | v1.0.0 | Release | Первая стабильная публичная версия | Запланировано |

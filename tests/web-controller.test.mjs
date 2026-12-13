@@ -87,12 +87,15 @@ test("Browser controller cuts and deals cards", () => {
 test("Browser controller preserves the dealer change independently of the reset cut counters", () => {
     const controller = createController();
     controller.start();
+    const previous = controller.getObservation();
 
     // With an identity shuffle, consecutive jacks are six cards apart.
     // При перемешивании без перестановок валеты идут через шесть карт.
     for (const count of [5, 6, 6]) controller.cut(count);
 
     const observation = controller.getObservation();
+    assert.equal(observation.roundNumber, previous.roundNumber);
+    assert.equal(observation.dealAttempt, previous.dealAttempt + 1);
     assert.equal(observation.cutting.jackCount, 0);
     assert.equal(observation.cutting.nineCount, 0);
     assert.equal(observation.dealerId, 0);
@@ -408,6 +411,26 @@ test("Hand review rejects a disabled redeal", () => {
     assert.throws(() => controller.reviewHand(true));
     assert.equal(controller.getObservation().handReviewPlayerId, 0);
 });
+test("Controller rejects malformed review decisions while invitations are open", () => {
+    const review = createReviewController();
+    review.start();
+    review.cut(1);
+    review.deal();
+
+    const bidding = createBiddingController();
+    bidding.bidBot();
+
+    const playing = createPlayingController();
+    for (const [controller, command, invitation] of [[review, "reviewHand", "handReviewPlayerId"], [bidding, "challenge", "challengePlayerId"], [playing, "reviewResignation", "resignationPlayerId"]]) {
+        const before = controller.getObservation();
+        assert.equal(before[invitation], controller.humanPlayerId);
+        for (const invalid of ["false", 1, null, undefined]) {
+            assert.throws(() => controller[command](invalid), TypeError);
+            assert.deepEqual(controller.getObservation(), before);
+        }
+    }
+});
+
 function raisingStrategy(observation, profile, stage) {
     if (stage !== "turn")
         return { kind: "skip" };

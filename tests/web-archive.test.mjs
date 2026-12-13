@@ -52,6 +52,33 @@ test("Archive leaves records written by a newer version intact", () => {
     });
 });
 
+test("A stale archive snapshot preserves results already saved by another tab", () => {
+    let data = null;
+    const second = { ...entry, id: "second-game", finishedAt: entry.finishedAt + 1 };
+    withStorage({ getItem: () => data, setItem: (_, value) => { data = value; } }, () => {
+        const staleArchive = readGameArchive();
+        storeGameArchive([entry]);
+        storeGameArchive([second, ...staleArchive]);
+        assert.deepEqual(readGameArchive(), [second, entry]);
+        storeGameArchive([entry]);
+        assert.deepEqual(readGameArchive(), [second, entry]);
+    });
+});
+
+test("Archive projects public fields and ignores inconsistent player and round references", () => {
+    const round = { number: 1, contractorId: 0, amount: 100, outcome: "fulfilled", scores: [{ playerId: 0, total: 100, delta: 100 }, { playerId: 1, total: 35, delta: 35 }] };
+    const expected = { ...entry, rounds: [round] };
+    const withExtra = { ...expected, extra: "discard", players: entry.players.map(player => ({ ...player, extra: "discard" })), rounds: [{ ...round, scores: round.scores.map(score => ({ ...score, extra: "discard" })) }] };
+    const badPlayers = { ...expected, id: "bad-players", players: [entry.players[0], entry.players[0]] };
+    const badRound = { ...expected, id: "bad-round", rounds: [{ ...round, contractorId: 2 }] };
+    let data = JSON.stringify({ version: 1, games: [withExtra, badPlayers, badRound] });
+    withStorage({ getItem: () => data, setItem: (_, value) => { data = value; } }, () => {
+        assert.deepEqual(readGameArchive(), [expected]);
+        storeGameArchive([withExtra]);
+        assert.deepEqual(JSON.parse(data).games, [expected]);
+    });
+});
+
 test("Archive handles unavailable browser storage", () => {
     withStorage({ getItem: () => { throw new Error("Unavailable"); }, setItem: () => { throw new Error("Unavailable"); } }, () => {
         assert.deepEqual(readGameArchive(), []);

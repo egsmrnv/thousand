@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { useTranslation } from "../locale-context.ts";
 import { ScreenFrame } from "./ScreenFrame.tsx";
+import { GameRules } from "./GameRules.tsx";
 import "./results.css";
 
 // ##############
@@ -13,15 +14,7 @@ export function InformationScreen({ kind, onBack }: { readonly kind: "rules" | "
 
     return (
         <ScreenFrame title={t(kind === "rules" ? "gameRules" : "aboutGame")} onBack={onBack}>
-            {kind === "rules" ? (
-                <section className="results-section">
-                    <p>{t("rulesIntro")}</p>
-                    <p>{t("rulesDeck")}</p>
-                    <p>{t("rulesBidding")}</p>
-                    <p>{t("rulesBarrel")}</p>
-                    <a href="https://github.com/egsmrnv/thousand/blob/main/RULES.md" target="_blank" rel="noopener noreferrer">{t("fullRules")}</a>
-                </section>
-            ) : (
+            {kind === "rules" ? <GameRules/> : (
                 <section className="results-section">
                     <h2>Thousand · v0.5.0</h2>
                     <p>{t("aboutDescription")}</p>

@@ -1,0 +1,130 @@
+/* ############## */
+/* Reading and navigation. */
+/* Чтение и навигация. */
+/* ############## */
+
+.game-guide {
+    --guide-card: clamp(44px, 13vw, 68px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    min-width: 0;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+
+.game-guide :is(h2, p, figure) { margin: 0; }
+.game-guide section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.game-guide section + section { padding-top: 20px; border-top: 1px solid var(--seam); }
+.game-guide h2 { font-size: 1.2em; line-height: 1.25; scroll-margin-top: 20px; }
+.game-guide :is(summary, button, a) { min-height: 44px; padding: 10px 0; color: inherit; }
+.game-guide summary { cursor: pointer; font-weight: 600; }
+.game-guide details p { padding-bottom: 10px; }
+.game-guide button { border: 0; background: transparent; text-align: left; }
+.game-guide :is(button, a) { text-decoration: underline; text-underline-offset: .2em; text-decoration-color: var(--accent); }
+.game-guide :is(button, a):hover { text-decoration-thickness: 2px; }
+.game-guide :is(summary, h2, a):focus-visible,
+.game-guide .segments input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.game-guide .segments span { display: flex; align-items: center; justify-content: center; padding-inline: 5px; line-height: 1.2; }
+
+.guide-index, .guide-scores {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14em), 1fr));
+    column-gap: 18px;
+}
+
+.guide-index, .guide-links, .guide-rule > div, .guide-note, .game-guide figure { font-size: .9em; }
+.guide-links, .guide-rule > div { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.guide-links { justify-content: space-between; }
+.guide-rule small, .guide-note { color: color-mix(in srgb, var(--ink) 80%, var(--panel)); }
+.guide-rule small { font-size: .92em; }
+.guide-rule p { margin-top: 4px; }
+.game-guide .icon { width: 1.15em; height: 1.15em; flex: none; }
+.guide-note .icon { display: inline-block; vertical-align: -.2em; margin-right: .4em; }
+.guide-example, .guide-scores p { padding-inline-start: 12px; border-inline-start: 3px solid var(--accent); }
+.guide-scores { row-gap: 12px; }
+.guide-scores strong { display: block; color: var(--table-green); }
+.guide-scores p:last-child strong { color: var(--table-red); }
+
+/* ############## */
+/* Table and card examples. */
+/* Примеры стола и карт. */
+/* ############## */
+
+.game-guide figure { text-align: center; }
+.game-guide figcaption { margin-top: 10px; }
+.guide-table {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    justify-items: center;
+    gap: 10px;
+    max-width: 360px;
+    margin-inline: auto;
+    padding: 14px;
+    background: radial-gradient(ellipse, var(--felt-light), var(--felt-edge));
+    border: 1px solid var(--seam);
+    border-radius: 32px;
+    color: var(--table-text);
+}
+.guide-table span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--seam);
+    background: color-mix(in srgb, var(--table-text) 8%, transparent);
+}
+.guide-table .guide-dealer { grid-column: 1 / -1; border-color: var(--gold); }
+.guide-dealer .icon { color: var(--gold); }
+.guide-table[data-count="2"] span:last-child { grid-column: 1 / -1; }
+.guide-table[data-count="4"] span:nth-child(3) { grid-column: 1 / -1; grid-row: 3; }
+.guide-table:not([data-count="2"]) span:nth-child(2) { grid-area: 2 / 2; justify-self: end; }
+.guide-table:not([data-count="2"]) span:last-child { grid-area: 2 / 1; justify-self: start; }
+
+.guide-row, .guide-deal, .guide-transfers > div {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.game-guide .playing-card { width: var(--guide-card); }
+.game-guide .playing-card, .game-guide .card-back::after {
+    box-shadow: inset 0 1px 1px var(--bevel), 0 1px 1px var(--edge), 0 3px 5px #0002;
+}
+.guide-ranks > div, .guide-pairs > div, .guide-deal > div { display: grid; justify-items: center; gap: 6px; }
+.guide-ranks { display: grid; grid-template-columns: repeat(6, var(--guide-card)); }
+.guide-winner { border-radius: 5% / 3.57%; outline: 2px solid var(--accent); outline-offset: 2px; }
+.guide-pairs { gap: 16px 22px; }
+.guide-pairs .guide-row { gap: 4px; }
+.guide-pairs .playing-card, .guide-transfers .playing-card { width: 44px; }
+.guide-deal, .guide-transfers { gap: 16px 24px; }
+.guide-pile { display: flex; padding-block: 4px; }
+.guide-pile .card-back { width: 38px; }
+.guide-pile .card-back + .card-back { margin-left: -30px; }
+
+.guide-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1em;
+    padding: 12px 4px;
+    background: var(--track);
+    border-radius: 12px;
+    text-align: center;
+    font-size: calc(.875rem * var(--text-scale));
+}
+.guide-steps span { position: relative; }
+.guide-steps strong { display: block; font-size: 1.3em; }
+.guide-steps span + span::before { content: "→"; position: absolute; right: 100%; width: 1em; top: .2em; }
+.guide-transfers { margin-top: 14px; }
+
+@media (max-width: 590px) {
+    .guide-ranks { grid-template-columns: repeat(3, var(--guide-card)); }
+    .guide-steps strong { font-size: 1.1em; }
+    .guide-table { padding-inline: 8px; }
+    .guide-table span { padding-inline: 6px; }
+}

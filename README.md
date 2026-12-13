@@ -29,7 +29,9 @@ Run `npm ci` and `npm run web`, then open the local URL printed in the terminal.
 
 The table stays within the viewport in portrait and landscape. Setup, settings and results scroll inside their own panels. Player panels group the total score, round points, tricks and status. A gold card icon marks the dealer. The bidder’s panel shows points earned this round, the declared contract and the points still needed. A check mark indicates that the target has been reached. Bot activity appears above the acting player. Round results mark the dealer and show the contract outcome inside the contractor’s card. Trump appears next to the current trick. Turn, hand-review and talon actions appear next to the relevant cards. For a trick, select a card and confirm it above your hand. A warning label identifies active DangerZone. The cut panel shows separate jack and nine counts and the result, including any penalty and the new dealer. While a bot is cutting, its activity appears at its seat.
 
-Use ↑ and ↓ to move through the main menu and Enter to open the focused item. The **Keyboard** section lists contextual shortcuts. With letter shortcuts enabled, S opens settings and H opens the guide from the table. In your hand, Shift + ←/→ jumps to the first or last available card.
+Open **Game rules** in the main menu for an illustrated guide from the deal to victory on the barrel. Choose four, three or two players to see how the examples change. The choice applies only to the guide. A gear marks each house rule and its default setting.
+
+Use ↑ and ↓ to move through the main menu and Enter to open the focused item. The **Keyboard** section lists contextual shortcuts. With letter shortcuts enabled, S opens settings and H opens keyboard help from the table. In your hand, Shift + ←/→ jumps to the first or last available card.
 
 The browser saves appearance, language, speed and accessibility settings, along with the default player count and rules for new games. Language, appearance, speed and accessibility can change during play. Reset one category or all preferences. The shortcuts and their labels can be controlled separately. In Accessibility, Text size offers 100%, 115% and 130% without resizing the cards.
 
@@ -109,7 +111,8 @@ The CLI and browser use the same opponent profiles, strategies and rules engine.
 | v0.2.0 | Console Edition | CLI, Hot Seat multiplayer, English and Russian localization | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.2.0) |
 | v0.3.0 | Computer Opponents | Computer players, decision algorithms, strategies and difficulty levels | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.3.0) |
 | v0.4.0 | Browser Edition | React-based browser client and interactive game interface | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.4.0) |
-| v0.5.0 | Visual Design | Custom SVG cards and table visuals. Animation and audio are upcoming | In development |
+| v0.5.0 | Visual Design | Final card and table design, interface, accessibility, preferences, game history, illustrated guide and event support for future effects | Pending final checks |
+| v0.5.1 | Animations & Audio | Animate game actions and add sound effects | Next |
 | v0.6.0 | Multiplayer | Game server, online rooms and state synchronization | Planned |
 | v0.9.0 | Beta | Comprehensive testing, optimization and bug fixes | Planned |
 | v1.0.0 | Release | First stable public release | Planned |
@@ -189,7 +192,9 @@ npm run cli
 
 Стол помещается в экран в портретной и альбомной ориентации. Настройки, подготовка партии и итоги прокручиваются внутри своих окон. Общий счёт, очки раздачи, взятки и статус собраны в карточке игрока. Золотой значок карт отмечает сдающего. В карточке заказчика видны набранные за раздачу очки, размер заказа и сколько ещё нужно набрать. Галочка отмечает достижение цели. Действия ботов видны над соответствующими игроками. В итогах раздачи отмечен сдающий, а результат заказа показан в карточке заказчика. Козырь виден рядом с текущей взяткой. Действия начала партии, проверки руки и получения прикупа находятся в центре. Чтобы сыграть карту, выберите её и подтвердите ход кнопкой над рукой. Активный DangerZone отмечен предупреждающей плашкой. Панель снятия показывает отдельные счётчики валетов и девяток и результат, включая штраф и нового сдающего. Пока колоду снимает бот, над его местом виден статус действия.
 
-В главном меню ↑ и ↓ перемещают фокус, а Enter открывает выбранный пункт. Сочетания по контекстам перечислены в разделе **Клавиатура**. При включённых буквенных сочетаниях S открывает настройки, а H за столом открывает справку. В руке Shift + ←/→ переводит фокус к крайней доступной карте.
+В главном меню откройте **Правила игры**. Иллюстрированное руководство ведёт от раздачи до победы на бочке. Выберите игру вчетвером, втроём или вдвоём, чтобы увидеть примеры для своего стола. Выбор действует только в руководстве. Шестерёнка отмечает договорные правила и их стандартные значения.
+
+В главном меню ↑ и ↓ перемещают фокус, а Enter открывает выбранный пункт. Сочетания по контекстам перечислены в разделе **Клавиатура**. При включённых буквенных сочетаниях S открывает настройки, а H за столом открывает справку по клавиатуре. В руке Shift + ←/→ переводит фокус к крайней доступной карте.
 
 Браузер сохраняет оформление, язык, скорость, настройки доступности, число игроков по умолчанию и правила для новых партий. Язык, оформление, скорость и доступность можно менять во время игры. Есть сброс отдельного раздела и всех настроек. Буквенные сочетания и подписи на кнопках можно отключить отдельно. В «Доступности» можно выбрать размер текста 100%, 115% или 130%. Размер карт от него не зависит.
 
@@ -270,7 +275,8 @@ CLI и браузер используют общие профили, страт
 | v0.2.0 | Console Edition | CLI, локальная игра Hot Seat, русский и английский языки | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.2.0) |
 | v0.3.0 | Computer Opponents | Компьютерные соперники, алгоритмы принятия решений, стратегии и уровни сложности | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.3.0) |
 | v0.4.0 | Browser Edition | Браузерный клиент на React и интерактивный игровой интерфейс | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.4.0) |
-| v0.5.0 | Visual Design | Собственные SVG-карты и оформление стола. Анимации и звук предстоят | В разработке |
+| v0.5.0 | Visual Design | Завершение оформления карт и стола, интерфейса, доступности, настроек, истории и иллюстрированного руководства. Подготовка событий для игровых эффектов | Ожидает финальных проверок |
+| v0.5.1 | Animations & Audio | Анимации игровых действий и звуковое сопровождение | Следующий этап |
 | v0.6.0 | Multiplayer | Игровой сервер, сетевые комнаты и синхронизация состояния | Запланировано |
 | v0.9.0 | Beta | Комплексное тестирование, оптимизация и исправление ошибок | Запланировано |
 | v1.0.0 | Release | Первая стабильная публичная версия | Запланировано |

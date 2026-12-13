@@ -293,6 +293,59 @@ async function checkPreferences() {
     console.log("Preferences, keyboard guide and storage fallback OK");
 }
 
+async function checkGameGuide() {
+    const page = await browser.newPage({ viewport: { width: 320, height: 680 }, hasTouch: true });
+    const guide = page.locator(".game-guide");
+    const panel = page.locator(".setup-panel");
+
+    try {
+        await page.goto(base);
+        for (const language of ["en", "ru"]) {
+            const ru = language === "ru";
+            await page.locator(".menu-language select").selectOption(language);
+            await press(page.getByRole("button", { name: ru ? "Правила игры" : "Game rules", exact: true }));
+            await guide.waitFor();
+            assert.equal(await guide.locator("h2").count(), 15);
+            assert.equal(await guide.locator(".guide-rule").count(), 13);
+            assert(await guide.getByRole("radio", { name: ru ? "4 игрока" : "4 players" }).isChecked());
+            assert.equal(await guide.locator(".guide-table > span").count(), 4);
+            await checkWindowScroll(panel);
+
+            await guide.getByText(ru ? "3 игрока" : "3 players", { exact: true }).tap();
+            assert.equal(await guide.locator(".guide-table > span").count(), 3);
+            assert.equal(await guide.locator(".guide-pile").count(), 2);
+            await press(guide.getByRole("radio", { name: ru ? "3 игрока" : "3 players" }), "ArrowRight");
+            assert.equal(await guide.locator(".guide-table > span").count(), 2);
+            assert.equal(await guide.locator(".guide-pile").count(), 3);
+            assert.equal(await guide.locator(".guide-transfers .playing-card").count(), 1);
+            await press(guide.locator("#guide-contents"));
+            await press(guide.getByRole("button", { name: ru ? "Бочка и победа" : "The barrel and victory" }));
+            assert(await guide.locator("#guide-barrel:focus").isVisible());
+            await press(guide.locator(".guide-links button"));
+            assert(await guide.locator("#guide-contents:focus").isVisible());
+            assert.equal(await guide.locator("a").getAttribute("href"), "https://github.com/egsmrnv/thousand/blob/main/RULES.md");
+
+            await page.keyboard.press("s");
+            await selectCategory(page, ru ? "Доступность" : "Accessibility");
+            await option(page, ru ? "Крупный" : "Large");
+            await option(page, ru ? "Только мини" : "Full cards only");
+            await page.keyboard.press("Escape");
+            await checkCardFace(guide.locator(".guide-ranks .playing-card").first(), ru, "mixed");
+            for (const [width, height] of [[680, 320], [320, 680]]) {
+                await page.setViewportSize({ width, height });
+                await fit(page, "game guide", width);
+                assert(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
+            }
+            await page.keyboard.press("q");
+            await page.locator(".main-menu").waitFor();
+        }
+        await press(page.locator(".start-menu-button"));
+        assert(await page.getByRole("radio", { name: "4", exact: true }).isChecked());
+    } finally {
+        await page.close();
+    }
+}
+
 async function openSession({count, width, height, language, touch = false, danger, bluff = false, penalties = true, bananas, style, theme, speed}) {
     const ctx = await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch});
     await ctx.addInitScript(({language, style, theme, speed, count}) => {
@@ -989,6 +1042,7 @@ try {
         await run({count:4,width:1366,height:768,language:"en",speed:"fast",theme:"dark",style:"mixed",layout:"compact",danger:false,bananas:true});
     } else {
         await checkPreferences();
+        await checkGameGuide();
         await run({count:4,width:320,height:600,language:"ru",speed:"slow",theme:"light",style:"mixed",layout:"compact-table",danger:true,bananas:true,touch:true});
         await run({count:3,width:844,height:390,language:"en",speed:"normal",theme:"dark",style:"filled",layout:"compact",danger:true,bluff:true,penalties:false,bananas:false});
         const bluffSession = await openSession({count:3,width:844,height:480,language:"en",speed:"normal",theme:"dark",style:"filled",danger:false,bluff:true,bananas:false});

@@ -1,5 +1,6 @@
 import { GAME_PHASES } from "thousand-game";
 import type { GamePhase, GameRules } from "thousand-game";
+import { GUIDE_MESSAGES } from "./guide-messages.ts";
 
 // ##############
 // Browser localization.
@@ -64,10 +65,7 @@ export const MESSAGES = {
     currentScore: { ru: "Текущий счёт", en: "Current score" },
     scoreChange: { ru: "Изменение счёта", en: "Score change" },
     fullRules: { ru: "Полные правила на GitHub", en: "Full rules on GitHub" },
-    rulesIntro: { ru: "Тысяча — игра на двух, трёх или четырёх игроков. Цель — победить, выполнив заказ на бочке.", en: "Thousand is a game for two, three or four players. The goal is to win by fulfilling a contract on the barrel." },
-    rulesDeck: { ru: "Колода из 24 карт: 9, 10, J, Q, K, A каждой масти. Суммарная стоимость карт — 120 очков.", en: "A 24-card deck: 9, 10, J, Q, K, A of every suit. The cards are worth 120 points in total." },
-    rulesBidding: { ru: "Торги начинаются со 100. Победитель получает прикуп, передаёт карты соперникам и объявляет заказ.", en: "Bidding begins at 100. The winner takes the talon, transfers cards to opponents and declares a contract." },
-    rulesBarrel: { ru: "При 880 очках игрок попадает на бочку. Для победы нужно выиграть торги и выполнить заказ не менее 120 очков с учётом правил партии.", en: "At 880 points a player enters the barrel. To win, they must win the auction and fulfil a contract of at least 120 points under the game rules." },
+    ...GUIDE_MESSAGES,
     aboutDescription: { ru: "Независимый проект карточной игры с собственным движком на TypeScript, компьютерными соперниками и браузерным интерфейсом на React.", en: "An independent card game project with a custom TypeScript engine, computer opponents and a React browser interface." },
     localGame: { ru: "Локальная игра с компьютером", en: "Local game against computer opponents" },
     exit: { ru: "В меню", en: "Menu" },

@@ -1,0 +1,327 @@
+import { useState } from "react";
+import type { ReactElement, ReactNode } from "react";
+
+import { BARREL_SCORE, DEFAULT_GAME_RULES, MARRIAGE_ACE_POINTS, MARRIAGE_POINTS, MIN_HAND_POINTS, MIN_HAND_POINTS_TWO_PLAYERS, POINTS, RANKS, SUITS, WIN_SCORE } from "thousand-game";
+import type { Card } from "thousand-game";
+
+import { Icon, PlayingCard } from "../PlayingCard.tsx";
+import { CardBack } from "../components/CardComponents.tsx";
+import { toCardFace, toVisualSuit } from "../game/card-adapter.ts";
+import { DEFAULT_PLAYER_COUNT, TABLE_DISTRIBUTION } from "../game/types.ts";
+import type { GameSetup } from "../game/types.ts";
+import { RULE_OPTIONS } from "../i18n.ts";
+import type { MessageKey } from "../i18n.ts";
+import { useTranslation } from "../locale-context.ts";
+import { usePreferences } from "../preferences/context.ts";
+import "./guide.css";
+
+// ##############
+// Guide navigation.
+// Навигация по руководству.
+// ##############
+
+const CHAPTERS = {
+    players: "playerCount",
+    goal: "guideGoal",
+    deck: "guideDeck",
+    cut: "guideCut",
+    deal: "guideDeal",
+    redeal: "guideRedeal",
+    bidding: "phaseBidding",
+    exchange: "guideExchange",
+    contract: "guideOrder",
+    resignation: "guideResign",
+    tricks: "guideTricks",
+    marriages: "guideMarriages",
+    scoring: "guideScoring",
+    extras: "guideExtras",
+    barrel: "guideFinish"
+} as const satisfies Record<string, MessageKey>;
+
+function goToSection(id: string): void {
+    const target = document.getElementById(`guide-${id}`);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "start" });
+}
+
+function Chapter({ id, children }: { readonly id: keyof typeof CHAPTERS; readonly children: ReactNode }): ReactElement {
+    const { t } = useTranslation();
+
+    return (
+        <section>
+            <h2 id={`guide-${id}`} tabIndex={-1}>{t(CHAPTERS[id])}</h2>
+            {children}
+        </section>
+    );
+}
+
+function RuleNote({ rule, children }: { readonly rule: keyof typeof RULE_OPTIONS; readonly children?: ReactNode }): ReactElement {
+    const { language, t } = useTranslation();
+
+    return (
+        <div className="guide-rule">
+            <div>
+                <Icon name="settings"/>
+                <strong>{RULE_OPTIONS[rule].label[language]}</strong>
+                <small>{t(DEFAULT_GAME_RULES[rule] ? "guideOn" : "guideOff")}</small>
+            </div>
+            {children && <p>{children}</p>}
+        </div>
+    );
+}
+
+// ##############
+// Static illustrations.
+// Статические иллюстрации.
+// ##############
+
+type PlayerCount = GameSetup["playerCount"];
+
+function ExampleCard({ rank, suit, inHand = false }: Card & { readonly inHand?: boolean }): ReactElement {
+    const { language } = useTranslation();
+    const { preferences: { appearance, accessibility: { cardLayout } } } = usePreferences();
+
+    return <PlayingCard {...toCardFace({ rank, suit }, language)} style={appearance.style} compact={inHand ? cardLayout === "compact" : cardLayout !== "full"}/>;
+}
+
+function Players({ count, onChange }: { readonly count: PlayerCount; readonly onChange: (count: PlayerCount) => void }): ReactElement {
+    const { t } = useTranslation();
+    const modes = { 4: "guideFour", 3: "guideThree", 2: "guideTwo" } as const;
+
+    return (
+        <>
+            <div className="segments" role="radiogroup" aria-labelledby="guide-players">
+                {([4, 3, 2] as const).map(size => (
+                    <label key={size}>
+                        <input type="radio" name="guide-players" checked={count === size} onChange={() => onChange(size)}/>
+                        <span>{t(modes[size])}</span>
+                    </label>
+                ))}
+            </div>
+            <p className="guide-note">{t("guideMode")}</p>
+            <figure aria-live="polite">
+                <div className="guide-table" data-count={count} aria-hidden="true">
+                    <span className="guide-dealer"><Icon name="cards"/>{t("dealer")}</span>
+                    {Array.from({ length: count - 1 }, (_, index) => <span key={index}>{t("player", { number: index + 1 })}</span>)}
+                </div>
+                <figcaption>{t(count === 4 ? "guideSeatsFour" : count === 3 ? "guideSeatsThree" : "guideSeatsTwo")}</figcaption>
+            </figure>
+        </>
+    );
+}
+
+function Deal({ count }: { readonly count: PlayerCount }): ReactElement {
+    const { t } = useTranslation();
+    const { active, hand, talons, talonSize } = TABLE_DISTRIBUTION[count];
+
+    return (
+        <figure className="guide-deal" aria-label={t("tableDistribution")}>
+            <div>
+                <div className="guide-pile" aria-hidden="true">
+                    {Array.from({ length: hand }, (_, index) => <CardBack key={index}/>)}
+                </div>
+                <span>{t("guideHands")} · {active} × {hand}</span>
+            </div>
+            {Array.from({ length: talons }, (_, index) => (
+                <div key={index}>
+                    <div className="guide-pile" aria-hidden="true">
+                        {Array.from({ length: talonSize }, (_, card) => <CardBack key={card}/>)}
+                    </div>
+                    <span>{t("talon")} · {talonSize}</span>
+                </div>
+            ))}
+        </figure>
+    );
+}
+
+function Exchange({ count }: { readonly count: PlayerCount }): ReactElement {
+    const { t } = useTranslation();
+    const { hand, talonSize, active } = TABLE_DISTRIBUTION[count];
+
+    return (
+        <figure aria-label={t("guideFlow")}>
+            <div className="guide-steps">
+                <span><strong>{hand}</strong>{t("guideBefore")}</span>
+                <span><strong>{hand + talonSize}</strong>{t("guideTaken")}</span>
+                <span><strong>{hand + 1}</strong>{t("guideAfter")}</span>
+            </div>
+            <div className="guide-row guide-transfers">
+                {[SUITS.SPADES, SUITS.DIAMONDS].slice(0, active - 1).map((suit, index) => (
+                    <div key={suit}>
+                        <ExampleCard rank={RANKS.NINE} suit={suit} inHand/>
+                        <span aria-hidden="true">→</span>
+                        {t("guideTo", { number: index + 1 })}
+                    </div>
+                ))}
+            </div>
+        </figure>
+    );
+}
+
+function Marriages(): ReactElement {
+    const { t, language } = useTranslation();
+
+    return (
+        <>
+            <p>{t("guideMarriageText")}</p>
+            <figure className="guide-row guide-pairs" aria-label={t("guidePairs")}>
+                {Object.values(SUITS).map(suit => (
+                    <div key={suit}>
+                        <div className="guide-row">
+                            <ExampleCard suit={suit} rank={RANKS.KING} inHand/>
+                            <ExampleCard suit={suit} rank={RANKS.QUEEN} inHand/>
+                        </div>
+                        <span>{toVisualSuit(suit, language).name} <strong>+{MARRIAGE_POINTS[suit]}</strong></span>
+                    </div>
+                ))}
+            </figure>
+            <p>{t("guideNewTrump")}</p>
+            <RuleNote rule="requireTrickBeforeMarriage"/>
+            <figure>
+                <div className="guide-row">
+                    {Object.values(SUITS).map(suit => <ExampleCard key={suit} rank={RANKS.ACE} suit={suit} inHand/>)}
+                </div>
+                <figcaption>{t("guideAces", { bonus: MARRIAGE_ACE_POINTS })}</figcaption>
+            </figure>
+            <RuleNote rule="allowAceMarriage"/>
+        </>
+    );
+}
+
+// ##############
+// Rules for the selected table size.
+// Правила для выбранного состава стола.
+// ##############
+
+export function GameRules(): ReactElement {
+    const { t } = useTranslation();
+    const { preferences: { appearance, accessibility } } = usePreferences();
+    const [count, setCount] = useState<PlayerCount>(DEFAULT_PLAYER_COUNT);
+    const { hand, dealer, active } = TABLE_DISTRIBUTION[count];
+    const hearts = MARRIAGE_POINTS[SUITS.HEARTS];
+
+    return (
+        <article className="game-guide" data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-card-decorations={accessibility.showCardDecorations} data-card-back-pattern={appearance.showCardBackPattern}>
+            <nav aria-label={t("guideContents")}>
+                <details>
+                    <summary id="guide-contents">{t("guideContents")}</summary>
+                    <div className="guide-index">
+                        {Object.entries(CHAPTERS).map(([id, title]) => <button key={id} type="button" onClick={() => goToSection(id)}>{t(title)}</button>)}
+                    </div>
+                </details>
+            </nav>
+            <Chapter id="players">
+                <Players count={count} onChange={setCount}/>
+            </Chapter>
+            <Chapter id="goal">
+                <p>{t("guideGoalText")}</p>
+            </Chapter>
+            <Chapter id="deck">
+                <p>{t("guideRanks")}</p>
+                <figure>
+                    <div className="guide-row guide-ranks">
+                        {Object.values(RANKS).map(rank => (
+                            <div key={rank}>
+                                <ExampleCard rank={rank} suit={SUITS.HEARTS}/>
+                                <strong>{POINTS[rank]}</strong>
+                            </div>
+                        ))}
+                    </div>
+                    <figcaption>{t("guideRankCaption")}</figcaption>
+                </figure>
+            </Chapter>
+            <Chapter id="cut">
+                <p>{t("guideCutText")}</p>
+                <details>
+                    <summary>{t("guideCutAgain")}</summary>
+                    <p>{t("guideCutPenalty")}</p>
+                </details>
+            </Chapter>
+            <Chapter id="deal">
+                <p>{t("guideDealText")}</p>
+                <Deal count={count}/>
+                <p>{t(count === 2 ? "guideUnknown" : "guideKnown")}</p>
+            </Chapter>
+            <Chapter id="redeal">
+                <p className="guide-note"><Icon name="settings"/>{t("guideSettings")}</p>
+                <RuleNote rule="allowRedeal">{t("guideWeak", { min: count === 2 ? MIN_HAND_POINTS_TWO_PLAYERS : MIN_HAND_POINTS })}</RuleNote>
+                <p>{t("guideWeakTalon")}</p>
+                <RuleNote rule="enableBananas">{t("guideBananas")}</RuleNote>
+            </Chapter>
+            <Chapter id="bidding">
+                <p>{t("guideBid")}</p>
+                <p>{t("guideLimit", { bonus: hearts, limit: 120 + hearts })}</p>
+                <RuleNote rule="allowBidBluff">{t("guideBluff")}</RuleNote>
+            </Chapter>
+            <Chapter id="exchange">
+                <p>{t(count === 2 ? "guidePassTwo" : "guidePassThree")}</p>
+                <Exchange count={count}/>
+                <RuleNote rule="alwaysRevealTalon">{t("guideReveal")}</RuleNote>
+            </Chapter>
+            <Chapter id="contract">
+                <p>{t("guideOrderText")}</p>
+            </Chapter>
+            <Chapter id="resignation">
+                <p>{t("guideResignText")}</p>
+                <p className="guide-example">{t(count === 2 ? "guideResignTwo" : "guideResignMany")}</p>
+                {dealer && <p>{t("guideResignDealer")}</p>}
+            </Chapter>
+            <Chapter id="tricks">
+                <p>{t("guideTrickText")}</p>
+                <p>{t("guideTrickCount", { tricks: hand + 1, cards: active })}</p>
+                <p>{t("guideTrump")}</p>
+                <p>{t("guideFollow")}</p>
+                <figure>
+                    <div className="guide-row">
+                        <ExampleCard rank={RANKS.KING} suit={SUITS.CLUBS}/>
+                        <div className="guide-winner"><ExampleCard rank={RANKS.TEN} suit={SUITS.CLUBS}/></div>
+                        {count !== 2 && <ExampleCard rank={RANKS.NINE} suit={SUITS.CLUBS}/>}
+                    </div>
+                    <figcaption>{t(count === 2 ? "guideTrickTwo" : "guideTrickThree", { points: POINTS[RANKS.KING] + POINTS[RANKS.TEN] })}</figcaption>
+                </figure>
+                {count === 2 && <p>{t("guideLastTalon")}</p>}
+                <RuleNote rule="mustTrump"/>
+                <RuleNote rule="mustBeat"/>
+                <RuleNote rule="allowForeignTrumpLead">{t("guideForeign")}</RuleNote>
+            </Chapter>
+            <Chapter id="marriages">
+                <Marriages/>
+            </Chapter>
+            <Chapter id="scoring">
+                <p>{t("guideScoreText")}</p>
+                <div className="guide-scores">
+                    <p><span>{t("guideScoreExample", { points: 140 })}</span><strong>{t("contractDone")} · +110</strong></p>
+                    <p><span>{t("guideScoreExample", { points: 109 })}</span><strong>{t("contractFailed")} · −110</strong></p>
+                </div>
+                <p>{t("guideOthers")}</p>
+                <p>{t(dealer ? "guideDealerScore" : "guideDealerPlays")}</p>
+            </Chapter>
+            <Chapter id="extras">
+                <RuleNote rule="enablePenalties">{t("guidePenalties")}</RuleNote>
+                <RuleNote rule="enableBolts">{t("guideBolts")}</RuleNote>
+                <RuleNote rule="enableScoreReset">{t("guideReset")}</RuleNote>
+                <RuleNote rule="enableDangerZone">{t("guideDanger")}</RuleNote>
+            </Chapter>
+            <Chapter id="barrel">
+                <div className="guide-steps">
+                    <span><strong>0</strong>{t("guideStart")}</span>
+                    <span><strong>{BARREL_SCORE}</strong>{t("guideBarrel")}</span>
+                    <span><strong>{WIN_SCORE}</strong>{t("guideVictory")}</span>
+                </div>
+                <p>{t("guideEnter")}</p>
+                <p>{t("guideWin")}</p>
+                <p>{t("guideAttempts")}</p>
+                <p>{t("guideFrozen")}</p>
+                {dealer && <p>{t("guideDealerBarrel")}</p>}
+                <details>
+                    <summary>{t("guideDisplace")}</summary>
+                    <p>{t("guideTie")}</p>
+                </details>
+            </Chapter>
+            <div className="guide-links">
+                <button type="button" onClick={() => goToSection("contents")}>{t("guideTop")}</button>
+                <a href="https://github.com/egsmrnv/thousand/blob/main/RULES.md" target="_blank" rel="noopener noreferrer">{t("fullRules")}</a>
+            </div>
+        </article>
+    );
+}

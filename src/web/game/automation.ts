@@ -1,5 +1,9 @@
 import { GAME_PHASES } from "thousand-game";
 import type { GameController, GameUpdate, TableObservation } from "./types.ts";
+import { getAnimationDuration, getTrickAnimationUnits, scaleDuration } from "../timing.ts";
+import type { BotSpeed } from "../timing.ts";
+
+export type { BotSpeed } from "../timing.ts";
 
 // ##############
 // Automatic game actions.
@@ -13,13 +17,7 @@ export type AutomaticAction = "cut" | "deal" | "handReview" | "challenge" | "bid
 // Скорость игры.
 // ##############
 
-export type BotSpeed = "slow" | "normal" | "fast";
-
-const SPEED_MULTIPLIERS: Record<BotSpeed, number> = {
-    slow: 0.5,
-    normal: 1,
-    fast: 2
-};
+const TRICK_PRESENTATION_BUFFER = 400;
 
 const ACTION_DELAYS: Record<AutomaticAction, number> = {
     cut: 900,
@@ -119,7 +117,13 @@ export function getAutomaticDelay(action: AutomaticAction, observation: TableObs
     if (observation.lastPlayPenalized || observation.lastChallenge !== null || observation.lastMarriage !== null)
         delay = Math.max(delay, 1600);
 
-    const scaledDelay = Math.round(delay / SPEED_MULTIPLIERS[speed]);
+    if (action === "continueTrick" && observation.lastTrick !== null)
+    {
+        const units = getTrickAnimationUnits(observation.lastTrick.remainingTalon.length > 0);
+        delay = Math.max(delay, getAnimationDuration(units) + TRICK_PRESENTATION_BUFFER);
+    }
+
+    const scaledDelay = scaleDuration(delay, speed);
     if (observation.lastCut !== null && (action === "cut" || action === "deal"))
         return Math.max(scaledDelay, observation.lastCut.outcome === 2 ? 2400 : 1400);
 

@@ -68,7 +68,7 @@ export function TableCards({ observation, players, style, compact }: TableCardsP
             {showTrick && (<div className="trick-area">
                 <TrickControls observation={observation} players={players} style={style}/>
                 {displayedTrick.length > 0 && (
-                    <section className="trick-cards" aria-label={lastTrick === null ? t("currentTrick") : t("completedTrick")}>
+                    <section className="trick-cards" aria-label={lastTrick === null ? t("currentTrick") : t("completedTrick")} data-completed-trick={lastTrick !== null || undefined}>
                         {displayedTrick.map(play => (
                             <div className="trick-card" key={getCardId(play.card)} data-player-id={play.playerId} data-card-id={getCardId(play.card)} data-winner={lastTrick?.winnerId === play.playerId}>
                                 <PlayingCard {...toCardFace(play.card, language)} style={style} compact={compact}/>
@@ -79,7 +79,7 @@ export function TableCards({ observation, players, style, compact }: TableCardsP
                 )}
             </div>)}
 
-            {lastTrick !== null && lastTrick.remainingTalon.length > 0 && (<TalonPile count={lastTrick.remainingTalon.length} cards={lastTrick.remainingTalon} label={t("remainingTalon")} style={style} compact={compact}/>)}
+            {lastTrick !== null && lastTrick.remainingTalon.length > 0 && (<TalonPile count={lastTrick.remainingTalon.length} cards={lastTrick.remainingTalon} label={t("remainingTalon")} style={style} compact={compact} remaining/>)}
         </section>
     );
 }

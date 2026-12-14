@@ -356,17 +356,33 @@ async function openSession({count, width, height, language, touch = false, dange
         Math.random = () => next() / 2 ** 32;
         Object.defineProperty(Crypto.prototype, "getRandomValues", { value(array) { for(let i=0;i<array.length;i++) array[i]=next(); return array; } });
         const animate = Element.prototype.animate;
-        const cardPlay = { plays: [], holdHuman: false };
+        const cardPlay = { plays: [], collections: [], holdHuman: false };
         window.cardPlayCheck = cardPlay;
         Element.prototype.animate = function (...args) {
             const animation = animate.apply(this, args);
-            if (this.classList.contains("card-play-effect")) {
+            if (this.classList.contains("card-motion")) {
                 const playerId = this.dataset.playerId;
-                cardPlay.plays.push({ playerId, completed: document.querySelector('.trick-card[data-winner="true"]') !== null });
-                if (cardPlay.holdHuman && playerId === "0") {
+                const key = this.dataset.cardEffect;
+                const batch = key.slice(0, key.lastIndexOf(":"));
+                const talon = document.querySelector("[data-remaining-talon]");
+                const play = this.classList.contains("card-play-effect");
+                const duration = animation.effect.getTiming().duration;
+                if (play)
+                    cardPlay.plays.push({ playerId, batch, duration, completed: document.querySelector("[data-completed-trick]") !== null, talonHidden: talon?.hasAttribute("data-card-collection-hidden") });
+                else {
+                    const kind = talon?.getAttribute("data-card-collection-hidden") === key ? "talon" : "trick";
+                    cardPlay.collections.push({ kind, batch, key, playerId, duration, talonHidden: talon?.hasAttribute("data-card-collection-hidden") });
+                }
+
+                if (play && cardPlay.holdHuman && playerId === "0") {
                     cardPlay.holdHuman = false;
                     animation.pause();
                     animation.currentTime = 0;
+                } else {
+                    // Keep the visual phases aligned with Playwright's virtual timers.
+                    setTimeout(() => {
+                        if (animation.playState !== "idle" && animation.playState !== "finished") animation.finish();
+                    }, duration);
                 }
             }
             return animation;
@@ -803,7 +819,7 @@ async function run(config) {
                         assert.equal(await humanEffects(), effectsBefore + 1);
                     if (mode === "full" && count === 2) {
                         await confirmKeyboardExit(page,true);
-                        assert.equal(await page.locator(".card-play-effect, [data-card-play-hidden]").count(),0);
+                        assert.equal(await page.locator(".card-motion, [data-card-play-hidden], [data-card-collection-hidden]").count(),0);
                         await press(page.getByRole("button",{name:/^(Продолжить партию|Continue game)$/}));
                         assert.equal(await humanEffects(),effectsBefore + 1);
                         assert.equal(await page.locator('.card-play-effect[data-player-id="0"], .trick-card[data-player-id="0"] [data-card-play-hidden]').count(),0);
@@ -819,7 +835,7 @@ async function run(config) {
                     await page.keyboard.press(await marriage.count() ? "m" : "Enter");
                     if (checkReduced) {
                         assert.equal(await humanEffects(),effectsBefore);
-                        assert.equal(await page.locator(".card-play-effect, [data-card-play-hidden]").count(),0);
+                        assert.equal(await page.locator(".card-motion, [data-card-play-hidden], [data-card-collection-hidden]").count(),0);
                         await page.emulateMedia({reducedMotion:"no-preference"});
                         checkedReducedPlay = true;
                     }
@@ -1059,9 +1075,26 @@ async function run(config) {
         assert(preferencesVerified);
         assert(checkedPause);
         if (mode === "full") {
-            const plays = await page.evaluate(() => window.cardPlayCheck.plays);
+            const { plays, collections } = await page.evaluate(() => window.cardPlayCheck);
             assert(plays.some(play => play.playerId !== "0"));
             assert(plays.some(play => play.completed));
+            const trick = collections.find(effect => effect.kind === "trick");
+            assert(trick);
+            assert.equal(collections.filter(effect => effect.key === trick.key).length, Math.min(count, 3));
+            const flight = plays.find(play => play.batch === trick.batch);
+            assert(flight?.completed);
+            assert.equal(flight.duration, trick.duration);
+            if (count === 2) {
+                const talon = collections.find(effect => effect.kind === "talon");
+                assert(talon);
+                const trick = collections.find(effect => effect.kind === "trick" && effect.batch === talon.batch);
+                assert(trick);
+                assert(collections.indexOf(trick) < collections.indexOf(talon));
+                assert.equal(trick.playerId, talon.playerId);
+                assert.equal(collections.filter(effect => effect.key === talon.key).length, 2);
+                assert.equal(trick.talonHidden, true);
+                assert.equal(plays.find(play => play.batch === talon.batch)?.talonHidden, true);
+            }
             assert(checkedReducedPlay);
             if (allowMarriageHighlights) assert(checkedMarriageHighlight);
             assert(finished);

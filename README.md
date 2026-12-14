@@ -35,7 +35,7 @@ Use ↑ and ↓ to move through the main menu and Enter to open the focused item
 
 The browser saves appearance, language, speed and accessibility settings, along with the default player count and rules for new games. Language, appearance, speed and accessibility can change during play. Reset one category or all preferences. The shortcuts and their labels can be controlled separately. In Accessibility, Text size offers 100%, 115% and 130% without resizing the cards.
 
-The main menu offers **Continue game** while the current page holds an unfinished session. **Game history** stores completed matches in the browser, including scores and public round results. The active session and the full game state live in memory on the device. On a confirmed play, the card moves from the player's hand to its place in the trick. Motion follows the game speed and is skipped when reduced motion is enabled in the game or on the device. [Architecture and trust boundaries](./SCHEME.md)
+The main menu offers **Continue game** while the current page holds an unfinished session. **Game history** stores completed matches in the browser, including scores and public round results. The active session and the full game state live in memory on the device. Played cards move to the table, then the winner collects the completed trick. On the last trick with two players, the remaining talon is revealed and moves to the same winner. Game speed scales the motion. Reduced motion in the game or on the device skips the movement and keeps time to read the result. [Architecture and trust boundaries](./SCHEME.md)
 
 The table and the [card studio](./tools/card-studio) share [PlayingCard](./src/web/PlayingCard.tsx), the custom suit icons and Outfit. Appearance offers mixed, outline-only and filled-only suits. Card faces and backs pick up a subtle tint from the felt. The card back pattern is on by default and follows the deck theme. Turn it off for plain backs. Accessibility offers full cards, mini cards on the table with full cards in hand, or mini cards everywhere. Turning off Card decorations hides the large suits on full cards and dims the inverted rank and suit to 20% opacity. Run `npm run web:studio` to preview 24-, 36- and 52-card decks, custom ranks and suits. See [card design principles](./tools/card-studio/README.md).
 
@@ -112,7 +112,7 @@ The CLI and browser use the same opponent profiles, strategies and rules engine.
 | v0.3.0 | Computer Opponents | Computer players, decision algorithms, strategies and difficulty levels | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.3.0) |
 | v0.4.0 | Browser Edition | React-based browser client and interactive game interface | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.4.0) |
 | v0.5.0 | Visual Design | Final card and table design, interface, accessibility, preferences, game history, illustrated guide and event support for future effects | Pending final checks |
-| v0.5.1 | Animations & Audio | Animate game actions and add sound effects | In progress. Confirmed card plays animate |
+| v0.5.1 | Animations & Audio | Animate game actions and add sound effects | In progress. Card plays and trick collection animate |
 | v0.6.0 | Multiplayer | Game server, online rooms and state synchronization | Planned |
 | v0.9.0 | Beta | Comprehensive testing, optimization and bug fixes | Planned |
 | v1.0.0 | Release | First stable public release | Planned |
@@ -198,7 +198,7 @@ npm run cli
 
 Браузер сохраняет оформление, язык, скорость, настройки доступности, число игроков по умолчанию и правила для новых партий. Язык, оформление, скорость и доступность можно менять во время игры. Есть сброс отдельного раздела и всех настроек. Буквенные сочетания и подписи на кнопках можно отключить отдельно. В «Доступности» можно выбрать размер текста 100%, 115% или 130%. Размер карт от него не зависит.
 
-Пункт **Продолжить партию** доступен, пока открытая страница хранит незавершённую сессию. **История игр** сохраняет в браузере итоги завершённых партий, включая счёт и публичные результаты раздач. Активная сессия и полное состояние игры живут в памяти на устройстве. При подтверждённом ходе карта перемещается из руки игрока на своё место во взятке. Длительность зависит от скорости игры. Если в игре или на устройстве включено уменьшенное движение, карта сразу появляется во взятке. [Архитектура и границы доверия](./SCHEME.md)
+Пункт **Продолжить партию** доступен, пока открытая страница хранит незавершённую сессию. **История игр** сохраняет в браузере итоги завершённых партий, включая счёт и публичные результаты раздач. Активная сессия и полное состояние игры живут в памяти на устройстве. Сыгранные карты перемещаются на стол, а завершённая взятка собирается у победителя. После последней взятки вдвоём открывается остаток прикупа и перемещается к тому же игроку. Длительность зависит от скорости игры. Уменьшенное движение в игре или на устройстве отключает перелёты и сохраняет время на просмотр результата. [Архитектура и границы доверия](./SCHEME.md)
 
 Игровой стол и [конструктор карт](./tools/card-studio) используют общий [PlayingCard](./src/web/PlayingCard.tsx), авторские SVG-масти и шрифт Outfit. В «Оформлении» можно выбрать смешанные масти, только обводку или только заливку. Лицевые стороны карт и рубашки слегка тонируются в цвет сукна. «Паттерн на рубашке» включён по умолчанию и меняет цвет по теме колоды. Отключите его для однотонных рубашек. В «Доступности» выбирается формат карт — везде обычные, мини на столе и обычные в руке или везде мини. Если отключить «Декоративные элементы», крупные масти на обычных картах скроются, а непрозрачность перевёрнутых ранга и масти снизится до 20%. Команда `npm run web:studio` запускает конструктор с колодами на 24, 36 и 52 карты и произвольными рангами и мастями. Подробнее о [дизайне карт](./tools/card-studio/README.md).
 
@@ -276,7 +276,7 @@ CLI и браузер используют общие профили, страт
 | v0.3.0 | Computer Opponents | Компьютерные соперники, алгоритмы принятия решений, стратегии и уровни сложности | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.3.0) |
 | v0.4.0 | Browser Edition | Браузерный клиент на React и интерактивный игровой интерфейс | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.4.0) |
 | v0.5.0 | Visual Design | Завершение оформления карт и стола, интерфейса, доступности, настроек, истории и иллюстрированного руководства. Подготовка событий для игровых эффектов | Ожидает финальных проверок |
-| v0.5.1 | Animations & Audio | Анимации игровых действий и звуковое сопровождение | В работе. Добавлено движение сыгранной карты |
+| v0.5.1 | Animations & Audio | Анимации игровых действий и звуковое сопровождение | В работе. Добавлены перелёт карты и сбор взятки |
 | v0.6.0 | Multiplayer | Игровой сервер, сетевые комнаты и синхронизация состояния | Запланировано |
 | v0.9.0 | Beta | Комплексное тестирование, оптимизация и исправление ошибок | Запланировано |
 | v1.0.0 | Release | Первая стабильная публичная версия | Запланировано |

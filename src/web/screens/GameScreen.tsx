@@ -5,7 +5,7 @@ import { GAME_PHASES, MIN_TALON_POINTS, getCardId, getCardsPoints, getHandRedeal
 import type { Card, CardTransfer } from "thousand-game";
 
 import { GameTable } from "../GameTable.tsx";
-import { useCardPlayAnimation } from "../animations/useCardPlayAnimation.ts";
+import { useCardAnimations } from "../animations/useCardAnimations.ts";
 import { useGame } from "../game/useGame.ts";
 import { getAutomaticPlayerId } from "../game/automation.ts";
 
@@ -66,8 +66,8 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     const [preferencesOpen, setPreferencesOpen] = useState(false);
     const tableRef = useRef<HTMLElement>(null);
     const paused = historyOpen || preferencesOpen;
-    const { capturePlay, showPlay, cancelPlay } = useCardPlayAnimation(tableRef, controller.sessionId, controller.humanPlayerId, paused);
-    const game = useGame(controller, gameplay.botSpeed, paused, capturePlay);
+    const { captureEvents, showEffects, cancelEffects } = useCardAnimations(tableRef, controller.sessionId, controller.humanPlayerId, paused);
+    const game = useGame(controller, gameplay.botSpeed, paused, captureEvents);
     const { observation, error, automaticAction } = game;
     const [cutCount, setCutCount] = useState(12);
     const [selection, setSelection] = useState<CardSelection | null>(null);
@@ -131,10 +131,10 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
 
     useLayoutEffect(() => {
         if (error === null)
-            showPlay(observation.dealAttempt);
+            showEffects(observation.dealAttempt);
         else
-            cancelPlay();
-    }, [observation, error, showPlay, cancelPlay]);
+            cancelEffects();
+    }, [observation, error, showEffects, cancelEffects]);
 
     // ##############
     // Automatic action presentation.

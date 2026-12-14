@@ -1018,8 +1018,9 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     pointer-events: none;
 }
 
-.card-play-effect { position: absolute; transform-origin: top left; }
+.card-motion { position: absolute; transform-origin: top left; }
 .trick-cards [data-card-play-hidden] { opacity: 0; }
+.table-center [data-card-collection-hidden] { visibility: hidden; }
 
 /* ############## */
 /* Compact table layout. */
@@ -1286,7 +1287,7 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 /* Завершённая взятка. */
 /* ############## */
 
-:is(.trick-card, .card-play-effect)[data-winner="true"] .playing-card {
+:is(.trick-card, .card-motion)[data-winner="true"] .playing-card {
     outline: 2px solid var(--highlight);
     outline-offset: 3px;
 

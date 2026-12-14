@@ -8,6 +8,7 @@ import { createGameController } from "../src/web/game/controller.ts";
 import { createGameEventDelivery } from "../src/web/game/events.ts";
 
 import { getAutomaticAction, getAutomaticDelay, getAutomaticPlayerId, runAutomaticAction } from "../src/web/game/automation.ts";
+import { getAnimationDuration, getTrickAnimationUnits, scaleDuration } from "../src/web/timing.ts";
 
 import { getGameStatistics } from "../src/web/game/results-model.ts";
 import { DEFAULT_PLAYER_COUNT, TABLE_DISTRIBUTION } from "../src/web/game/types.ts";
@@ -1065,6 +1066,7 @@ for (const playerCount of [2, 3, 4]) {
             }
 
             assert.deepEqual(played.card, finished.cards.at(-1).card);
+            assert.equal(getAutomaticDelay("continueTrick", update.observation), finished.remainingTalon.length === 0 ? 1600 : 2500);
             assert.deepEqual(trick, { kind: "trickCompleted", winnerId: finished.winnerId, trumpSuit: finished.trumpSuit, cards: finished.cards, points: getCardsPoints(finished.cards.map(({ card }) => card)) });
             if (finished.remainingTalon.length === 0)
                 assert.equal(update.batch.events.length, 2);
@@ -2104,6 +2106,19 @@ test("Fast game speed halves automatic delays", () => {
 
     assert.equal(getAutomaticDelay("play", observation, "fast"), 425);
     assert.equal(getAutomaticDelay("continueTrick", observation, "fast"), 800);
+});
+
+test("Card effects and automatic waits share the game speed scale", () => {
+    for (const [speed, unit, playDelay, reviewDelay] of [["slow", 600, 1700, 5000], ["normal", 300, 850, 2500], ["fast", 150, 425, 1250]])
+    {
+        assert.equal(scaleDuration(850, speed), playDelay);
+        assert.equal(getAnimationDuration(1, speed), unit);
+        assert.equal(getAnimationDuration(getTrickAnimationUnits(false), speed), 4 * unit);
+        assert.equal(getAnimationDuration(getTrickAnimationUnits(true), speed), 7 * unit);
+
+        const observation = { ...createController().getObservation(), lastTrick: { remainingTalon: [{ suit: SUITS.SPADES, rank: RANKS.ACE }] } };
+        assert.equal(getAutomaticDelay("continueTrick", observation, speed), reviewDelay);
+    }
 });
 
 test("Game speed affects important event delays", () => {

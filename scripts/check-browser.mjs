@@ -48,6 +48,7 @@ async function checkTableComposition(page, width, height, count) {
     assert.equal(await dealer.count(), 1);
     assert.equal(await dealer.getAttribute("data-active"), String(count !== 4));
     assert.match(await dealer.locator(".dealer-indicator").getAttribute("aria-label"), /^(Dealer|Сдающий)$/);
+    await checkGameIcon(dealer.locator(".dealer-indicator .icon"), "gameDealer", "0 0 31.81 27.82");
     const scoreSizes = await seats.first().evaluate(seat => [
         parseFloat(getComputedStyle(seat.querySelector(".seat-score")).fontSize),
         parseFloat(getComputedStyle(seat.querySelector(".seat-round")).fontSize)
@@ -120,7 +121,10 @@ async function checkMarriageHighlights(hand) {
         assert.equal(card.badge,paired,card.label);
         assert.equal(card.glowing,paired || (card.talon && !card.assigned),card.label);
     }
-    return cards.some(card=>card.marked);
+    const hasMarriage = cards.some(card=>card.marked);
+    if (hasMarriage)
+        await checkGameIcon(hand.locator(".hand-marriage .icon").first(), "gameMarriage", "0 0 37.22 27.82");
+    return hasMarriage;
 }
 
 function checkSuitIcon(href, style) {
@@ -129,6 +133,13 @@ function checkSuitIcon(href, style) {
     const [, rendered, suit] = match;
     const expected = style === "mixed" ? (suit === "spade" || suit === "heart" ? "filled" : "outline") : style;
     assert.equal(rendered,expected);
+}
+
+async function checkGameIcon(icon, name, viewBox) {
+    const href = await icon.locator("use").getAttribute("href");
+    assert(href.endsWith(`/assets/game-icons.svg#${name}`));
+    assert.equal(await icon.getAttribute("viewBox"), viewBox);
+    assert.equal(await icon.getAttribute("preserveAspectRatio"), "xMidYMid meet");
 }
 
 const cardLayoutLabels = {
@@ -326,6 +337,7 @@ async function checkGameGuide() {
             assert.equal(await guide.locator(".guide-rule").count(), 13);
             assert(await guide.getByRole("radio", { name: ru ? "4 игрока" : "4 players" }).isChecked());
             assert.equal(await guide.locator(".guide-table > span").count(), 4);
+            await checkGameIcon(guide.locator(".guide-dealer .icon"), "gameDealer", "0 0 31.81 27.82");
             await checkWindowScroll(panel);
 
             await guide.getByText(ru ? "3 игрока" : "3 players", { exact: true }).tap();
@@ -832,6 +844,8 @@ async function run(config) {
                 await checkWindowScroll(page.locator(".round-controls"),false);
                 if (mode === "smoke" && observedCardAction && preferencesVerified) break;
                 if (!checkedScore) {
+                    await checkGameIcon(page.locator(".round-controls .dealer-indicator .icon"), "gameDealer", "0 0 31.81 27.82");
+                    await checkGameIcon(page.locator(".round-controls .initiative-indicator .icon"), "gameContractor", "0 0 27.82 27.82");
                     const actual = page.locator(".round-controls .score-actual");
                     const exact = await actual.allTextContents();
                     assert.equal(exact.length,count);
@@ -877,7 +891,7 @@ async function run(config) {
                     assert.equal(await page.locator(".initiative-indicator").count(), 1);
                     assert.equal(await initiative.locator(".initiative-indicator").count(), 1);
                     assert.match(await initiative.locator(".initiative-indicator").getAttribute("aria-label"), /^(Trick initiative|Игровая инициатива)$/);
-                    assert.match(await initiative.locator(".initiative-indicator use").getAttribute("href"), /#outline-target$/);
+                    await checkGameIcon(initiative.locator(".initiative-indicator .icon"), "gameContractor", "0 0 27.82 27.82");
                     const current = page.locator('.player-seat[data-current="true"] .seat-info');
                     assert.notEqual(await current.evaluate(el => getComputedStyle(el).boxShadow), "none");
                     const [points, amount] = (await progress.locator("strong").innerText()).split(" / ").map(Number);
@@ -1147,6 +1161,7 @@ async function run(config) {
                     const handLabels = await talon.evaluateAll(cards => cards.map(card => card.getAttribute("aria-label")).sort());
                     const talonLabels = await exchange.locator(".talon-cards .playing-card").evaluateAll(cards => cards.map(card => card.getAttribute("aria-label")).sort());
                     assert.equal(await talon.locator(".hand-talon").count(),count === 2 ? 2 : 3);
+                    assert.match(await talon.locator(".hand-talon .icon use").first().getAttribute("href"), /\/assets\/tabler\.svg#outline-cards$/);
                     assert.deepEqual(handLabels,talonLabels);
                     if (await redeal.count()) {
                         assert.match(await redeal.getAttribute("class"),/primary-table-action/);
@@ -1392,6 +1407,7 @@ try {
         studio.on("pageerror",err=>studioErrors.push(err.message));
         await studio.goto(studioUrl);
         await studio.locator(".playing-card").first().waitFor();
+        assert.match(await studio.locator(".brand .icon use").getAttribute("href"), /\/assets\/tabler\.svg#outline-cards$/);
         await checkCardFace(studio.locator(".in-hand .playing-card").first(),false,"mixed");
         for (const group of await studio.locator('.deck-suit[data-compact="true"]').all())
             await checkCardFace(group.locator(".playing-card").first(),true,"mixed");

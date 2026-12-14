@@ -50,8 +50,8 @@ function PlayerScore({ score, player, observation }: PlayerScoreProps): ReactEle
             <header className="player-result-header">
                 <div className="seat-avatar">
                     <span aria-hidden="true">{player.symbol}</span>
-                    {player.isDealer && (<span className="dealer-indicator" role="img" aria-label={t("dealer")} title={t("dealer")}><Icon name="cards"/></span>)}
-                    {player.isContractor && (<span className="initiative-indicator" role="img" aria-label={t("contractor")} title={t("contractor")}><Icon name="target"/></span>)}
+                    {player.isDealer && (<span className="dealer-indicator" role="img" aria-label={t("dealer")} title={t("dealer")}><Icon name="gameDealer"/></span>)}
+                    {player.isContractor && (<span className="initiative-indicator" role="img" aria-label={t("contractor")} title={t("contractor")}><Icon name="gameContractor"/></span>)}
                 </div>
 
                 <div className="player-result-name">

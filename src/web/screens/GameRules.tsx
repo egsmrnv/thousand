@@ -101,7 +101,7 @@ function Players({ count, onChange }: { readonly count: PlayerCount; readonly on
             <p className="guide-note">{t("guideMode")}</p>
             <figure aria-live="polite">
                 <div className="guide-table" data-count={count} aria-hidden="true">
-                    <span className="guide-dealer"><Icon name="cards"/>{t("dealer")}</span>
+                    <span className="guide-dealer"><Icon name="gameDealer"/>{t("dealer")}</span>
                     {Array.from({ length: count - 1 }, (_, index) => <span key={index}>{t("player", { number: index + 1 })}</span>)}
                 </div>
                 <figcaption>{t(count === 4 ? "guideSeatsFour" : count === 3 ? "guideSeatsThree" : "guideSeatsTwo")}</figcaption>

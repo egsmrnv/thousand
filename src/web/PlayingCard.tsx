@@ -4,7 +4,15 @@ import "./playing-card.css";
 export type CardStyle = "mixed" | "outline" | "filled";
 export type SuitIcon = "spade" | "heart" | "diamonds" | "clubs";
 type SuitStyle = Exclude<CardStyle, "mixed">;
-type IconName = SuitIcon | "cards" | "sun" | "moon" | "plus" | "chevron-down" | "settings" | "x" | "target" | "rings";
+
+const GAME_ICON_SIZES = {
+    gameContractor: [27.82, 27.82],
+    gameDealer: [31.81, 27.82],
+    gameMarriage: [37.22, 27.82]
+} as const;
+
+type GameIconName = keyof typeof GAME_ICON_SIZES;
+type IconName = SuitIcon | GameIconName | "cards" | "sun" | "moon" | "plus" | "chevron-down" | "settings" | "x";
 
 export interface VisualSuit {
     name: string;
@@ -28,6 +36,10 @@ function isSuitIcon(name: IconName): name is SuitIcon {
     return Object.hasOwn(suits, name);
 }
 
+function isGameIcon(name: IconName): name is GameIconName {
+    return Object.hasOwn(GAME_ICON_SIZES, name);
+}
+
 function getSuitStyle(style: CardStyle, icon?: SuitIcon): SuitStyle {
     if (style !== "mixed")
         return style;
@@ -40,12 +52,13 @@ function suitPath(name: SuitIcon, style: SuitStyle): string {
 }
 
 export function Icon({ name, style = "mixed" }: { name: IconName; style?: CardStyle }): ReactElement {
+    const gameIcon = isGameIcon(name);
     const suitIcon = isSuitIcon(name);
-    const size = suitIcon ? 28 : 24;
-    const href = suitIcon ? suitPath(name, getSuitStyle(style, name)) : `${import.meta.env.BASE_URL}assets/tabler.svg#${getSuitStyle(style)}-${name}`;
+    const [width, height] = gameIcon ? GAME_ICON_SIZES[name] : suitIcon ? [28, 28] : [24, 24];
+    const href = gameIcon ? `${import.meta.env.BASE_URL}assets/game-icons.svg#${name}` : suitIcon ? suitPath(name, getSuitStyle(style, name)) : `${import.meta.env.BASE_URL}assets/tabler.svg#${getSuitStyle(style)}-${name}`;
 
-    return <svg className="icon" aria-hidden="true" viewBox={`0 0 ${size} ${size}`}>
-        <use href={href} width={size} height={size}/>
+    return <svg className="icon" aria-hidden="true" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet">
+        <use href={href} width={width} height={height}/>
     </svg>;
 }
 

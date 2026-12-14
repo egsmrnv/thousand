@@ -43,7 +43,7 @@ export function PlayerSeat({ player, activity, awaitingCard, onReceiveCard, onUn
                             <span aria-hidden="true">{player.symbol}</span>
                             {player.isDealer && (<span className="dealer-indicator" role="img" aria-label={t("dealer")} title={t("dealer")}><Icon name="gameDealer"/></span>)}
                             {player.hasInitiative && (<span className="initiative-indicator" role="img" aria-label={t("trickInitiative")} title={t("trickInitiative")}><Icon name="gameContractor"/></span>)}
-                            {player.isHighestBidder && (<span className="bid-leader-indicator" role="img" aria-label={t("leadingBidder")} title={t("leadingBidder")}><Icon name="gameBidLeader"/></span>)}
+                            {player.isHighestBidder && (<span className="bid-leader-indicator" role="img" aria-label={t("leadingBidder")} title={t("leadingBidder")}><Icon name="gameBidLeader2"/></span>)}
                         </div>
                         <div className="seat-details">
                             <strong>{player.name}</strong>

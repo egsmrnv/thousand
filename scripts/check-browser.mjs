@@ -800,7 +800,7 @@ async function run(config) {
                 const leader = page.locator('.player-seat[data-bidder="true"] .bid-leader-indicator');
                 assert.equal(await page.locator(".bid-leader-indicator").count(),1);
                 assert.equal(await leader.getAttribute("title"),await leader.getAttribute("aria-label"));
-                await checkGameIcon(leader.locator(".icon"), "gameBidLeader", "0 0 22.95 27.82");
+                await checkGameIcon(leader.locator(".icon"), "gameBidLeader2", "0 0 39.75 27.82");
                 checkedBidLeader = true;
             }
             const contractFrames = await page.locator(".seat-contract[data-progress-preview]").evaluateAll(contracts => contracts.map(contract => ({

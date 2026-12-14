@@ -212,7 +212,22 @@ async function checkPreferences() {
         await option(page,"Только мини");
         await fit(page,"card layout preferences",320);
         await page.screenshot({path:`${root}/card-layout-settings.png`});
-        await press(panel.getByRole("checkbox",{name:"Уменьшить анимацию"}),"Space");
+        const motion = panel.getByRole("group",{name:"Уменьшение движения"});
+        const uiDuration = () => start.evaluate(el=>parseFloat(getComputedStyle(el).transitionDuration));
+        assert(await motion.getByRole("radio",{name:"Выкл.",exact:true}).isChecked());
+        await option(page,"Только игровые анимации");
+        assert.equal(await page.locator("html").getAttribute("data-reduced-motion"),"game");
+        assert(await uiDuration() > 0);
+        await page.waitForFunction(() => JSON.parse(localStorage.getItem("thousand.preferences"))?.preferences?.accessibility?.reducedMotion === "game");
+        await page.emulateMedia({reducedMotion:"reduce"});
+        await page.locator('html[data-reduced-motion="all"]').waitFor({state:"attached"});
+        assert.equal(await uiDuration(),0);
+        assert(await motion.getByRole("radio",{name:"Только игровые анимации",exact:true}).isChecked());
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("thousand.preferences")).preferences.accessibility.reducedMotion),"game");
+        await page.emulateMedia({reducedMotion:"no-preference"});
+        await page.locator('html[data-reduced-motion="game"]').waitFor({state:"attached"});
+        assert(await uiDuration() > 0);
+        await option(page,"Все анимации");
         await press(panel.getByRole("checkbox",{name:"Буквенные горячие клавиши"}),"Space");
         await page.keyboard.press("Escape");
         await start.focus();
@@ -232,12 +247,14 @@ async function checkPreferences() {
         assert.equal(await marriageHighlights.isChecked(),false);
         await press(marriageHighlights,"Space");
         await selectCategory(page,"Доступность");
+        assert(await motion.getByRole("radio",{name:"Все анимации",exact:true}).isChecked());
         assert.equal(await decorations.isChecked(),false);
         assert(await panel.getByRole("radio",{name:"Только мини",exact:true}).isChecked());
         await panel.getByRole("button",{name:"Сбросить раздел",exact:true}).click();
         assert(await decorations.isChecked());
         assert(await panel.getByRole("radio",{name:"Только обычные",exact:true}).isChecked());
         assert.equal(await page.locator("html[data-reduced-motion]").count(),0);
+        assert(await motion.getByRole("radio",{name:"Выкл.",exact:true}).isChecked());
         await page.keyboard.press("Escape");
         await press(start);
         assert(await page.getByRole("radio",{name:"2",exact:true}).isChecked());
@@ -346,11 +363,11 @@ async function checkGameGuide() {
     }
 }
 
-async function openSession({count, width, height, language, touch = false, danger, bluff = false, penalties = true, bananas, style, theme, speed}) {
+async function openSession({count, width, height, language, touch = false, danger, bluff = false, penalties = true, bananas, style, theme, speed, reducedMotion = "off"}) {
     const ctx = await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,reducedMotion:"no-preference"});
-    await ctx.addInitScript(({language, style, theme, speed, count}) => {
+    await ctx.addInitScript(({language, style, theme, speed, count, reducedMotion}) => {
         if (localStorage.getItem("thousand.table.design") === null)
-            localStorage.setItem("thousand.table.design",JSON.stringify({language,style,theme,botSpeed:speed}));
+            localStorage.setItem("thousand.table.design",JSON.stringify({language,style,theme,botSpeed:speed,reducedMotion}));
         let seed = 832301 + count;
         const next = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0);
         Math.random = () => next() / 2 ** 32;
@@ -417,7 +434,7 @@ async function openSession({count, width, height, language, touch = false, dange
             }
             return animation;
         };
-    }, {language, style, theme, speed, count});
+    }, {language, style, theme, speed, count, reducedMotion});
     const page = await ctx.newPage();
     const errors = [];
     page.on("pageerror", err=>errors.push(err.message));
@@ -446,7 +463,7 @@ async function openSession({count, width, height, language, touch = false, dange
     }));
     const outfitLoaded = await page.evaluate(async () => (await document.fonts.load("600 24px Outfit")).some(font=>font.status === "loaded"));
     assert(outfitLoaded);
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem("thousand.preferences"))?.version === 1);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("thousand.preferences"))?.version === 2);
     assert.match(await page.title(), /Thousand/);
     assert.equal(await page.locator("html").getAttribute("lang"), language);
     await fit(page,"menu",width);
@@ -601,20 +618,40 @@ async function openSession({count, width, height, language, touch = false, dange
         assert.notEqual(await start.evaluate(el=>getComputedStyle(el).boxShadow),"none");
         await page.mouse.move(0,0);
     }
-    if (mode === "full" && count === 2)
+    if (mode === "full" && count === 3)
+        await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    if (mode === "full" && (count === 2 || count === 3))
         await page.evaluate(() => { window.cardPlayCheck.holdShuffle = true; });
+    const startTransition = await start.evaluate(el=>parseFloat(getComputedStyle(el).transitionDuration));
     await press(start);
     assert.equal(await start.count(),0);
     const openingShuffle = await page.evaluate(() => window.cardPlayCheck.deck[0]);
-    assert.equal(openingShuffle.kind,"shuffle");
-    assert.deepEqual(openingShuffle.packets,[12,12]);
-    assert.equal(openingShuffle.duration,{slow:1800,normal:900,fast:450}[speed]);
+    if (reducedMotion === "off") {
+        assert.equal(openingShuffle.kind,"shuffle");
+        assert.deepEqual(openingShuffle.packets,[12,12]);
+        assert.equal(openingShuffle.duration,{slow:1800,normal:900,fast:450}[speed]);
+    } else {
+        assert.equal(openingShuffle,undefined);
+        assert.equal(await page.locator("html").getAttribute("data-reduced-motion"),reducedMotion);
+        assert.equal(startTransition > 0,reducedMotion === "game");
+    }
     if (mode === "full" && count === 2) {
         await confirmKeyboardExit(page,true);
         await page.evaluate(() => { window.cardPlayCheck.holdShuffle = false; });
         await press(resume);
         assert.equal(await page.locator(".deck-motion, [data-deck-motion-hidden]").count(),0);
         assert.equal(await page.evaluate(key => window.cardPlayCheck.deck.filter(effect => effect.key === key).length,openingShuffle.key),1);
+    }
+    if (mode === "full" && count === 3) {
+        assert.equal(await page.locator(".deck-motion").count(),1);
+        await page.emulateMedia({reducedMotion:"reduce"});
+        await page.locator('html[data-reduced-motion="all"]').waitFor({state:"attached"});
+        assert.equal(await page.locator(".deck-motion, [data-deck-motion-hidden]").count(),0);
+        await page.evaluate(() => { window.cardPlayCheck.holdShuffle = false; });
+        await page.emulateMedia({reducedMotion:"no-preference"});
+        await page.locator('html[data-reduced-motion="all"]').waitFor({state:"detached"});
+        assert.equal(await page.evaluate(key => window.cardPlayCheck.deck.filter(effect => effect.key === key).length,openingShuffle.key),1);
+        await page.clock.resume();
     }
     await menu.focus();
     await confirmKeyboardExit(page,false);
@@ -637,6 +674,7 @@ async function run(config) {
     const {page,ctx,errors,ru} = await openSession(config);
     try {
         const {count,width,height,touch} = config;
+        const animationsEnabled = (config.reducedMotion ?? "off") === "off";
         const allowMarriageHighlights = config.penalties === false || (!config.danger && !config.bluff);
         let actions = 0;
         let completed = 0;
@@ -657,7 +695,7 @@ async function run(config) {
         let checkedContract = false;
         let checkedPreview = false;
         let finished = false;
-        const maxSteps = mode === "full" ? 3600 : 140;
+        const maxSteps = mode === "smoke" ? 140 : 3600;
         for (let i = 0; i < maxSteps; i++) {
             if (await page.locator(".results-screen").count()) {
                 finished=true;
@@ -860,7 +898,7 @@ async function run(config) {
                     }
                     assert.equal(await page.locator(".hand-slot[aria-pressed=true]").count(),0);
                     if (!config.danger || config.penalties === false)
-                        assert.equal(await humanEffects(), effectsBefore + 1);
+                        assert.equal(await humanEffects(), effectsBefore + (animationsEnabled ? 1 : 0));
                     if (mode === "full" && count === 2) {
                         await confirmKeyboardExit(page,true);
                         assert.equal(await page.locator(".card-motion, [data-card-play-hidden], [data-card-collection-hidden]").count(),0);
@@ -870,9 +908,12 @@ async function run(config) {
                     }
                     observedCardAction=true;
                 } else {
-                    const checkReduced = !checkedReducedPlay && (!config.danger || config.penalties === false);
+                    const checkReduced = animationsEnabled && !checkedReducedPlay && (!config.danger || config.penalties === false);
                     const effectsBefore = checkReduced ? await humanEffects() : 0;
-                    if (checkReduced) await page.emulateMedia({reducedMotion:"reduce"});
+                    if (checkReduced) {
+                        await page.emulateMedia({reducedMotion:"reduce"});
+                        await page.locator('html[data-reduced-motion="all"]').waitFor({state:"attached"});
+                    }
                     await press(focusCard,"ArrowUp");
                     const marriage=page.getByRole("button",{name:/^(Declare marriage|Объявить марьяж)$/});
                     if (await marriage.count()) assert.equal(await marriage.locator("kbd").textContent(),"(M)");
@@ -881,6 +922,7 @@ async function run(config) {
                         assert.equal(await humanEffects(),effectsBefore);
                         assert.equal(await page.locator(".card-motion, [data-card-play-hidden], [data-card-collection-hidden]").count(),0);
                         await page.emulateMedia({reducedMotion:"no-preference"});
+                        await page.locator("html[data-reduced-motion]").waitFor({state:"detached"});
                         checkedReducedPlay = true;
                     }
                 }
@@ -964,13 +1006,19 @@ async function run(config) {
                 assert.equal(Number(await cutCount.inputValue()),initial);
                 const deckCountBefore = await page.evaluate(() => window.cardPlayCheck.deck.length);
                 const reduced = mode === "full" && count === 3;
-                if (reduced) await page.emulateMedia({reducedMotion:"reduce"});
+                if (reduced) {
+                    await page.emulateMedia({reducedMotion:"reduce"});
+                    await page.locator('html[data-reduced-motion="all"]').waitFor({state:"attached"});
+                }
                 await page.keyboard.press("Enter");
                 const newEffects = await page.evaluate(cursor => window.cardPlayCheck.deck.slice(cursor),deckCountBefore);
-                if (reduced) {
+                if (reduced || !animationsEnabled) {
                     assert.equal(newEffects.length,0);
                     assert.equal(await page.locator("[data-cut-motion], [data-deck-motion-hidden]").count(),0);
-                    await page.emulateMedia({reducedMotion:"no-preference"});
+                    if (reduced) {
+                        await page.emulateMedia({reducedMotion:"no-preference"});
+                        await page.locator("html[data-reduced-motion]").waitFor({state:"detached"});
+                    }
                 } else {
                     assert.equal(newEffects[0].kind,"cut");
                     assert.deepEqual(newEffects[0].packets,[24-initial,initial]);
@@ -1191,6 +1239,16 @@ async function run(config) {
             assert(checkedMarriage);
             if (count === 2) assert.equal(maxHandSize, 12);
         }
+        if (mode === "motion") {
+            const { plays, collections, announcements, deck, deals } = await page.evaluate(() => window.cardPlayCheck);
+            assert.deepEqual([plays, collections, announcements, deck, deals],[[],[],[],[],[]]);
+            assert.equal(await page.locator(".card-motion, .deck-motion, .deal-motion, [data-deal-review], [data-deal-pending], [data-card-play-hidden], [data-card-collection-hidden], [data-deck-motion-hidden]").count(),0);
+            assert(finished);
+            assert(checkedCut);
+            assert(checkedTrickCard);
+            assert(checkedExchange);
+            assert(checkedMarriage);
+        }
         console.log(JSON.stringify({count, width, height, completed, actions, maxHandSize, touch}));
     } finally {
         await ctx.close();
@@ -1198,10 +1256,14 @@ async function run(config) {
 }
 
 try {
-    if (mode === "full") {
-        await run({count:2,width:320,height:680,language:"en",speed:"fast",theme:"light",style:"outline",layout:"full",danger:false,bananas:false});
-        await run({count:3,width:768,height:1024,language:"ru",speed:"fast",theme:"dark",style:"filled",layout:"compact-table",danger:false,bananas:true});
-        await run({count:4,width:1366,height:768,language:"en",speed:"fast",theme:"dark",style:"mixed",layout:"compact",danger:false,bananas:true});
+    if (mode === "full" || mode === "motion") {
+        const tables = [
+            {count:2,width:320,height:680,language:"en",speed:"fast",theme:"light",style:"outline",layout:"full",danger:false,bananas:false},
+            {count:3,width:768,height:1024,language:"ru",speed:"fast",theme:"dark",style:"filled",layout:"compact-table",danger:false,bananas:true},
+            {count:4,width:1366,height:768,language:"en",speed:"fast",theme:"dark",style:"mixed",layout:"compact",danger:false,bananas:true}
+        ];
+        for (const table of tables)
+            await run({ ...table, reducedMotion: mode === "motion" ? (table.count === 3 ? "all" : "game") : "off" });
     } else {
         await checkPreferences();
         await checkGameGuide();

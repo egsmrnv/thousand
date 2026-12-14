@@ -1,8 +1,10 @@
 import { createContext, useContext } from "react";
 import type { UserPreferences } from "./types.ts";
+import type { MotionPolicy } from "../motion.ts";
 
 type PreferencesContextValue = {
     readonly preferences: UserPreferences;
+    readonly motion: MotionPolicy;
     readonly onChange: (preferences: UserPreferences) => void;
 };
 

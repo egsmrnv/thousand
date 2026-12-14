@@ -1,5 +1,10 @@
 * { box-sizing: border-box; }
-:root { --text-scale: 1; }
+:root {
+    --text-scale: 1;
+    --motion-duration: 160ms;
+    --card-lift: translateY(-11%) scale(1.055);
+    --thinking-animation: thinking-pulse 1.2s ease-in-out infinite;
+}
 :root[data-text-size="115"] { --text-scale: 1.15; }
 :root[data-text-size="130"] { --text-scale: 1.3; }
 html, body, #root { block-size: 100%; overflow: clip; }
@@ -30,9 +35,6 @@ button { cursor: pointer; }
     --ink: color-mix(in srgb, var(--pigment) 32%, #141616);
     --track: color-mix(in srgb, var(--pigment) 12%, #efeeeb);
     --active: color-mix(in srgb, var(--pigment) 9%, white);
-    --motion-duration: 160ms;
-    --card-lift: translateY(-11%) scale(1.055);
-    --thinking-animation: thinking-pulse 1.2s ease-in-out infinite;
     --gutter: clamp(6px, 2.2vmin, 26px);
     --gold: #c9b15a;
     --warning: #933f09;
@@ -471,14 +473,14 @@ button { cursor: pointer; }
 :is(.hand-talon, .hand-marriage) > span { min-width: 0; }
 :is(.hand-talon, .hand-marriage) .icon { width: 1.2em; height: 1.2em; padding: 1px; border-radius: 3px; flex: none; }
 .hand-marriage .icon { background: var(--highlight); color: var(--panel); }
-[data-reduced-motion] .game-table {
+:root[data-reduced-motion="all"] {
     --motion-duration: 0ms;
     --card-lift: none;
     --thinking-animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .game-table {
+    :root {
         --motion-duration: 0ms;
         --card-lift: none;
         --thinking-animation: none;
@@ -516,7 +518,7 @@ button { cursor: pointer; }
 .modal-overlay[open] { display: grid; place-items: center; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .modal-overlay::backdrop { background: #070e1157; transition: background var(--motion-duration, 160ms) ease-out; }
 .modal-overlay[data-auxiliary]::backdrop { background: rgb(7 14 17 / 65%); }
-[data-reduced-motion] .modal-overlay::backdrop { transition: none; }
+[data-reduced-motion="all"] .modal-overlay::backdrop { transition: none; }
 @media (prefers-reduced-motion: reduce) {
     .modal-overlay::backdrop { transition: none; }
 }

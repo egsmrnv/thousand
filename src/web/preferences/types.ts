@@ -20,6 +20,12 @@ export const TEXT_SIZE_OPTIONS = [
     [100, "textSizeDefault"], [115, "textSizeLarge"], [130, "textSizeExtraLarge"]
 ] as const satisfies readonly (readonly [number, MessageKey])[];
 
+export const REDUCE_MOTION_OPTIONS = [
+    ["off", "reduceMotionOff"], ["game", "reduceMotionGame"], ["all", "reduceMotionAll"]
+] as const satisfies readonly (readonly [string, MessageKey])[];
+
+export type ReduceMotion = typeof REDUCE_MOTION_OPTIONS[number][0];
+
 type Theme = "light" | "dark";
 
 export type UserPreferences = {
@@ -43,7 +49,7 @@ export type UserPreferences = {
         readonly textSize: typeof TEXT_SIZE_OPTIONS[number][0];
         readonly cardLayout: typeof CARD_LAYOUT_OPTIONS[number][0];
         readonly showCardDecorations: boolean;
-        readonly reducedMotion: boolean;
+        readonly reducedMotion: ReduceMotion;
         readonly enableLetterShortcuts: boolean;
         readonly showKeyHints: boolean;
     };

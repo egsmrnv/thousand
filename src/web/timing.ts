@@ -27,9 +27,12 @@ export function getAnimationDuration(units: number, speed: BotSpeed = "normal"):
     return scaleDuration(units * ANIMATION_UNIT_MS, speed);
 }
 
+export function getTrickReviewUnits(hasRemainingTalon: boolean): number {
+    return CARD_REVIEW_UNITS * (hasRemainingTalon ? 2 : 1);
+}
+
 export function getTrickAnimationUnits(hasRemainingTalon: boolean): number {
-    const reviewAndCollect = CARD_REVIEW_UNITS + CARD_COLLECTION_UNITS;
-    return CARD_PLAY_UNITS + reviewAndCollect * (hasRemainingTalon ? 2 : 1);
+    return getTrickReviewUnits(hasRemainingTalon) + CARD_PLAY_UNITS + CARD_COLLECTION_UNITS * (hasRemainingTalon ? 2 : 1);
 }
 
 export function getDeckReviewDuration(dealerChanged: boolean, speed: BotSpeed): number {

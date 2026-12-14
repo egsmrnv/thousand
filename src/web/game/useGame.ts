@@ -8,6 +8,7 @@ import type { GameController, GameUpdate, TableObservation } from "./types.ts";
 import type { GameEventConsumer } from "./events.ts";
 
 import type { BotSpeed } from "./automation.ts";
+import { usePreferences } from "../preferences/context.ts";
 
 // ##############
 // React game session.
@@ -22,6 +23,7 @@ import type { BotSpeed } from "./automation.ts";
  * (!) Полное состояние партии остаётся внутри контроллера.
  */
 export function useGame(controller: GameController, botSpeed: BotSpeed = "normal", paused = false, onEvents?: GameEventConsumer) {
+    const { motion: { gameAnimations } } = usePreferences();
     const [observation, setObservation] = useState(() => controller.getObservation());
     const [error, setError] = useState<string | null>(null);
     const [deliverEvents] = useState(() => createGameEventDelivery(controller.sessionId, controller.getEventCursor()));
@@ -100,14 +102,14 @@ export function useGame(controller: GameController, botSpeed: BotSpeed = "normal
 
         const timer = window.setTimeout(() => {
             execute(observation, () => runAutomaticAction(controller, automaticAction));
-        }, getAutomaticDelay(automaticAction, observation, botSpeed));
+        }, getAutomaticDelay(automaticAction, observation, botSpeed, gameAnimations));
 
-        // (!) Cancel pending actions when the observation or speed changes
+        // (!) Cancel pending actions when the observation, speed or motion policy changes,
         // the game is paused or the game screen is unmounted.
-        // (!) Отменяем ожидающие действия при изменении наблюдения, скорости
+        // (!) Отменяем ожидающие действия при смене наблюдения, скорости или режима движения,
         // паузе или выходе из игрового экрана.
         return () => window.clearTimeout(timer);
-    }, [controller, observation, automaticAction, execute, botSpeed, paused]);
+    }, [controller, observation, automaticAction, execute, botSpeed, gameAnimations, paused]);
 
     // ##############
     // Public React game API.

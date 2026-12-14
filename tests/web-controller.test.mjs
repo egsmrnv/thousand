@@ -2456,6 +2456,24 @@ test("Game speed calculation does not modify game state", () => {
     assert.deepEqual(controller.getObservation(), before);
 });
 
+test("Motion-free automation keeps the action pace and public reading intervals", () => {
+    const observation = createController().getObservation();
+    const delay = (action, changes = {}, speed = "normal") => getAutomaticDelay(action, { ...observation, ...changes }, speed, false);
+
+    assert.equal(delay("cut"), 900);
+    assert.equal(delay("deal"), 700);
+    assert.equal(delay("handReview"), 450);
+    assert.equal(delay("play", {}, "fast"), 425);
+    assert.equal(delay("play", { lastMarriage: { kind: "ace" } }), 1600);
+    assert.equal(delay("cut", { lastChallenge: { confirmed: true } }), 1600);
+    assert.equal(delay("cut", { lastPlayPenalized: true }, "slow"), 3200);
+    assert.equal(delay("continueTrick", { lastTrick: { remainingTalon: [] } }), 1600);
+    assert.equal(delay("continueTrick", { lastTrick: { remainingTalon: [{ suit: SUITS.SPADES, rank: RANKS.ACE }] } }), 1600);
+    assert.equal(delay("deal", { lastCut: { outcome: 0 } }, "fast"), 1400);
+    assert.equal(delay("cut", { lastCut: { outcome: 1 } }, "fast"), 1400);
+    assert.equal(delay("cut", { lastCut: { outcome: 2 } }, "fast"), 2400);
+});
+
 test("Browser setup defaults to four and describes the hands and talons that are actually dealt", () => {
     assert.equal(DEFAULT_PLAYER_COUNT, 4);
 

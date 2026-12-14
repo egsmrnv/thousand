@@ -1,11 +1,11 @@
 import { PLAYER_COUNTS } from "../game/types.ts";
 import { DEFAULT_PREFERENCES } from "./defaults.ts";
-import { CARD_LAYOUT_OPTIONS, FELT_OPTIONS, SUIT_STYLE_OPTIONS, TEXT_SIZE_OPTIONS } from "./types.ts";
+import { CARD_LAYOUT_OPTIONS, FELT_OPTIONS, REDUCE_MOTION_OPTIONS, SUIT_STYLE_OPTIONS, TEXT_SIZE_OPTIONS } from "./types.ts";
 import type { UserPreferences } from "./types.ts";
 
 const STORAGE_KEY = "thousand.preferences";
 const LEGACY_STORAGE_KEY = "thousand.table.design";
-const STORAGE_VERSION = 1;
+const STORAGE_VERSION = 2;
 
 type PreferencesStorage = Pick<Storage, "getItem" | "setItem">;
 
@@ -30,12 +30,14 @@ function boolean(value: unknown, fallback: boolean): boolean {
     return typeof value === "boolean" ? value : fallback;
 }
 
-function validatePreferences(value: Record<string, unknown>): UserPreferences {
+function validatePreferences(value: Record<string, unknown>, legacyMotion = false): UserPreferences {
     const appearance = record(value.appearance);
     const gameplay = record(value.gameplay);
     const general = record(value.general);
     const accessibility = record(value.accessibility);
     const defaults = DEFAULT_PREFERENCES;
+    const savedMotion = accessibility?.reducedMotion;
+    const motionChoice = legacyMotion && typeof savedMotion === "boolean" ? (savedMotion ? "all" : "off") : savedMotion;
 
     const storedRules = record(gameplay?.preferredRules);
     const preferredRules = { ...defaults.gameplay.preferredRules };
@@ -61,7 +63,7 @@ function validatePreferences(value: Record<string, unknown>): UserPreferences {
             textSize: choice(accessibility?.textSize, TEXT_SIZE_OPTIONS.map(([size]) => size), defaults.accessibility.textSize),
             cardLayout: choice(accessibility?.cardLayout, CARD_LAYOUT_OPTIONS.map(([layout]) => layout), defaults.accessibility.cardLayout),
             showCardDecorations: boolean(accessibility?.showCardDecorations, defaults.accessibility.showCardDecorations),
-            reducedMotion: boolean(accessibility?.reducedMotion, defaults.accessibility.reducedMotion),
+            reducedMotion: choice(motionChoice, REDUCE_MOTION_OPTIONS.map(([mode]) => mode), defaults.accessibility.reducedMotion),
             enableLetterShortcuts: boolean(accessibility?.enableLetterShortcuts, defaults.accessibility.enableLetterShortcuts),
             showKeyHints: boolean(accessibility?.showKeyHints, defaults.accessibility.showKeyHints)
         }
@@ -73,12 +75,12 @@ export function readPreferences(storage?: PreferencesStorage): UserPreferences {
         const source = storage ?? localStorage;
         const saved = parseRecord(source.getItem(STORAGE_KEY));
         const preferences = record(saved?.preferences);
-        if (saved?.version === STORAGE_VERSION && preferences !== undefined)
-            return validatePreferences(preferences);
+        if ((saved?.version === STORAGE_VERSION || saved?.version === 1) && preferences !== undefined)
+            return validatePreferences(preferences, saved.version === 1);
 
         const legacy = parseRecord(source.getItem(LEGACY_STORAGE_KEY));
         if (legacy !== undefined)
-            return validatePreferences({ appearance: legacy, gameplay: legacy, general: legacy, accessibility: legacy });
+            return validatePreferences({ appearance: legacy, gameplay: legacy, general: legacy, accessibility: legacy }, true);
     } catch {
         // Browser storage can be unavailable. / Хранилище браузера может быть недоступно.
     }

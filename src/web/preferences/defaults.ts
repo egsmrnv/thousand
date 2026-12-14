@@ -7,5 +7,5 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
     appearance: { felt: "green", theme: "light", deck: "auto", style: "mixed", showCardBackPattern: true },
     gameplay: { botSpeed: "normal", highlightMarriages: true, defaultPlayerCount: DEFAULT_PLAYER_COUNT, preferredRules: createGameRules() },
     general: { language: DEFAULT_LANGUAGE },
-    accessibility: { textSize: 100, cardLayout: "full", showCardDecorations: true, reducedMotion: false, enableLetterShortcuts: true, showKeyHints: true }
+    accessibility: { textSize: 100, cardLayout: "full", showCardDecorations: true, reducedMotion: "off", enableLetterShortcuts: true, showKeyHints: true }
 };

@@ -1,6 +1,6 @@
 import { GAME_PHASES } from "thousand-game";
 import type { GameController, GameUpdate, TableObservation } from "./types.ts";
-import { CARD_PLAY_UNITS, DECK_CUT_UNITS, DECK_SHUFFLE_UNITS, MARRIAGE_ANIMATION_UNITS, getAnimationDuration, getDeckReviewDuration, getTrickAnimationUnits, scaleDuration } from "../timing.ts";
+import { CARD_PLAY_UNITS, DECK_CUT_UNITS, DECK_SHUFFLE_UNITS, MARRIAGE_ANIMATION_UNITS, getAnimationDuration, getDeckReviewDuration, getTrickAnimationUnits, getTrickReviewUnits, scaleDuration } from "../timing.ts";
 import type { BotSpeed } from "../timing.ts";
 
 export type { BotSpeed } from "../timing.ts";
@@ -109,34 +109,36 @@ export function getAutomaticPlayerId(action: AutomaticAction | null, observation
 // Задержка автоматического действия.
 // ##############
 
-export function getAutomaticDelay(action: AutomaticAction, observation: TableObservation, speed: BotSpeed = "normal"): number {
+export function getAutomaticDelay(action: AutomaticAction, observation: TableObservation, speed: BotSpeed = "normal", gameAnimations = true): number {
     let delay = ACTION_DELAYS[action];
+    const buffer = gameAnimations ? PRESENTATION_BUFFER : 0;
 
     // (!) Give the player time to read important game events.
     // (!) Даём игроку время увидеть важные игровые события.
     if (observation.lastPlayPenalized || observation.lastChallenge !== null || observation.lastMarriage !== null)
         delay = Math.max(delay, 1600);
 
-    if (observation.lastMarriage !== null)
-        delay = Math.max(delay, getAnimationDuration(CARD_PLAY_UNITS + MARRIAGE_ANIMATION_UNITS) + PRESENTATION_BUFFER);
+    if (gameAnimations && observation.lastMarriage !== null)
+        delay = Math.max(delay, getAnimationDuration(CARD_PLAY_UNITS + MARRIAGE_ANIMATION_UNITS) + buffer);
 
     if (action === "continueTrick" && observation.lastTrick !== null)
     {
-        const units = getTrickAnimationUnits(observation.lastTrick.remainingTalon.length > 0);
-        delay = Math.max(delay, getAnimationDuration(units) + PRESENTATION_BUFFER);
+        const hasRemainingTalon = observation.lastTrick.remainingTalon.length > 0;
+        const units = gameAnimations ? getTrickAnimationUnits(hasRemainingTalon) : getTrickReviewUnits(hasRemainingTalon);
+        delay = Math.max(delay, getAnimationDuration(units) + buffer);
     }
 
     const scaledDelay = scaleDuration(delay, speed);
     if (observation.lastCut !== null && (action === "cut" || action === "deal"))
     {
         const { outcome } = observation.lastCut;
-        const units = DECK_CUT_UNITS + (outcome === 0 ? 0 : DECK_SHUFFLE_UNITS);
+        const units = gameAnimations ? DECK_CUT_UNITS + (outcome === 0 ? 0 : DECK_SHUFFLE_UNITS) : 0;
         const sequence = getAnimationDuration(units, speed) + getDeckReviewDuration(outcome === 2, speed);
-        return Math.max(scaledDelay, sequence + scaleDuration(PRESENTATION_BUFFER, speed));
+        return Math.max(scaledDelay, sequence + scaleDuration(buffer, speed));
     }
 
-    if (action === "cut")
-        return Math.max(scaledDelay, getAnimationDuration(DECK_SHUFFLE_UNITS, speed) + scaleDuration(PRESENTATION_BUFFER, speed));
+    if (gameAnimations && action === "cut")
+        return Math.max(scaledDelay, getAnimationDuration(DECK_SHUFFLE_UNITS, speed) + scaleDuration(buffer, speed));
 
     return scaledDelay;
 }

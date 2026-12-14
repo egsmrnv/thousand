@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { DEFAULT_PREFERENCES } from "../src/web/preferences/defaults.ts";
 import { readPreferences, storePreferences } from "../src/web/preferences/storage.ts";
+import { getMotionPolicy } from "../src/web/motion.ts";
 
 const key = "thousand.preferences";
 const legacyKey = "thousand.table.design";
@@ -34,7 +35,7 @@ test("Preferences migrate every saved design value and keep new defaults", () =>
         accessibility: { ...DEFAULT_PREFERENCES.accessibility, showKeyHints: false }
     });
     storePreferences(preferences, storage);
-    assert.deepEqual(JSON.parse(storage.getItem(key)), { version: 1, preferences });
+    assert.deepEqual(JSON.parse(storage.getItem(key)), { version: 2, preferences });
     assert.deepEqual(readPreferences(storage), preferences);
 });
 
@@ -52,8 +53,52 @@ test("Preferences restore invalid fields and preserve independent valid values",
         appearance: { ...DEFAULT_PREFERENCES.appearance, theme: "dark" },
         gameplay: { ...DEFAULT_PREFERENCES.gameplay, botSpeed: "slow", preferredRules: { ...DEFAULT_PREFERENCES.gameplay.preferredRules, enableBananas: true, mustTrump: false } },
         general: DEFAULT_PREFERENCES.general,
-        accessibility: { ...DEFAULT_PREFERENCES.accessibility, reducedMotion: true, showKeyHints: false }
+        accessibility: { ...DEFAULT_PREFERENCES.accessibility, reducedMotion: "all", showKeyHints: false }
     });
+});
+
+test("Boolean motion migrates without discarding other preferences", () => {
+    for (const [saved, mode] of [[false, "off"], [true, "all"]])
+    {
+        const accessibility = { ...DEFAULT_PREFERENCES.accessibility, reducedMotion: saved, textSize: 130 };
+        const storage = makeStorage([[key, JSON.stringify({ version: 1, preferences: { ...DEFAULT_PREFERENCES, accessibility } })]]);
+        const restored = readPreferences(storage);
+        assert.deepEqual(restored.accessibility, { ...accessibility, reducedMotion: mode });
+        storePreferences(restored, storage);
+        assert.equal(JSON.parse(storage.getItem(key)).version, 2);
+        assert.deepEqual(readPreferences(storage), restored);
+    }
+});
+
+test("Motion choices round-trip and accessibility reset restores off", () => {
+    const storage = makeStorage();
+    for (const reducedMotion of ["off", "game", "all"])
+    {
+        const preferences = { ...DEFAULT_PREFERENCES, general: { language: "ru" }, accessibility: { ...DEFAULT_PREFERENCES.accessibility, reducedMotion } };
+        storePreferences(preferences, storage);
+        assert.deepEqual(readPreferences(storage), preferences);
+        storePreferences({ ...preferences, accessibility: DEFAULT_PREFERENCES.accessibility }, storage);
+        assert.equal(readPreferences(storage).accessibility.reducedMotion, "off");
+        assert.equal(readPreferences(storage).general.language, "ru");
+    }
+    storePreferences(DEFAULT_PREFERENCES, storage);
+    assert.deepEqual(readPreferences(storage), DEFAULT_PREFERENCES);
+});
+
+test("Missing or unusable motion in the current schema defaults to off", () => {
+    for (const reducedMotion of [undefined, null, true, "unknown"])
+    {
+        const storage = makeStorage([[key, JSON.stringify({ version: 2, preferences: { accessibility: { reducedMotion, showKeyHints: false } } })]]);
+        assert.deepEqual(readPreferences(storage).accessibility, { ...DEFAULT_PREFERENCES.accessibility, showKeyHints: false });
+    }
+});
+
+test("System reduced motion overrides all saved motion policies", () => {
+    for (const [mode, gameAnimations, interfaceMotion] of [["off", true, true], ["game", false, true], ["all", false, false]])
+    {
+        assert.deepEqual(getMotionPolicy(mode, false), { gameAnimations, interfaceMotion });
+        assert.deepEqual(getMotionPolicy(mode, true), { gameAnimations: false, interfaceMotion: false });
+    }
 });
 
 test("Text size defaults to 100 for older preferences and respects saved choices", () => {
@@ -117,7 +162,7 @@ test("Preferences persist only known fields, including nested rule settings", ()
 });
 
 test("Preferences do not overwrite settings created by a newer version", () => {
-    const newer = JSON.stringify({ version: 2, preferences: { extra: true } });
+    const newer = JSON.stringify({ version: 3, preferences: { extra: true } });
     const storage = makeStorage([[key, newer]]);
     assert.deepEqual(readPreferences(storage), DEFAULT_PREFERENCES);
     storePreferences(DEFAULT_PREFERENCES, storage);

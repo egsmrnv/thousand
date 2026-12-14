@@ -17,7 +17,6 @@ import type { ConfirmedCut, ConfirmedShuffle } from "./deck-motion.ts";
 import { captureDealSource, showDealing } from "./dealing-motion.ts";
 import type { DealSource } from "./dealing-motion.ts";
 
-const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 const COLLECTED_CARD_SCALE = 0.25;
 
 type Confirmed<Event extends GameEvent> = {
@@ -53,7 +52,7 @@ function findTrickFace(trick: Element, { playerId, card }: PlayedCard): SVGSVGEl
 // ##############
 
 export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessionId: string, humanPlayerId: number, paused: boolean) {
-    const { preferences: { appearance, gameplay: { botSpeed }, accessibility } } = usePreferences();
+    const { preferences: { appearance, gameplay: { botSpeed }, accessibility }, motion: { gameAnimations } } = usePreferences();
     const { language } = useTranslation();
     const pending = useRef<PendingEffects | null>(null);
     const running = useRef<RunningEffects | null>(null);
@@ -78,32 +77,29 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
     useLayoutEffect(() => {
         const table = tableRef.current;
         const viewport = window.visualViewport;
-        const motion = window.matchMedia(REDUCED_MOTION);
         window.addEventListener("resize", cancelEffects);
         viewport?.addEventListener("resize", cancelEffects);
         viewport?.addEventListener("scroll", cancelEffects);
         table?.addEventListener("scroll", cancelEffects, { capture: true, passive: true });
-        motion.addEventListener("change", cancelEffects);
         document.addEventListener("visibilitychange", cancelEffects);
         return () => {
             window.removeEventListener("resize", cancelEffects);
             viewport?.removeEventListener("resize", cancelEffects);
             viewport?.removeEventListener("scroll", cancelEffects);
             table?.removeEventListener("scroll", cancelEffects, true);
-            motion.removeEventListener("change", cancelEffects);
             document.removeEventListener("visibilitychange", cancelEffects);
             cancelEffects();
         };
     }, [tableRef, cancelEffects]);
 
-    useLayoutEffect(() => cancelEffects, [sessionId, paused, appearance, accessibility, botSpeed, language, cancelEffects]);
+    useLayoutEffect(() => cancelEffects, [sessionId, paused, appearance, accessibility, botSpeed, language, gameAnimations, cancelEffects]);
 
     const captureEvents = useCallback((batch: GameEventBatch): void => {
         if (batch.sessionId !== sessionId)
             return;
 
         cancelEffects();
-        if (paused || accessibility.reducedMotion || window.matchMedia(REDUCED_MOTION).matches || document.hidden)
+        if (paused || !gameAnimations || document.hidden)
             return;
 
         const effects: PendingEffects = { dealAttempt: batch.dealAttempt };
@@ -147,7 +143,7 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
             activeDeal.current = effects.deal.key;
             setDealing(true);
         }
-    }, [sessionId, paused, accessibility.reducedMotion, humanPlayerId, tableRef, cancelEffects]);
+    }, [sessionId, paused, gameAnimations, humanPlayerId, tableRef, cancelEffects]);
 
     const showEffects = useCallback((dealAttempt: number): void => {
         const current = running.current;

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useCallback, useSyncExternalStore } from "react";
 import type { ReactElement } from "react";
 
 import type { BotId } from "../bots/index.ts";
@@ -19,6 +19,7 @@ import { PreferencesContext } from "./preferences/context.ts";
 import { readPreferences, storePreferences } from "./preferences/storage.ts";
 import type { UserPreferences } from "./preferences/types.ts";
 import { translate } from "./i18n.ts";
+import { getMotionPolicy, readSystemMotion, subscribeToSystemMotion } from "./motion.ts";
 
 // ##############
 // Application navigation.
@@ -92,6 +93,8 @@ export function App(): ReactElement {
     const [session, setSession] = useState<GameSession | null>(null);
     const [archive, setArchive] = useState(readGameArchive);
     const { general: { language }, accessibility: { reducedMotion, textSize } } = preferences;
+    const systemReduced = useSyncExternalStore(subscribeToSystemMotion, readSystemMotion);
+    const motion = getMotionPolicy(reducedMotion, systemReduced);
 
     // ##############
     // Document localization.
@@ -103,9 +106,12 @@ export function App(): ReactElement {
         document.title = translate(language, "pageTitle");
     }, [language]);
 
-    useEffect(() => {
-        document.documentElement.toggleAttribute("data-reduced-motion", reducedMotion);
-    }, [reducedMotion]);
+    useLayoutEffect(() => {
+        if (motion.gameAnimations)
+            document.documentElement.removeAttribute("data-reduced-motion");
+        else
+            document.documentElement.dataset.reducedMotion = motion.interfaceMotion ? "game" : "all";
+    }, [motion.gameAnimations, motion.interfaceMotion]);
 
     useEffect(() => {
         document.documentElement.dataset.textSize = String(textSize);
@@ -227,7 +233,7 @@ export function App(): ReactElement {
     }
 
     return (
-        <PreferencesContext.Provider value={{ preferences, onChange: setPreferences }}>
+        <PreferencesContext.Provider value={{ preferences, motion, onChange: setPreferences }}>
             {renderScreen()}
         </PreferencesContext.Provider>
     );

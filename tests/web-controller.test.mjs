@@ -1621,6 +1621,28 @@ test("Confirmed batches reach the screen once and resume from the current cursor
     assert.equal(fifth.batch.sequence, resumeCursor + 3);
 });
 
+test("Independent consumers receive the original confirmed facts once even if another consumer fails", async () => {
+    const controller = createPlayingController();
+    controller.reviewResignation(false);
+    const deliver = createGameEventDelivery(controller.sessionId, controller.getEventCursor());
+    const { batch } = controller.play(controller.getObservation().actions.legalMoves[0]);
+    const original = structuredClone(batch);
+    const delivered = [];
+    deliver(batch, first => {
+        first.events[0].card.rank = -1;
+        first.events.length = 0;
+        throw new Error("Card effect failed.");
+    }, async second => {
+        delivered.push(second);
+        throw new Error("Score effect failed.");
+    }, third => delivered.push(third));
+    deliver(batch, () => delivered.push("duplicate"));
+    assert.deepEqual(delivered, [original, original]);
+    assert.deepEqual(batch, original);
+    assert.notEqual(delivered[0].events[0].card, delivered[1].events[0].card);
+    await new Promise(resolve => setImmediate(resolve));
+});
+
 test("A rejected asynchronous effect cannot replay a batch or block the next one", async () => {
     const controller = createPlayingController();
     controller.reviewResignation(false);
@@ -2640,6 +2662,18 @@ test("Motion-free automation keeps the action pace and public reading intervals"
     assert.equal(delay("deal", { lastCut: { outcome: 0 } }, "fast"), 1400);
     assert.equal(delay("cut", { lastCut: { outcome: 1 } }, "fast"), 1400);
     assert.equal(delay("cut", { lastCut: { outcome: 2 } }, "fast"), 2400);
+});
+
+test("Bot thinking overlaps transfers without skipping hand review or delaying a completed transfer twice", () => {
+    const observation = createController().getObservation();
+    for (const speed of ["slow", "normal", "fast"]) {
+        const elapsed = getAnimationDuration(1, speed);
+        assert.equal(getAutomaticDelay("contract", observation, speed, true, elapsed), scaleDuration(900, speed) - elapsed);
+        assert.equal(getAutomaticDelay("exchange", observation, speed, true, elapsed), scaleDuration(1000, speed) - elapsed);
+        assert.equal(getAutomaticDelay("exchange", observation, speed, true, scaleDuration(1050, speed)), 0);
+        assert.equal(getAutomaticDelay("handReview", observation, speed, true, elapsed), scaleDuration(450, speed));
+        assert.equal(getAutomaticDelay("exchange", observation, speed, false, elapsed), scaleDuration(1000, speed));
+    }
 });
 
 test("Talon transfer staggers on the common speed scale without extending the automatic exchange delay", () => {

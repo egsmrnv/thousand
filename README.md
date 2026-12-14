@@ -43,7 +43,7 @@ Required decisions open over the table and block the toolbar. A flag marks the l
 
 In Game, Highlight marriages is on by default and marks king–queen pairs in your hand as soon as the cards are dealt. During exchange, the hints reflect the cards you are keeping. A game with penalties and either DangerZone or bidding bluff locks the hint off for that game.
 
-Round points and the contract meter animate together during play. Round results animate each score to its confirmed total and highlight the contract, bolts and barrel changes. Table penalties briefly mark the affected player's score, and the final screen highlights the winner. Reduce motion shows the exact values immediately. The next deal, game history and archive are available as soon as the result is recorded.
+During play, the contract meter and the points left to reach the target follow the animated round score. Round results animate each score to its confirmed total and highlight the contract, bolts and barrel changes. Table penalties briefly mark the affected player's score, and the final screen highlights the winner. Reduce motion shows the exact values immediately. The next deal, game history and archive are available as soon as the result is recorded.
 
 With the web and studio servers running, `npm run test:web:browser` checks the responsive layout, settings, mouse and touch interaction in Chromium. Pass `-- full` to play complete keyboard-driven games at all three table sizes. The script uses a separately installed Playwright and Chromium. If Playwright is installed outside the project, set `THOUSAND_PLAYWRIGHT` to its `index.mjs` path.
 
@@ -206,7 +206,7 @@ npm run cli
 
 Обязательные решения открываются поверх стола и блокируют верхнюю панель. Во время торгов флаг отмечает лидера. «Посмотреть стол» можно при оспаривании ставки и проверке руки с правом на пересдачу. Выбранный прикуп летит к победителю торгов и исчезает из центра. Открытый прикуп бота можно ненадолго посмотреть. При обмене полученные карты отмечены плашкой «Прикуп». Выберите карту и получателя либо нажмите «Передать карту» или Enter, чтобы выбрать получателя случайно. Нажмите на назначенную карту, чтобы открыть действие «Отменить передачу». Когда карты назначены всем получателям, они летят одновременно, затем открывается заказ. Открытая история раздач, настройки и справка приостанавливают локальные автоматические действия.
 
-Во время розыгрыша очки раздачи и шкала заказа меняются синхронно. В итогах раздачи счёт каждого игрока меняется до подтверждённого значения. Результат заказа, болты и события бочки выделяются. Штраф за столом подсвечивает счёт игрока, а итоговый экран выделяет победителя. При уменьшенном движении точные значения видны сразу. Следующая раздача, история и архив доступны сразу после записи результата.
+Во время розыгрыша шкала заказа и подсказка об оставшихся очках меняются синхронно со счётом раздачи. В итогах раздачи счёт каждого игрока меняется до подтверждённого значения. Результат заказа, болты и события бочки выделяются. Штраф за столом подсвечивает счёт игрока, а итоговый экран выделяет победителя. При уменьшенном движении точные значения видны сразу. Следующая раздача, история и архив доступны сразу после записи результата.
 
 В разделе «Игра» настройка «Подсвечивать марьяжи» по умолчанию включена. Она отмечает короля и даму одной масти сразу после раздачи. При обмене подсказки учитывают карты, которые остаются у вас. Если в партии включены штрафы и действует DangerZone или блеф в торгах, подсветка отключается до конца партии.
 

@@ -1,5 +1,5 @@
 import type { DeckCutEvent, DeckShuffledEvent } from "../game/events.ts";
-import { DECK_CUT_UNITS, DECK_SHUFFLE_UNITS, getAnimationDuration, getDeckReviewDuration } from "../timing.ts";
+import { DECK_CUT_UNITS, DECK_SHUFFLE_UNITS, PRESENTATION_BUFFER, getAnimationDuration, getDeckReviewDuration, scaleDuration } from "../timing.ts";
 import type { BotSpeed } from "../timing.ts";
 
 type ConfirmedDeckEvent<Event> = { readonly event: Event; readonly key: string };
@@ -57,6 +57,9 @@ export function showDeckEffects(layer: Element, pile: Element, cut: ConfirmedCut
     }
 
     function cancel(): void {
+        if (stopped)
+            return;
+
         stopped = true;
         window.clearTimeout(timer);
         clearMotion();
@@ -115,9 +118,13 @@ export function showDeckEffects(layer: Element, pile: Element, cut: ConfirmedCut
             if (cutCount !== null)
                 display?.setAttribute("data-cut-motion", "");
 
+            // (!) A stalled animation must not hide a cut or penalty on a human turn.
+            // (!) Зависшая анимация не должна скрывать снятие и штраф до хода человека.
+            timer = window.setTimeout(cancel, duration + scaleDuration(PRESENTATION_BUFFER, speed));
             void Promise.all(completions).then(results => {
                 if (stopped)
                     return;
+                window.clearTimeout(timer);
                 if (results.some(result => !result) || !pile.isConnected)
                 {
                     cancel();

@@ -6,7 +6,7 @@ import type { CardTransfer, PlayedCard } from "thousand-game";
 
 import type { CardsDealtEvent, GameEvent, GameEventBatch } from "../game/events.ts";
 import type { TableObservation } from "../game/types.ts";
-import { CARD_COLLECTION_UNITS, CARD_PLAY_UNITS, CARD_REVIEW_UNITS, getAnimationDuration } from "../timing.ts";
+import { CARD_COLLECTION_UNITS, CARD_PLAY_UNITS, CARD_REVIEW_UNITS, MARRIAGE_ANIMATION_UNITS, PRESENTATION_BUFFER, TRUMP_ANIMATION_UNITS, getAnimationDuration, scaleDuration } from "../timing.ts";
 import { usePreferences } from "../preferences/context.ts";
 import { useTranslation } from "../locale-context.ts";
 import { animateCards } from "./card-motion.ts";
@@ -168,7 +168,7 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
 
     const showEffects = useCallback((dealAttempt: number, onCutShown: (key: string, revealed: boolean) => void): void => {
         const current = running.current;
-        if (current !== null && (current.dealAttempt !== dealAttempt || !current.anchor.isConnected))
+        if (current !== null && (pending.current === null || current.dealAttempt !== dealAttempt || !current.anchor.isConnected))
             current.cancel();
 
         const effects = pending.current;
@@ -226,6 +226,7 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
             return;
 
         let timer: number | undefined;
+        let announcementTimer: number | undefined;
         let motion: ReturnType<typeof animateCards> | undefined;
         let announcements: ReturnType<typeof animateAnnouncements> | undefined;
         let flightFace: SVGSVGElement | null = null;
@@ -236,6 +237,7 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
 
             running.current = null;
             window.clearTimeout(timer);
+            window.clearTimeout(announcementTimer);
             motion?.remove();
             announcements?.remove();
             flightFace?.removeAttribute("data-card-play-hidden");
@@ -255,10 +257,13 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
 
         const move = (cards: readonly CardMotion[], key: string, playerId: number, collect: boolean, after: () => void): void => {
             const units = collect ? CARD_COLLECTION_UNITS : CARD_PLAY_UNITS;
-            motion = animateCards(layer, cards, key, playerId, getAnimationDuration(units, botSpeed), collect);
+            const duration = getAnimationDuration(units, botSpeed);
+            motion = animateCards(layer, cards, key, playerId, duration, collect);
+            timer = window.setTimeout(cancel, duration + scaleDuration(PRESENTATION_BUFFER, botSpeed));
             void motion.finished.then(finished => {
                 if (!stillShowing())
                     return;
+                window.clearTimeout(timer);
                 if (!finished)
                 {
                     cancel();
@@ -328,10 +333,13 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
             if (marriage !== undefined || trump !== undefined)
             {
                 announcements = animateAnnouncements(table, face, marriage, trump, botSpeed);
+                const units = Math.max(MARRIAGE_ANIMATION_UNITS, TRUMP_ANIMATION_UNITS);
+                announcementTimer = window.setTimeout(cancel, getAnimationDuration(units, botSpeed) + scaleDuration(PRESENTATION_BUFFER, botSpeed));
                 void announcements.finished.then(() => {
                     if (!stillShowing())
                         return;
 
+                    window.clearTimeout(announcementTimer);
                     announcements?.remove();
                     announcements = undefined;
                     if (trick === undefined)

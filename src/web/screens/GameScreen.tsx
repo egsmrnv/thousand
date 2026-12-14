@@ -11,7 +11,6 @@ import { useGame } from "../game/useGame.ts";
 import { getAutomaticPlayerId } from "../game/automation.ts";
 
 import type { GameController, TableObservation } from "../game/types.ts";
-import type { GameEventBatch } from "../game/events.ts";
 import { usePreferences } from "../preferences/context.ts";
 
 import { getHandInteraction, getTableDecision, getTablePlayers } from "../game/table-model.ts";
@@ -72,7 +71,7 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     const { captureEvents, showEffects, cancelEffects, presentation, staticTalon } = useCardAnimations(tableRef, controller.sessionId, controller.humanPlayerId, paused);
     const dealing = presentation === "deal";
     const presenting = presentation !== null;
-    const game = useGame(controller, gameplay.botSpeed, paused || presenting, capturePresentation);
+    const game = useGame(controller, gameplay.botSpeed, paused, presenting, [captureScores, captureEvents]);
     const { observation, error } = game;
     const showTakenTalon = !paused && (presentation === "talon" || staticTalon === observation);
     const automaticAction = presenting ? null : game.automaticAction;
@@ -105,11 +104,6 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     const players = getTablePlayers(observation, game.getBotId, language);
     const isHumanReviewing = observation.handReviewPlayerId === observation.playerId;
     const humanPlayer = players.find(player => player.isHuman);
-
-    function capturePresentation(batch: GameEventBatch, before: TableObservation, after: TableObservation, ownTransfers?: readonly CardTransfer[]): void {
-        captureScores(batch, before, after);
-        captureEvents(batch, before, after, ownTransfers);
-    }
 
     useEffect(() => {
         if (observation.phase === GAME_PHASES.FINISHED)
@@ -144,16 +138,17 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     }, [observation, presenting, handInteraction.canPlay, canExchange, exchangeDraft, historyOpen, preferencesOpen]);
 
     useLayoutEffect(() => {
-        if (error === null)
-        {
-            showEffects(observation.dealAttempt, revealCutScore);
-            showScores(observation);
-        }
-        else
+        if (error !== null)
         {
             cancelEffects();
             cancelScores();
+            return;
         }
+
+        try { showEffects(observation.dealAttempt, revealCutScore); }
+        catch { cancelEffects(); }
+        try { showScores(observation); }
+        catch { cancelScores(); }
     }, [observation, error, showEffects, cancelEffects, showScores, cancelScores, revealCutScore]);
 
     // ##############

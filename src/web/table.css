@@ -448,7 +448,9 @@ button { cursor: pointer; }
     z-index: 3;
     inset-block: 0;
     inset-inline-start: 0;
-    width: var(--card-width);
+    container: hand-labels / inline-size;
+    width: min(calc(var(--card-width) - 2px), var(--step));
+    font-size: calc(11px * var(--text-scale));
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
@@ -466,7 +468,7 @@ button { cursor: pointer; }
     flex-shrink: 0;
     align-items: center;
     gap: 1px 3px;
-    max-width: min(calc(var(--card-width) - 4px), calc(var(--step) - 2px));
+    max-width: 100%;
     padding: 1px 2px;
     font-size: calc(11px * var(--text-scale));
 }
@@ -476,6 +478,15 @@ button { cursor: pointer; }
 }
 :is(.hand-talon, .hand-marriage) .icon { width: 1.2em; height: 1.2em; padding: 1px; border-radius: 3px; flex: none; }
 .hand-marriage .icon { background: var(--highlight); color: var(--panel); }
+
+/* Keep both icons inside overlapping cards. The button retains the full description. */
+/* На перекрытых картах оставляем обе иконки. Полное описание остаётся у кнопки. */
+@container hand-labels (width < 4.25em) {
+    :is(.hand-talon, .hand-marriage) > span { display: none; }
+    :is(.hand-talon, .hand-marriage) { padding-inline: 1px; }
+    :is(.hand-talon, .hand-marriage) .icon { width: min(1.2em, 100%); }
+}
+
 :root[data-reduced-motion="all"] {
     --motion-duration: 0ms;
     --card-lift: none;
@@ -792,6 +803,9 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 .contract-fill { display: none; position: absolute; inset: 0; background: var(--progress-color); transform: scaleX(var(--progress-preview)); transform-origin: left center; pointer-events: none; }
 .seat-contract[data-progress-preview] progress { opacity: 0; }
 .seat-contract[data-progress-preview] .contract-fill { display: block; }
+.contract-status { display: grid; }
+.contract-status > span { grid-area: 1 / 1; }
+.seat-contract[data-progress-preview] + .contract-status .contract-actual { opacity: 0; }
 
 .seat-details {
     display: flex;

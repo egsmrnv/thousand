@@ -4,13 +4,14 @@ import type { RefObject } from "react";
 import { getBarrelStatus, getPenaltyScoreStages, getRoundScoreStages, getScoreCounterChanges } from "../game/results-model.ts";
 import type { GameEvent, GameEventBatch } from "../game/events.ts";
 import type { TableObservation } from "../game/types.ts";
+import { getContractStatus } from "../i18n.ts";
 import { usePreferences } from "../preferences/context.ts";
 import { COUNTER_CHANGE_UNITS, PENALTY_ACCENT_UNITS, SCORE_ACCENT_UNITS, SCORE_CHANGE_UNITS, VICTORY_ANIMATION_UNITS, getAnimationDuration } from "../timing.ts";
 
 type RoundPointEvent = Extract<GameEvent, { kind: "cardPlayed" | "marriageDeclared" | "trickCompleted" | "remainingTalonRevealed" }>;
 type ScoreEvent = RoundPointEvent | Extract<GameEvent, { kind: "roundScored" | "deckCut" | "dangerZonePenalty" | "bidChallenged" }>;
 type ScorePresentation = { readonly event: ScoreEvent; readonly key: string; readonly before: TableObservation; readonly after: TableObservation };
-type ScoreProgress = { readonly target: HTMLElement; readonly amount: number };
+type ScoreProgress = { readonly target: HTMLElement; readonly amount: number; readonly status: Element | null };
 type ScoreNumber = { readonly field: Element; readonly display: Element; readonly stages: readonly number[]; readonly progress?: ScoreProgress };
 type ScoreAccent = { readonly target: Element; readonly tone: string; readonly units: number };
 
@@ -68,7 +69,7 @@ function getScoreTargets(root: Element, { event, before, after }: ScorePresentat
             const field = root.querySelector(`.player-seat[data-player-id="${playerId}"] [data-score="round"]`);
             const target = field?.closest<HTMLElement>(".seat-contract");
             const amount = target?.querySelector("progress")?.max;
-            const progress = target != null && amount !== undefined ? { target, amount } : undefined;
+            const progress = target != null && amount !== undefined ? { target, amount, status: target.nextElementSibling?.querySelector(".contract-preview") ?? null } : undefined;
             count(field, [previous, roundPoints], progress);
         }
     }
@@ -158,10 +159,15 @@ export function useScoreAnimations(tableRef: RefObject<HTMLElement | null>, sess
     }, []);
 
     useLayoutEffect(() => {
+        const viewport = window.visualViewport;
         window.addEventListener("resize", cancelScores);
+        viewport?.addEventListener("resize", cancelScores);
+        viewport?.addEventListener("scroll", cancelScores);
         document.addEventListener("visibilitychange", cancelScores);
         return () => {
             window.removeEventListener("resize", cancelScores);
+            viewport?.removeEventListener("resize", cancelScores);
+            viewport?.removeEventListener("scroll", cancelScores);
             document.removeEventListener("visibilitychange", cancelScores);
             cancelScores();
         };
@@ -205,6 +211,9 @@ export function useScoreAnimations(tableRef: RefObject<HTMLElement | null>, sess
         const animations: Animation[] = [];
 
         function writeNumber({ display, progress }: ScoreNumber, points: number): void {
+            if (display.textContent === String(points))
+                return;
+
             display.textContent = String(points);
             if (progress === undefined)
                 return;
@@ -212,6 +221,8 @@ export function useScoreAnimations(tableRef: RefObject<HTMLElement | null>, sess
             const { fraction, reached } = getContractFill(points, progress.amount);
             progress.target.style.setProperty("--progress-preview", String(fraction));
             progress.target.dataset.progressPreview = reached ? "reached" : "counting";
+            if (progress.status !== null)
+                progress.status.textContent = getContractStatus(language, progress.amount - points);
         }
 
         function restoreNumbers(): void {
@@ -221,10 +232,15 @@ export function useScoreAnimations(tableRef: RefObject<HTMLElement | null>, sess
                 display.textContent = "";
                 progress?.target.removeAttribute("data-progress-preview");
                 progress?.target.style.removeProperty("--progress-preview");
+                if (progress?.status != null)
+                    progress.status.textContent = "";
             }
         }
 
         function cancel(): void {
+            if (!active)
+                return;
+
             active = false;
             window.cancelAnimationFrame(frame);
             restoreNumbers();
@@ -270,24 +286,28 @@ export function useScoreAnimations(tableRef: RefObject<HTMLElement | null>, sess
                     return;
                 }
 
-                for (const number of numbers)
-                    writeNumber(number, interpolateScore(number.stages, progress));
+                try {
+                    for (const number of numbers)
+                        writeNumber(number, interpolateScore(number.stages, progress));
 
-                frame = window.requestAnimationFrame(tick);
+                    frame = window.requestAnimationFrame(tick);
+                } catch { cancel(); }
             }
             frame = window.requestAnimationFrame(tick);
         }
 
+        // (!) Keep recovery available even if the first frame fails.
+        // (!) Сохраняем возможность восстановить счёт и при сбое первого кадра.
+        running.current = { key, start, cancel };
         for (const number of numbers)
         {
             writeNumber(number, number.stages[0]);
             number.field.setAttribute("data-score-counting", key);
         }
 
-        running.current = { key, start, cancel };
         if (event.kind !== "deckCut" || root.querySelector("[data-cut-motion]") === null)
             start();
-    }, [tableRef, gameAnimations, paused, botSpeed, cancelScores]);
+    }, [tableRef, gameAnimations, paused, botSpeed, language, cancelScores]);
 
     const revealCutScore = useCallback((key: string, revealed: boolean): void => {
         if (running.current?.key !== key)

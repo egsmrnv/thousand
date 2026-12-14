@@ -5,12 +5,12 @@ import { getAutomaticAction, getAutomaticDelay, runAutomaticAction } from "./aut
 import { createGameEventDelivery } from "./events.ts";
 
 import type { GameController, GameUpdate, TableObservation } from "./types.ts";
-import type { GameEventBatch } from "./events.ts";
+import type { GameEventBatch, GameEventConsumer } from "./events.ts";
 
 import type { BotSpeed } from "./automation.ts";
 import { usePreferences } from "../preferences/context.ts";
 
-type PresentEvents = (batch: GameEventBatch, before: TableObservation, after: TableObservation, ownTransfers?: readonly CardTransfer[]) => void;
+type PresentEvents = (batch: GameEventBatch, before: TableObservation, after: TableObservation, ownTransfers?: readonly CardTransfer[]) => void | Promise<void>;
 
 // ##############
 // React game session.
@@ -24,14 +24,16 @@ type PresentEvents = (batch: GameEventBatch, before: TableObservation, after: Ta
  * (!) The complete GameState remains inside the controller.
  * (!) Полное состояние партии остаётся внутри контроллера.
  */
-export function useGame(controller: GameController, botSpeed: BotSpeed = "normal", paused = false, onEvents?: PresentEvents) {
+export function useGame(controller: GameController, botSpeed: BotSpeed = "normal", paused = false, presenting = false, presenters: readonly PresentEvents[] = [], ...consumers: GameEventConsumer[]) {
     const { motion: { gameAnimations } } = usePreferences();
     const [observation, setObservation] = useState(() => controller.getObservation());
     const [error, setError] = useState<string | null>(null);
     const [deliverEvents] = useState(() => createGameEventDelivery(controller.sessionId, controller.getEventCursor()));
 
     const observationRef = useRef<TableObservation | null>(observation);
-    const consumer = useRef(onEvents);
+    const listeners = useRef({ presenters, consumers });
+    const presentationStart = useRef<number | null>(null);
+    const freshBatch = useRef(false);
     const active = useRef(false);
 
     // ##############
@@ -40,8 +42,8 @@ export function useGame(controller: GameController, botSpeed: BotSpeed = "normal
     // ##############
 
     useLayoutEffect(() => {
-        consumer.current = onEvents;
-    }, [onEvents]);
+        listeners.current = { presenters, consumers };
+    }, [presenters, consumers]);
 
     useLayoutEffect(() => {
         active.current = true;
@@ -77,10 +79,15 @@ export function useGame(controller: GameController, botSpeed: BotSpeed = "normal
         {
             const next = update?.observation ?? controller.getObservation();
             observationRef.current = next;
+            freshBatch.current = update !== undefined && !document.hidden;
             // (!) Capture presentation origins before React can replace the old DOM.
             // (!) Считываем исходные позиции до того, как React обновит DOM.
             if (update !== undefined)
-                deliverEvents(update.batch, batch => consumer.current?.(batch, expected, next, ownTransfers));
+            {
+                const { presenters, consumers } = listeners.current;
+                const visual = presenters.map<GameEventConsumer>(present => batch => present(batch, expected, next, ownTransfers));
+                deliverEvents(update.batch, ...visual, ...consumers);
+            }
             setObservation(next);
             setError(failure);
         }
@@ -100,18 +107,34 @@ export function useGame(controller: GameController, botSpeed: BotSpeed = "normal
 
     useLayoutEffect(() => {
         if (paused || automaticAction === null)
+        {
+            freshBatch.current = false;
+            presentationStart.current = null;
             return;
+        }
+        if (presenting)
+        {
+            presentationStart.current = performance.now();
+            return;
+        }
+
+        // (!) Resuming the same snapshot keeps reading time but does not replay animation delays.
+        // (!) При возврате к снимку оставляем время чтения без повторного ожидания анимации.
+        const animate = freshBatch.current && gameAnimations;
+        freshBatch.current = false;
+        const elapsed = presentationStart.current === null ? 0 : performance.now() - presentationStart.current;
+        presentationStart.current = null;
 
         const timer = window.setTimeout(() => {
             execute(observation, () => runAutomaticAction(controller, automaticAction));
-        }, getAutomaticDelay(automaticAction, observation, botSpeed, gameAnimations));
+        }, getAutomaticDelay(automaticAction, observation, botSpeed, animate, elapsed));
 
         // (!) Cancel pending actions when the observation, speed or motion policy changes,
         // the game is paused or the game screen is unmounted.
         // (!) Отменяем ожидающие действия при смене наблюдения, скорости или режима движения,
         // паузе или выходе из игрового экрана.
         return () => window.clearTimeout(timer);
-    }, [controller, observation, automaticAction, execute, botSpeed, gameAnimations, paused]);
+    }, [controller, observation, automaticAction, execute, botSpeed, gameAnimations, paused, presenting]);
 
     // ##############
     // Public React game API.

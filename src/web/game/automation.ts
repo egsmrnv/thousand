@@ -1,6 +1,6 @@
 import { GAME_PHASES } from "thousand-game";
 import type { GameController, GameUpdate, TableObservation } from "./types.ts";
-import { CARD_PLAY_UNITS, DECK_CUT_UNITS, DECK_SHUFFLE_UNITS, MARRIAGE_ANIMATION_UNITS, getAnimationDuration, getDeckReviewDuration, getTrickAnimationUnits, getTrickReviewUnits, scaleDuration } from "../timing.ts";
+import { CARD_PLAY_UNITS, DECK_CUT_UNITS, DECK_SHUFFLE_UNITS, MARRIAGE_ANIMATION_UNITS, PRESENTATION_BUFFER, getAnimationDuration, getDeckReviewDuration, getTrickAnimationUnits, getTrickReviewUnits, scaleDuration } from "../timing.ts";
 import type { BotSpeed } from "../timing.ts";
 
 export type { BotSpeed } from "../timing.ts";
@@ -16,8 +16,6 @@ export type AutomaticAction = "cut" | "deal" | "handReview" | "challenge" | "bid
 // Game speed.
 // Скорость игры.
 // ##############
-
-const PRESENTATION_BUFFER = 400;
 
 const ACTION_DELAYS: Record<AutomaticAction, number> = {
     cut: 900,
@@ -111,7 +109,7 @@ export function getAutomaticPlayerId(action: AutomaticAction | null, observation
 // Задержка автоматического действия.
 // ##############
 
-export function getAutomaticDelay(action: AutomaticAction, observation: TableObservation, speed: BotSpeed = "normal", gameAnimations = true): number {
+export function getAutomaticDelay(action: AutomaticAction, observation: TableObservation, speed: BotSpeed = "normal", gameAnimations = true, presentationElapsed = 0): number {
     let delay = ACTION_DELAYS[action];
     const buffer = gameAnimations ? PRESENTATION_BUFFER : 0;
 
@@ -131,6 +129,11 @@ export function getAutomaticDelay(action: AutomaticAction, observation: TableObs
     }
 
     const scaledDelay = scaleDuration(delay, speed);
+    // (!) A bot can think during a transfer. Hand review still starts after dealing.
+    // (!) Время передачи входит в паузу бота. Проверка руки начинается после раздачи.
+    if (gameAnimations && (action === "exchange" || action === "contract"))
+        return Math.max(0, scaledDelay - presentationElapsed);
+
     if (observation.lastCut !== null && (action === "cut" || action === "deal"))
     {
         const { outcome } = observation.lastCut;

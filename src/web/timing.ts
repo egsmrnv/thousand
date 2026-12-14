@@ -8,6 +8,7 @@ export type BotSpeed = "slow" | "normal" | "fast";
 const SPEED_MULTIPLIERS: Record<BotSpeed, number> = { slow: 0.5, normal: 1, fast: 2 };
 const ANIMATION_UNIT_MS = 300;
 
+export const PRESENTATION_BUFFER = 400;
 export const CARD_PLAY_UNITS = 1;
 export const CARD_REVIEW_UNITS = 2;
 export const CARD_COLLECTION_UNITS = 1;

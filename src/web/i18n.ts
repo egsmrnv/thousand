@@ -411,6 +411,10 @@ const PHASE_KEYS: Record<GamePhase, MessageKey> = {
     [GAME_PHASES.FINISHED]: "phaseFinished"
 };
 
+export function getContractStatus(language: Language, remaining: number): string {
+    return remaining <= 0 ? translate(language, "contractTargetReached") : translate(language, "contractRemaining", { count: remaining });
+}
+
 export function getPhaseName(phase: GamePhase, language: Language): string {
     return translate(language, PHASE_KEYS[phase]);
 }

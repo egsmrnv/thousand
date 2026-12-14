@@ -59,23 +59,28 @@ export type GameEventConsumer = (batch: GameEventBatch) => void | Promise<void>;
  * Delivers each batch at most once to the current screen.
  * Передаёт каждую порцию текущему экрану не более одного раза.
  */
-export function createGameEventDelivery(sessionId: string, initialCursor: number): (batch: GameEventBatch, consume?: GameEventConsumer) => void {
+export function createGameEventDelivery(sessionId: string, initialCursor: number): (batch: GameEventBatch, ...consumers: GameEventConsumer[]) => void {
     let cursor = initialCursor;
 
-    return (batch, consume) => {
+    return (batch, ...consumers) => {
         if (batch.sessionId !== sessionId || batch.sequence <= cursor)
             return;
 
         cursor = batch.sequence;
-        try {
-            // (!) Never wait for an effect or retry a failed delivery.
-            // (!) Не ждём завершения эффекта и не повторяем доставку при ошибке.
-            const pending = consume?.(batch);
-            if (pending !== undefined)
-                void Promise.resolve(pending).catch(() => {});
-        } catch {
-            // (!) A presentation error cannot replay a committed command.
-            // (!) Ошибка представления не приводит к повтору принятой команды.
+        // (!) Copy only the public batch. A consumer cannot change the next consumer's input.
+        // (!) Копируем только публичную порцию. Обработчик не меняет входные данные следующего.
+        for (const consume of consumers)
+        {
+            try {
+                // (!) Never wait for an effect or retry a failed delivery.
+                // (!) Не ждём завершения эффекта и не повторяем доставку при ошибке.
+                const pending = consume(structuredClone(batch));
+                if (pending !== undefined)
+                    void Promise.resolve(pending).catch(() => {});
+            } catch {
+                // (!) A presentation error cannot replay a committed command.
+                // (!) Ошибка представления не приводит к повтору принятой команды.
+            }
         }
     };
 }

@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from "react";
 import type { TablePlayer } from "../game/table-model.ts";
 import { Icon } from "../PlayingCard.tsx";
 import { ScoreValue } from "./ScoreValue.tsx";
+import { getContractStatus } from "../i18n.ts";
 import { useTranslation } from "../locale-context.ts";
 
 // ##############
@@ -24,7 +25,7 @@ type PlayerSeatProps = {
 // ##############
 
 export function PlayerSeat({ player, activity, awaitingCard, onReceiveCard, onUndoTransfer, children }: PlayerSeatProps): ReactElement {
-    const { t } = useTranslation();
+    const { t, language } = useTranslation();
     const progress = player.contractProgress;
 
     return (
@@ -62,7 +63,7 @@ export function PlayerSeat({ player, activity, awaitingCard, onReceiveCard, onUn
                                         <span className="contract-fill" aria-hidden="true"/>
                                     </div>
                                 </div>
-                                <span>{progress.remaining === 0 ? t("contractTargetReached") : t("contractRemaining", { count: progress.remaining })}</span>
+                                <span className="contract-status"><span className="contract-actual">{getContractStatus(language, progress.remaining)}</span><span className="contract-preview" aria-hidden="true"/></span>
                             </>
                         )}
                         <span>{t("tricks")}: {player.tricksWon}</span>

@@ -420,7 +420,7 @@ async function openSession({count, width, height, language, touch = false, dange
                 if (this === row.firstElementChild)
                     cardPlay.deck.push({ kind, key, duration, packets: [...row.children].map(packet => Number(packet.dataset.count)), reviewVisible: document.querySelector(".cut-reveal") !== null && document.querySelector("[data-cut-motion]") === null });
 
-                if (kind === "shuffle" && cardPlay.holdShuffle) {
+                if ((kind === "shuffle" && cardPlay.holdShuffle) || (kind === "cut" && cardPlay.holdCut)) {
                     animation.pause();
                     animation.currentTime = 0;
                 } else finishOnClock();
@@ -776,11 +776,17 @@ async function run(config) {
                 points: Number(contract.querySelector(".score-animated").textContent),
                 actual: Number(contract.querySelector(".score-actual").textContent),
                 amount: contract.querySelector("progress").max,
+                status: contract.parentElement.querySelector('.contract-preview[aria-hidden="true"]').textContent,
+                actualStatus: contract.parentElement.querySelector(".contract-actual").textContent,
+                language: document.documentElement.lang,
                 accessible: contract.querySelector("progress").value,
                 fraction: Number(contract.style.getPropertyValue("--progress-preview"))
             })));
-            for (const { preview, points, actual, amount, accessible, fraction } of contractFrames) {
+            for (const { preview, points, actual, amount, accessible, fraction, status, actualStatus, language } of contractFrames) {
                 assert(animationsEnabled);
+                const label = value => language === "ru" ? (value >= amount ? "✓ Набрано" : `Ещё ${amount - value}`) : (value >= amount ? "✓ Target reached" : `${amount - value} left`);
+                assert.equal(status,label(points));
+                assert.equal(actualStatus,label(actual));
                 assert(Number.isInteger(points));
                 assert.equal(accessible,Math.min(actual,amount));
                 assert.equal(fraction,Math.min(points/amount,1));
@@ -792,6 +798,7 @@ async function run(config) {
                     await page.emulateMedia({reducedMotion:"reduce"});
                     await page.locator('html[data-reduced-motion="all"]').waitFor({state:"attached"});
                     assert.equal(await page.locator('[data-score="round"][data-score-counting], [data-progress-preview]').count(),0);
+                    assert.equal(await page.locator(".contract-preview:not(:empty)").count(),0);
                     await page.emulateMedia({reducedMotion:"no-preference"});
                     await page.locator("html[data-reduced-motion]").waitFor({state:"detached"});
                 }
@@ -1122,6 +1129,9 @@ async function run(config) {
                 assert.equal(Number(await cutCount.inputValue()),initial);
                 const deckCountBefore = await page.evaluate(() => window.cardPlayCheck.deck.length);
                 const reduced = mode === "full" && count === 3;
+                const stallCut = mode === "full" && count === 4 && animationsEnabled;
+                if (stallCut)
+                    await page.evaluate(() => { window.cardPlayCheck.holdCut = true; });
                 if (reduced) {
                     await page.emulateMedia({reducedMotion:"reduce"});
                     await page.locator('html[data-reduced-motion="all"]').waitFor({state:"attached"});
@@ -1139,6 +1149,12 @@ async function run(config) {
                     assert.equal(newEffects[0].kind,"cut");
                     assert.deepEqual(newEffects[0].packets,[24-initial,initial]);
                     await page.clock.runFor(newEffects[0].duration);
+                    if (stallCut) {
+                        assert.equal(await page.locator("[data-cut-motion]").count(),1);
+                        await page.clock.runFor(newEffects[0].duration);
+                        await page.evaluate(() => { window.cardPlayCheck.holdCut = false; });
+                        assert.equal(await page.locator(".deck-motion, [data-cut-motion], [data-deck-motion-hidden], [data-score-counting]").count(),0);
+                    }
                 }
                 assert(await cut.count() === 0 || await page.locator(".revealed-card").isVisible());
                 checkedCut = true;
@@ -1231,6 +1247,13 @@ async function run(config) {
                     const added = await exchange.locator(".hand-slot").evaluateAll((cards, previous) => cards.map(card => card.dataset.cardId).filter(id => !previous.includes(id)),handBeforeTalon);
                     const marked = await talon.evaluateAll(cards => cards.map(card => card.dataset.cardId));
                     assert.equal(await talon.locator(".hand-talon").count(),count === 2 ? 2 : 3);
+                    assert(await talon.locator(".hand-card-indicators").evaluateAll(groups => groups.every(group => {
+                        const area = group.getBoundingClientRect();
+                        return [...group.children].every(badge => {
+                            const bounds = badge.getBoundingClientRect();
+                            return bounds.top >= area.top - 1 && bounds.bottom <= area.bottom + 1 && bounds.right <= area.right + 1;
+                        });
+                    })));
                     assert.match(await talon.locator(".hand-talon .icon use").first().getAttribute("href"), /\/assets\/tabler\.svg#outline-cards$/);
                     assert.deepEqual(added,marked);
                     assert.equal(await exchange.locator(".talon-cards .playing-card, [data-selected-talon]").count(),0);

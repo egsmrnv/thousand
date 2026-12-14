@@ -113,9 +113,9 @@ The CLI and browser use the same opponent profiles, strategies and rules engine.
 | v0.2.0 | Console Edition | CLI, Hot Seat multiplayer, English and Russian localization | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.2.0) |
 | v0.3.0 | Computer Opponents | Computer players, decision algorithms, strategies and difficulty levels | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.3.0) |
 | v0.4.0 | Browser Edition | React-based browser client and interactive game interface | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.4.0) |
-| v0.5.0 | Visual Design | Final card and table design, interface, accessibility, preferences, game history, illustrated guide and event support for future effects | Pending final checks |
-| v0.5.1 | Animations & Audio | Animate game actions and add sound effects | In progress. Shuffles, cuts, deals, card plays, trick collection, marriage and trump effects |
-| v0.6.0 | Multiplayer | Game server, online rooms and state synchronization | Planned |
+| v0.5.0 | Visual Design | Final card and table design, interface, accessibility, preferences, game history, illustrated guide and event support for future effects | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.5.0) |
+| v0.6.0 | Animations & Audio | Animate game actions and add sound effects | In progress |
+| v0.7.0 | Multiplayer | Game server, online rooms and state synchronization | Planned |
 | v0.9.0 | Beta | Comprehensive testing, optimization and bug fixes | Planned |
 | v1.0.0 | Release | First stable public release | Planned |
 
@@ -279,9 +279,9 @@ CLI и браузер используют общие профили, страт
 | v0.2.0 | Console Edition | CLI, локальная игра Hot Seat, русский и английский языки | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.2.0) |
 | v0.3.0 | Computer Opponents | Компьютерные соперники, алгоритмы принятия решений, стратегии и уровни сложности | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.3.0) |
 | v0.4.0 | Browser Edition | Браузерный клиент на React и интерактивный игровой интерфейс | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.4.0) |
-| v0.5.0 | Visual Design | Завершение оформления карт и стола, интерфейса, доступности, настроек, истории и иллюстрированного руководства. Подготовка событий для игровых эффектов | Ожидает финальных проверок |
-| v0.5.1 | Animations & Audio | Анимации игровых действий и звуковое сопровождение | В работе. Перемешивание, снятие и раздача колоды, перелёт карты, сбор взятки, марьяж и смена козыря |
-| v0.6.0 | Multiplayer | Игровой сервер, сетевые комнаты и синхронизация состояния | Запланировано |
+| v0.5.0 | Visual Design | Завершение оформления карт и стола, интерфейса, доступности, настроек, истории и иллюстрированного руководства. Подготовка событий для игровых эффектов | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.5.0) |
+| v0.6.0 | Animations & Audio | Анимации игровых действий и звуковое сопровождение | В работе |
+| v0.7.0 | Multiplayer | Игровой сервер, сетевые комнаты и синхронизация состояния | Запланировано |
 | v0.9.0 | Beta | Комплексное тестирование, оптимизация и исправление ошибок | Запланировано |
 | v1.0.0 | Release | Первая стабильная публичная версия | Запланировано |
 

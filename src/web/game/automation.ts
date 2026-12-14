@@ -155,8 +155,7 @@ export function runAutomaticAction(controller: GameController, action: Automatic
             return controller.cutBot();
 
         case "deal":
-            controller.deal();
-            break;
+            return controller.deal();
 
         case "handReview":
             return controller.reviewBot();

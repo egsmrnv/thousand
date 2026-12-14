@@ -8,7 +8,7 @@ import { createGameController } from "../src/web/game/controller.ts";
 import { createGameEventDelivery } from "../src/web/game/events.ts";
 
 import { getAutomaticAction, getAutomaticDelay, getAutomaticPlayerId, runAutomaticAction } from "../src/web/game/automation.ts";
-import { CARD_PLAY_UNITS, MARRIAGE_ANIMATION_UNITS, TRUMP_ANIMATION_UNITS, getAnimationDuration, getTrickAnimationUnits, scaleDuration } from "../src/web/timing.ts";
+import { CARD_PLAY_UNITS, DEAL_INTERVAL_UNITS, MARRIAGE_ANIMATION_UNITS, TRUMP_ANIMATION_UNITS, getAnimationDuration, getDealDuration, getTrickAnimationUnits, scaleDuration } from "../src/web/timing.ts";
 
 import { getGameStatistics } from "../src/web/game/results-model.ts";
 import { DEFAULT_PLAYER_COUNT, TABLE_DISTRIBUTION } from "../src/web/game/types.ts";
@@ -197,8 +197,65 @@ test("Browser controller rejects repeated dealing", () => {
     controller.cut(1);
     controller.deal();
 
+    const before = controller.getObservation();
+    const cursor = controller.getEventCursor();
     assert.throws(() => controller.deal());
+    assert.deepEqual(controller.getObservation(), before);
+    assert.equal(controller.getEventCursor(), cursor);
 });
+
+for (const playerCount of [2, 3, 4]) {
+    test(`A deal for ${playerCount} players publishes only counts in engine order`, () => {
+        const opponents = ["aries", "taurus", "gemini"].slice(0, playerCount - 1);
+        const samples = [1.5 / playerCount];
+        const controller = createGameController({ playerCount, opponents }, { game: () => samples.shift() ?? .99, bots: () => .5 }, () => ({ kind: "cut", count: 1 }));
+        controller.start();
+        if (playerCount === 2)
+            controller.cut(1);
+        else
+            runAutomaticAction(controller, "cut");
+
+        const cursor = controller.getEventCursor();
+        const { observation, batch } = runAutomaticAction(controller, "deal");
+        const active = playerCount === 4 ? [0, 2, 3] : playerCount === 3 ? [0, 1, 2] : [0, 1];
+        const perHand = playerCount === 2 ? 10 : 7;
+        const talonCounts = playerCount === 2 ? [2, 2] : [3, 0];
+        assert.deepEqual(batch.events, [{
+            kind: "cardsDealt",
+            dealerId: 1,
+            cardCount: 24,
+            recipients: active.map(playerId => ({ playerId, count: perHand })),
+            talonCounts
+        }]);
+        assert.equal(batch.sequence, cursor + 1);
+        assert.equal(observation.deckCount, 0);
+        assert.deepEqual(observation.visibleTalon, []);
+        assert.deepEqual(observation.talonCounts, talonCounts);
+        if (playerCount === 4)
+            assert.equal(observation.players.find(player => player.playerId === 1).handSize, 0);
+
+        const deck = createDeck();
+        const afterCut = [...deck.slice(1), deck[0]];
+        const expected = Array.from({ length: perHand }, (_, index) => afterCut[index * active.length]);
+        assert.deepEqual(observation.hand, expected);
+
+        const deliver = createGameEventDelivery(controller.sessionId, cursor);
+        const delivered = [];
+        deliver(batch, item => delivered.push(item));
+        controller.getObservation();
+        deliver(batch, item => delivered.push(item));
+        assert.deepEqual(delivered, [batch]);
+        batch.events[0].recipients[0].count = 0;
+        batch.events[0].talonCounts[0] = 0;
+        assert.deepEqual(controller.getObservation(), observation);
+
+        controller.reviewHand(false);
+        const next = controller.getObservation();
+        assert.equal(getAutomaticAction(next), "handReview");
+        assert.equal(getAutomaticDelay("handReview", next), 450);
+        assert.equal(controller.getEventCursor(), cursor + 1);
+    });
+}
 
 test("Browser controller hides private information", () => {
     const controller = createController();
@@ -1532,6 +1589,19 @@ for (const playerId of [0, 1]) {
             { kind: "dealAttemptStarted", previousDealAttempt: before.dealAttempt, dealAttempt: observation.dealAttempt },
             { kind: "deckShuffled", dealerId: observation.dealerId, count: 24 }
         ]);
+        if (observation.currentPlayerId === 0)
+            controller.cut(1);
+        else
+            runAutomaticAction(controller, "cut");
+        const replacement = runAutomaticAction(controller, "deal");
+        assert.equal(replacement.batch.dealAttempt, observation.dealAttempt);
+        assert.deepEqual(replacement.batch.events, [{
+            kind: "cardsDealt",
+            dealerId: observation.dealerId,
+            cardCount: 24,
+            recipients: [{ playerId: 0, count: 10 }, { playerId: 1, count: 10 }],
+            talonCounts: [2, 2]
+        }]);
     });
 }
 
@@ -2359,6 +2429,11 @@ test("Card effects and automatic waits share the game speed scale", () => {
         assert.equal(getAutomaticDelay("continueTrick", observation, speed), reviewDelay);
         assert.equal(getAutomaticDelay("play", { ...observation, lastMarriage: { kind: "ace" } }, speed), scaleDuration(1600, speed));
     }
+});
+
+test("Deal timing counts overlapping flights from one start", () => {
+    assert.deepEqual(["slow", "normal", "fast"].map(speed => getDealDuration(24, speed)), [4050, 2025, 1013]);
+    assert.deepEqual([0, 1, 2, 3].map(index => getAnimationDuration(index * DEAL_INTERVAL_UNITS, "fast")), [0, 38, 75, 113]);
 });
 
 test("Game speed affects important event delays", () => {

@@ -16,6 +16,8 @@ export const TRUMP_ANIMATION_UNITS = 1;
 export const DECK_SHUFFLE_UNITS = 3;
 export const DECK_CUT_UNITS = 2;
 export const DECK_REVIEW_UNITS = 2;
+export const DEAL_CARD_UNITS = 1;
+export const DEAL_INTERVAL_UNITS = .25;
 
 export function scaleDuration(milliseconds: number, speed: BotSpeed): number {
     return Math.round(milliseconds / SPEED_MULTIPLIERS[speed]);
@@ -32,4 +34,8 @@ export function getTrickAnimationUnits(hasRemainingTalon: boolean): number {
 
 export function getDeckReviewDuration(dealerChanged: boolean, speed: BotSpeed): number {
     return Math.max(getAnimationDuration(DECK_REVIEW_UNITS, speed), dealerChanged ? 2400 : 1400);
+}
+
+export function getDealDuration(cardCount: number, speed: BotSpeed): number {
+    return getAnimationDuration(DEAL_CARD_UNITS + (cardCount - 1) * DEAL_INTERVAL_UNITS, speed);
 }

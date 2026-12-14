@@ -972,6 +972,14 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 .deck-motion-packet, .deck-motion-packet .card-back { position: absolute; inset: 0; }
 .deck-motion-packet .card-back { transform: translate(var(--deck-motion-depth), calc(-1 * var(--deck-motion-depth))); }
 
+.deal-motion { position: absolute; }
+.deal-motion .deck-pile { width: 100%; }
+.deal-motion .deck-pile .card-back { transform: translate(calc(var(--layer) * var(--deal-depth)), calc(var(--layer) * -1 * var(--deal-depth))); }
+.deal-motion .card-back[hidden] { display: none; }
+.deal-flight, .deal-flight .card-back { position: absolute; inset: 0; }
+.deal-flight, [data-deal-pending] { opacity: 0; }
+.center-actions[data-deal-review] { visibility: hidden; }
+
 .revealed-card {
     width: clamp(18px, min(9vw, 10dvh, 25cqb), 85px);
 }

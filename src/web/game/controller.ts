@@ -311,10 +311,11 @@ export function createGameController(configuration: GameConfiguration, random: G
     // Раздача карт.
     // ##############
 
-    function deal(): void {
+    function deal(): GameUpdate {
         if (game.phase !== GAME_PHASES.DEALING || game.players.some(player => player.hand.length > 0))
             throw new Error("Cannot deal cards.");
 
+        const cardCount = game.deck.length;
         dealRound(game);
 
         lastCut = null;
@@ -322,6 +323,13 @@ export function createGameController(configuration: GameConfiguration, random: G
         challengeReviews.clear();
         lastChallenge = null;
         resetTrickState();
+        return completeWithEvents([{
+            kind: "cardsDealt",
+            dealerId: game.dealerId,
+            cardCount,
+            recipients: getActivePlayers(game).map(player => ({ playerId: player.id, count: player.hand.length })),
+            talonCounts: [game.talon.length, game.secondTalon.length]
+        }]);
     }
 
     // ##############

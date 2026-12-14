@@ -105,7 +105,7 @@ export type GameController = {
     readonly cut: (count: number) => CutResult & GameUpdate;
     readonly cutBot: () => CutResult & GameUpdate;
 
-    readonly deal: () => void;
+    readonly deal: () => GameUpdate;
 
     readonly reviewHand: (redeal: boolean) => GameUpdate | void;
     readonly reviewBot: () => GameUpdate | void;

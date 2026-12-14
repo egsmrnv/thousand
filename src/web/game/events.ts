@@ -1,6 +1,13 @@
 import type { Card, CutResult, MarriageDeclaration, PlayedCard, Suit } from "thousand-game";
 
 export type DeckShuffledEvent = { readonly kind: "deckShuffled"; readonly dealerId: number; readonly count: number };
+export type CardsDealtEvent = {
+    readonly kind: "cardsDealt";
+    readonly dealerId: number;
+    readonly cardCount: number;
+    readonly recipients: readonly { readonly playerId: number; readonly count: number }[];
+    readonly talonCounts: readonly [number, number];
+};
 export type DeckCutEvent = {
     readonly kind: "deckCut";
     readonly playerId: number;
@@ -19,6 +26,7 @@ export type DeckCutEvent = {
 export type GameEvent =
     | DeckShuffledEvent
     | DeckCutEvent
+    | CardsDealtEvent
     | { readonly kind: "cardPlayed"; readonly playerId: number; readonly card: Card }
     | { readonly kind: "marriageDeclared"; readonly playerId: number; readonly marriage: MarriageDeclaration }
     | { readonly kind: "trumpChanged"; readonly playerId: number | null; readonly suit: Suit | null }

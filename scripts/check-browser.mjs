@@ -356,19 +356,29 @@ async function openSession({count, width, height, language, touch = false, dange
         Math.random = () => next() / 2 ** 32;
         Object.defineProperty(Crypto.prototype, "getRandomValues", { value(array) { for(let i=0;i<array.length;i++) array[i]=next(); return array; } });
         const animate = Element.prototype.animate;
-        const cardPlay = { plays: [], collections: [], announcements: [], deck: [], holdHuman: false, holdShuffle: false };
+        const cardPlay = { plays: [], collections: [], announcements: [], deck: [], deals: [], holdHuman: false, holdShuffle: false };
         window.cardPlayCheck = cardPlay;
         Element.prototype.animate = function (...args) {
             const animation = animate.apply(this, args);
-            const duration = animation.effect.getTiming().duration;
+            const { duration, delay } = animation.effect.getTiming();
             function finishOnClock() {
                 // Keep the visual phases aligned with Playwright's virtual timers.
                 setTimeout(() => {
                     if (animation.playState !== "idle" && animation.playState !== "finished") animation.finish();
-                }, duration);
+                }, delay + duration);
             }
 
-            if (this.classList.contains("deck-motion-packet")) {
+            if (this.classList.contains("deal-flight")) {
+                cardPlay.deals.push({
+                    key: this.parentElement.dataset.dealEffect,
+                    target: this.dataset.dealTarget,
+                    delay,
+                    duration,
+                    onlyBack: this.children.length === 1 && this.firstElementChild.classList.contains("card-back"),
+                    gated: document.querySelector("[data-deal-review][inert]") !== null && document.querySelector("#game-decision[open], .hand-slot[data-marriage]") === null
+                });
+                finishOnClock();
+            } else if (this.classList.contains("deck-motion-packet")) {
                 const row = this.parentElement;
                 const { deckMotion: kind, deckEffect: key } = row.dataset;
                 if (this === row.firstElementChild)
@@ -747,6 +757,7 @@ async function run(config) {
             }
             const review = page.getByRole("button",{name:choices.review});
             if (await review.count()) {
+                assert.equal(await page.locator(".deal-motion, [data-deal-pending], [data-deal-review]").count(),0);
                 assert(await review.evaluate(el=>el.closest(".center-actions")!==null));
                 assert.equal(await review.locator("kbd").textContent(),"(Enter)");
                 if (count===4 && width===320 && completed===0) {
@@ -1121,7 +1132,15 @@ async function run(config) {
         assert(preferencesVerified);
         assert(checkedPause);
         if (mode === "full") {
-            const { plays, collections, announcements, deck } = await page.evaluate(() => window.cardPlayCheck);
+            const { plays, collections, announcements, deck, deals } = await page.evaluate(() => window.cardPlayCheck);
+            assert(deals.length >= 24);
+            for (const key of new Set(deals.map(flight => flight.key))) {
+                const flights = deals.filter(flight => flight.key === key);
+                const handCount = count === 2 ? 20 : 21;
+                assert.equal(flights.length,24);
+                assert.deepEqual(flights.map(flight => flight.target),[...Array(handCount).fill("hand"),...Array(24-handCount).fill("talon")]);
+                assert(flights.every((flight, index) => flight.onlyBack && flight.gated && flight.delay === Math.round(index * flight.duration / 4)));
+            }
             for (const [index, motion] of deck.entries()) {
                 const batch = motion.key.slice(0, motion.key.lastIndexOf(":"));
                 const cut = deck.slice(0,index).find(effect => effect.kind === "cut" && effect.key.startsWith(`${batch}:`));

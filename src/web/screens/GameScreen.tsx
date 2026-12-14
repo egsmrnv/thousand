@@ -66,9 +66,10 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     const [preferencesOpen, setPreferencesOpen] = useState(false);
     const tableRef = useRef<HTMLElement>(null);
     const paused = historyOpen || preferencesOpen;
-    const { captureEvents, showEffects, cancelEffects } = useCardAnimations(tableRef, controller.sessionId, controller.humanPlayerId, paused);
-    const game = useGame(controller, gameplay.botSpeed, paused, captureEvents);
-    const { observation, error, automaticAction } = game;
+    const { captureEvents, showEffects, cancelEffects, dealing } = useCardAnimations(tableRef, controller.sessionId, controller.humanPlayerId, paused);
+    const game = useGame(controller, gameplay.botSpeed, paused || dealing, captureEvents);
+    const { observation, error } = game;
+    const automaticAction = dealing ? null : game.automaticAction;
     const [cutCount, setCutCount] = useState(12);
     const [selection, setSelection] = useState<CardSelection | null>(null);
     const [exchangeDraft, setExchangeDraft] = useState(EMPTY_TRANSFERS);
@@ -125,9 +126,9 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
             return;
 
         const action = table?.querySelector<HTMLElement>(".cut-controls select")
-            ?? table?.querySelector<HTMLElement>(".center-actions button:not(:disabled), .next-round-button");
+            ?? table?.querySelector<HTMLElement>(".center-actions:not([inert]) button:not(:disabled), .next-round-button");
         (action ?? table)?.focus({ preventScroll: true });
-    }, [observation, handInteraction.canPlay, isExchanging, exchangeDraft, historyOpen, preferencesOpen]);
+    }, [observation, dealing, handInteraction.canPlay, isExchanging, exchangeDraft, historyOpen, preferencesOpen]);
 
     useLayoutEffect(() => {
         if (error === null)
@@ -365,7 +366,7 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     );
 
     const centerActions = (
-        <div className="center-actions">
+        <div className="center-actions" inert={dealing} data-deal-review={dealing || undefined}>
             {observation.phase === GAME_PHASES.WAITING && (<button type="button" className="primary-table-action" aria-keyshortcuts="Enter" onClick={game.start}>{t("startGame")}<KeyHint keyName="Enter" stacked/></button>)}
 
             {maxCutCount !== null && (
@@ -419,7 +420,7 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
             <CurrentRoundHistory observation={observation} getBotId={game.getBotId}/>
         </ModalDialog>
     );
-    const decision = getDecision();
+    const decision = dealing ? null : getDecision();
 
     const showRandomHint = canTransferSelected && remainingRecipientIds.length > 1;
     const exchange = isExchanging ? {
@@ -471,5 +472,5 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
         </div>
     );
 
-    return (<GameTable observation={observation} players={players} tableRef={tableRef} handInteraction={handInteraction} actionCardId={actionCardId} onSelectCard={selectCard} onConfirmCard={confirmCard} onKeyDown={handleTableKey} toolbar={toolbar} tableStatus={tableStatus} decision={decision === null ? null : { ...decision, content: <>{errorMessage}{decision.content}</> }} historyDialog={historyDialog} onPreferencesOpenChange={setPreferencesOpen} playerActivity={playerActivity} centerStatus={centerStatus} centerActions={centerActions} secondaryActions={secondaryActions} cardActions={cardActions} exchange={exchange} roundResults={roundResults}/>);
+    return (<GameTable observation={observation} players={players} tableRef={tableRef} handInteraction={handInteraction} dealing={dealing} actionCardId={actionCardId} onSelectCard={selectCard} onConfirmCard={confirmCard} onKeyDown={handleTableKey} toolbar={toolbar} tableStatus={tableStatus} decision={decision === null ? null : { ...decision, content: <>{errorMessage}{decision.content}</> }} historyDialog={historyDialog} onPreferencesOpenChange={setPreferencesOpen} playerActivity={playerActivity} centerStatus={centerStatus} centerActions={centerActions} secondaryActions={secondaryActions} cardActions={cardActions} exchange={exchange} roundResults={roundResults}/>);
 }

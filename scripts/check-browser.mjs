@@ -356,17 +356,24 @@ async function openSession({count, width, height, language, touch = false, dange
         Math.random = () => next() / 2 ** 32;
         Object.defineProperty(Crypto.prototype, "getRandomValues", { value(array) { for(let i=0;i<array.length;i++) array[i]=next(); return array; } });
         const animate = Element.prototype.animate;
-        const cardPlay = { plays: [], collections: [], holdHuman: false };
+        const cardPlay = { plays: [], collections: [], announcements: [], holdHuman: false };
         window.cardPlayCheck = cardPlay;
         Element.prototype.animate = function (...args) {
             const animation = animate.apply(this, args);
+            const duration = animation.effect.getTiming().duration;
+            function finishOnClock() {
+                // Keep the visual phases aligned with Playwright's virtual timers.
+                setTimeout(() => {
+                    if (animation.playState !== "idle" && animation.playState !== "finished") animation.finish();
+                }, duration);
+            }
+
             if (this.classList.contains("card-motion")) {
                 const playerId = this.dataset.playerId;
                 const key = this.dataset.cardEffect;
                 const batch = key.slice(0, key.lastIndexOf(":"));
                 const talon = document.querySelector("[data-remaining-talon]");
                 const play = this.classList.contains("card-play-effect");
-                const duration = animation.effect.getTiming().duration;
                 if (play)
                     cardPlay.plays.push({ playerId, batch, duration, completed: document.querySelector("[data-completed-trick]") !== null, talonHidden: talon?.hasAttribute("data-card-collection-hidden") });
                 else {
@@ -378,11 +385,14 @@ async function openSession({count, width, height, language, touch = false, dange
                     cardPlay.holdHuman = false;
                     animation.pause();
                     animation.currentTime = 0;
-                } else {
-                    // Keep the visual phases aligned with Playwright's virtual timers.
-                    setTimeout(() => {
-                        if (animation.playState !== "idle" && animation.playState !== "finished") animation.finish();
-                    }, duration);
+                } else finishOnClock();
+            } else {
+                const kind = ["marriage-result", "marriage-bonus", "marriage-card-glow", "trump-summary"].find(name => this.classList.contains(name));
+                if (kind !== undefined) {
+                    const batch = animation.id.slice(0, animation.id.lastIndexOf(":"));
+                    const flight = document.querySelector(".card-play-effect");
+                    cardPlay.announcements.push({ kind, batch, duration, flight: flight !== null, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches, marriageKind: document.querySelector(".marriage-result")?.dataset.marriageKind });
+                    finishOnClock();
                 }
             }
             return animation;
@@ -1075,7 +1085,7 @@ async function run(config) {
         assert(preferencesVerified);
         assert(checkedPause);
         if (mode === "full") {
-            const { plays, collections } = await page.evaluate(() => window.cardPlayCheck);
+            const { plays, collections, announcements } = await page.evaluate(() => window.cardPlayCheck);
             assert(plays.some(play => play.playerId !== "0"));
             assert(plays.some(play => play.completed));
             const trick = collections.find(effect => effect.kind === "trick");
@@ -1084,6 +1094,18 @@ async function run(config) {
             const flight = plays.find(play => play.batch === trick.batch);
             assert(flight?.completed);
             assert.equal(flight.duration, trick.duration);
+            assert(announcements.some(effect => effect.kind === "marriage-bonus"));
+            assert(announcements.some(effect => effect.kind === "marriage-card-glow"));
+            assert(announcements.some(effect => effect.kind === "trump-summary"));
+            assert.equal(new Set(announcements.map(effect => `${effect.batch}:${effect.kind}`)).size, announcements.length);
+            for (const effect of announcements) {
+                const flight = plays.find(play => play.batch === effect.batch);
+                assert(flight);
+                assert.equal(effect.flight, false);
+                assert.equal(effect.reduced, false);
+                assert.equal(effect.duration, flight.duration * (effect.kind === "trump-summary" ? 1 : 2));
+                if (effect.marriageKind === "ace") assert.notEqual(effect.kind, "trump-summary");
+            }
             if (count === 2) {
                 const talon = collections.find(effect => effect.kind === "talon");
                 assert(talon);

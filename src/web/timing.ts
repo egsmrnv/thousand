@@ -11,6 +11,8 @@ const ANIMATION_UNIT_MS = 300;
 export const CARD_PLAY_UNITS = 1;
 export const CARD_REVIEW_UNITS = 2;
 export const CARD_COLLECTION_UNITS = 1;
+export const MARRIAGE_ANIMATION_UNITS = 2;
+export const TRUMP_ANIMATION_UNITS = 1;
 
 export function scaleDuration(milliseconds: number, speed: BotSpeed): number {
     return Math.round(milliseconds / SPEED_MULTIPLIERS[speed]);

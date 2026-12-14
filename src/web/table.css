@@ -1003,6 +1003,7 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 }
 
 .trick-card {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1019,6 +1020,16 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 }
 
 .card-motion { position: absolute; transform-origin: top left; }
+.marriage-card-glow {
+    position: absolute;
+    inset: 0 0 auto;
+    aspect-ratio: 5 / 7;
+    border-radius: 5% / 3.57%;
+    box-shadow: 0 0 16px color-mix(in srgb, var(--highlight) 65%, transparent);
+    opacity: 0;
+    pointer-events: none;
+}
+
 .trick-cards [data-card-play-hidden] { opacity: 0; }
 .table-center [data-card-collection-hidden] { visibility: hidden; }
 
@@ -1249,6 +1260,8 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     border-radius: 10px;
     font-size: calc(.79rem * var(--text-scale));
 }
+
+.marriage-bonus { display: inline-block; }
 
 .trick-result {
     align-items: center;

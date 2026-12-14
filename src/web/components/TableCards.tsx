@@ -41,6 +41,7 @@ export function TableCards({ observation, players, style, compact }: TableCardsP
     const penalizedPlayer = penalty === null ? undefined : players.find(player => player.playerId === penalty.playerId);
 
     const lastTrick = observation.lastTrick;
+    const marriageCardId = observation.lastMarriage === null ? null : getCardId(observation.lastMarriage.card);
     const displayedTrick = lastTrick?.cards ?? observation.currentTrick;
     const showTrick = displayedTrick.length > 0 || observation.phase === GAME_PHASES.PLAYING || lastTrick !== null || observation.lastPlayPenalized;
 
@@ -72,6 +73,7 @@ export function TableCards({ observation, players, style, compact }: TableCardsP
                         {displayedTrick.map(play => (
                             <div className="trick-card" key={getCardId(play.card)} data-player-id={play.playerId} data-card-id={getCardId(play.card)} data-winner={lastTrick?.winnerId === play.playerId}>
                                 <PlayingCard {...toCardFace(play.card, language)} style={style} compact={compact}/>
+                                {observation.lastMarriage?.playerId === play.playerId && marriageCardId === getCardId(play.card) && (<span className="marriage-card-glow" aria-hidden="true"/>)}
                                 <span className="card-group-label">{players.find(player => player.playerId === play.playerId)?.name}</span>
                             </div>
                         ))}

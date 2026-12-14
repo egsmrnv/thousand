@@ -53,7 +53,7 @@ export function TrickControls({ observation, players, style }: TrickControlsProp
 
     return (
         <section className="trick-controls" aria-label={t("trickPlay")}>
-            <div className="trump-summary">
+            <div className="trump-summary" data-trump-suit={trump.suit ?? "none"} data-player-id={trump.playerId ?? undefined}>
                 {trump.suit === null ? (<span>{t("noTrump")}</span>) : (
                     <>
                         <strong className="suit-heading">{t("trumpLabel")} <SuitLabel suit={trump.suit} style={style}/></strong>
@@ -63,9 +63,9 @@ export function TrickControls({ observation, players, style }: TrickControlsProp
             </div>
 
             {lastMarriage !== null && (
-                <div className="marriage-result" role="status">
+                <div className="marriage-result" role="status" data-player-id={lastMarriage.playerId} data-marriage-kind={lastMarriage.kind} data-marriage-suit={lastMarriage.kind === "suit" ? lastMarriage.suit : undefined}>
                     <strong className="suit-heading">{lastMarriage.kind === "ace" ? t("aceMarriage") : <>{t("marriageLabel")} <SuitLabel suit={lastMarriage.suit} style={style}/></>}</strong>
-                    <span>{getPlayerName(lastMarriage.playerId)} · +{lastMarriage.points}</span>
+                    <span>{getPlayerName(lastMarriage.playerId)} · <span className="marriage-bonus" data-points={lastMarriage.points}>+{lastMarriage.points}</span></span>
                 </div>
             )}
 

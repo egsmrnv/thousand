@@ -10,6 +10,8 @@ import { usePreferences } from "../preferences/context.ts";
 import { useTranslation } from "../locale-context.ts";
 import { animateCards } from "./card-motion.ts";
 import type { CardMotion } from "./card-motion.ts";
+import { animateAnnouncements } from "./announcements.ts";
+import type { MarriageAnnouncement, TrumpAnnouncement } from "./announcements.ts";
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 const COLLECTED_CARD_SCALE = 0.25;
@@ -22,6 +24,8 @@ type Confirmed<Event extends GameEvent> = {
 type PendingEffects = {
     readonly dealAttempt: number;
     play?: Confirmed<Extract<GameEvent, { kind: "cardPlayed" }>> & { readonly origin?: DOMRectReadOnly };
+    marriage?: MarriageAnnouncement;
+    trump?: TrumpAnnouncement;
     trick?: Confirmed<Extract<GameEvent, { kind: "trickCompleted" }>>;
     talon?: Confirmed<Extract<GameEvent, { kind: "remainingTalonRevealed" }>>;
 };
@@ -97,13 +101,17 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
                 const origin = tableRef.current?.querySelector(selector)?.getBoundingClientRect();
                 effects.play = { event, key, origin };
             }
+            else if (event.kind === "marriageDeclared")
+                effects.marriage = { event, key };
+            else if (event.kind === "trumpChanged")
+                effects.trump = { event, key };
             else if (event.kind === "trickCompleted")
                 effects.trick = { event, key };
             else if (event.kind === "remainingTalonRevealed")
                 effects.talon = { event, key };
         }
 
-        if (effects.play !== undefined || effects.trick !== undefined)
+        if (effects.play !== undefined || effects.trick !== undefined || effects.marriage !== undefined || effects.trump !== undefined)
             pending.current = effects;
     }, [sessionId, paused, accessibility.reducedMotion, humanPlayerId, tableRef, cancelEffects]);
 
@@ -119,7 +127,7 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
             return;
 
         const layer = table.querySelector(".card-play-effects");
-        const { play, trick, talon } = effects;
+        const { play, trick, talon, marriage, trump } = effects;
         const trickGroup = table.querySelector(trick === undefined ? ".trick-cards" : ".trick-cards[data-completed-trick]");
         if (layer === null || trickGroup === null || typeof layer.animate !== "function")
             return;
@@ -130,6 +138,7 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
 
         let timer: number | undefined;
         let motion: ReturnType<typeof animateCards> | undefined;
+        let announcements: ReturnType<typeof animateAnnouncements> | undefined;
         let flightFace: SVGSVGElement | null = null;
 
         const cancel = (): void => {
@@ -139,6 +148,7 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
             running.current = null;
             window.clearTimeout(timer);
             motion?.remove();
+            announcements?.remove();
             flightFace?.removeAttribute("data-card-play-hidden");
             trickGroup.removeAttribute("data-card-collection-hidden");
             talonGroup?.removeAttribute("data-card-collection-hidden");
@@ -223,11 +233,26 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
             });
         };
 
-        const afterPlay = (): void => {
+        const afterPlay = (face: SVGSVGElement | null): void => {
             flightFace?.removeAttribute("data-card-play-hidden");
-            if (trick === undefined)
+
+            if (marriage !== undefined || trump !== undefined)
+            {
+                announcements = animateAnnouncements(table, face, marriage, trump, botSpeed);
+                void announcements.finished.then(() => {
+                    if (!stillShowing())
+                        return;
+
+                    announcements?.remove();
+                    announcements = undefined;
+                    if (trick === undefined)
+                        cancel();
+                }).catch(cancel);
+            }
+            else if (trick === undefined)
                 cancel();
-            else
+
+            if (trick !== undefined)
                 review(() => collect(trickGroup, trick.event.cards.map(card => findTrickFace(trickGroup, card)), trick.key, trick.event.winnerId, revealTalon));
         };
 
@@ -242,11 +267,11 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
             if (play !== undefined && face !== null && bounds && origin && bounds.width > 0 && bounds.height > 0 && origin.width > 0 && origin.height > 0)
             {
                 flightFace = face;
-                move([{ face, bounds, from: origin, to: bounds }], play.key, play.event.playerId, false, afterPlay);
+                move([{ face, bounds, from: origin, to: bounds }], play.key, play.event.playerId, false, () => afterPlay(face));
                 face.setAttribute("data-card-play-hidden", play.key);
             }
             else
-                afterPlay();
+                afterPlay(face);
         } catch { cancel(); }
     }, [tableRef, botSpeed]);
 

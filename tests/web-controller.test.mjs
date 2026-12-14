@@ -1,14 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { GAME_PHASES, SUITS, RANKS, MARRIAGE_ACE_POINTS, getCardId, getCardsPoints } from "thousand-game";
+import { GAME_PHASES, SUITS, RANKS, MARRIAGE_ACE_POINTS, getCardId, getCardsPoints, getMarriagePoints } from "thousand-game";
 import { createDeck } from "../src/engine/deck.ts";
 
 import { createGameController } from "../src/web/game/controller.ts";
 import { createGameEventDelivery } from "../src/web/game/events.ts";
 
 import { getAutomaticAction, getAutomaticDelay, getAutomaticPlayerId, runAutomaticAction } from "../src/web/game/automation.ts";
-import { getAnimationDuration, getTrickAnimationUnits, scaleDuration } from "../src/web/timing.ts";
+import { CARD_PLAY_UNITS, MARRIAGE_ANIMATION_UNITS, TRUMP_ANIMATION_UNITS, getAnimationDuration, getTrickAnimationUnits, scaleDuration } from "../src/web/timing.ts";
 
 import { getGameStatistics } from "../src/web/game/results-model.ts";
 import { DEFAULT_PLAYER_COUNT, TABLE_DISTRIBUTION } from "../src/web/game/types.ts";
@@ -1168,19 +1168,23 @@ test("Browser declares a marriage and exposes the new trump", () => {
     assert.deepEqual(controller.getObservation(), after);
 });
 
-test("An ace marriage emits its bonus and preserves an existing trump", () => {
+function randomForOpeningHand(requiredCards, playerId = 0) {
     const deck = createDeck();
-    const humanCards = deck.filter(card => card.rank === RANKS.ACE || (card.suit === SUITS.HEARTS && [RANKS.TEN, RANKS.KING, RANKS.QUEEN].includes(card.rank)));
-    const otherCards = deck.filter(card => !humanCards.includes(card));
-    const bottom = { suit: SUITS.SPADES, rank: RANKS.QUEEN };
+    const requiredIds = new Set(requiredCards.map(getCardId));
+    const otherCards = deck.filter(card => !requiredIds.has(getCardId(card)));
+    const bottomIndex = otherCards.findLastIndex(card => card.rank !== RANKS.JACK && card.rank !== RANKS.NINE);
+    const [bottom] = otherCards.splice(bottomIndex, 1);
     const afterCut = [];
-    for (const card of humanCards)
-        afterCut.push(card, otherCards.shift());
-    afterCut.push(...otherCards.filter(card => getCardId(card) !== getCardId(bottom)), bottom);
+    for (const card of requiredCards)
+    {
+        const other = otherCards.shift();
+        afterCut.push(...(playerId === 0 ? [card, other] : [other, card]));
+    }
+    afterCut.push(...otherCards, bottom);
 
     // Choose the dealer, then arrange the shuffled deck before the one-card cut.
     // Выбираем сдающего, затем задаём порядок колоды перед снятием одной карты.
-    const samples = [0.99];
+    const samples = [playerId === 0 ? 0.99 : 0];
     const beforeCut = [bottom, ...afterCut.slice(0, -1)];
     for (let i = deck.length - 1; i > 0; i--) {
         const index = deck.findIndex(card => getCardId(card) === getCardId(beforeCut[i]));
@@ -1189,7 +1193,64 @@ test("An ace marriage emits its bonus and preserves an existing trump", () => {
         [deck[i], deck[index]] = [deck[index], deck[i]];
     }
 
-    const controller = createExchangeController(2, trickStrategy, { allowAceMarriage: true, requireTrickBeforeMarriage: false }, () => samples.shift() ?? 0.99);
+    return () => samples.shift() ?? 0.99;
+}
+
+for (const [firstSuit, newSuit] of [[SUITS.HEARTS, SUITS.DIAMONDS], [SUITS.DIAMONDS, SUITS.CLUBS], [SUITS.CLUBS, SUITS.SPADES], [SUITS.SPADES, SUITS.HEARTS]]) {
+    test(`A suit marriage changes an existing trump to suit ${newSuit}`, () => {
+        const required = createDeck().filter(card => [firstSuit, newSuit].includes(card.suit) && [RANKS.ACE, RANKS.TEN, RANKS.KING, RANKS.QUEEN].includes(card.rank));
+        const controller = createExchangeController(2, trickStrategy, { requireTrickBeforeMarriage: false }, randomForOpeningHand(required));
+        controller.take(0);
+        const transfer = controller.getObservation().hand.find(card => card.suit !== firstSuit && card.rank !== RANKS.KING && card.rank !== RANKS.QUEEN);
+        assert.ok(transfer);
+        controller.exchange([{ recipientId: 1, card: transfer }]);
+        controller.order(controller.getObservation().actions.minContract);
+        controller.reviewResignation(false);
+        controller.play({ suit: firstSuit, rank: RANKS.KING }, true);
+        controller.playBot();
+        controller.continueTrick();
+
+        assert.deepEqual(controller.getObservation().trump, { playerId: 0, suit: firstSuit });
+        const card = { suit: newSuit, rank: RANKS.KING };
+        const { batch, observation } = controller.play(card, true);
+        const points = getMarriagePoints(newSuit);
+        assert.deepEqual(batch.events, [
+            { kind: "cardPlayed", playerId: 0, card },
+            { kind: "marriageDeclared", playerId: 0, marriage: { kind: "suit", suit: newSuit, points } },
+            { kind: "trumpChanged", playerId: 0, suit: newSuit }
+        ]);
+        assert.deepEqual(observation.lastMarriage, { playerId: 0, card, kind: "suit", suit: newSuit, points });
+    });
+}
+
+test("A bot marriage publishes the same confirmed presentation facts", () => {
+    const card = { suit: SUITS.HEARTS, rank: RANKS.KING };
+    const random = randomForOpeningHand([card, { suit: SUITS.HEARTS, rank: RANKS.QUEEN }], 1);
+    const strategy = (observation, profile, stage) => {
+        if (stage === "turn" && observation.phase === GAME_PHASES.PLAYING)
+            return { kind: "playCard", card, declareMarriage: true };
+        if (stage === "turn" && observation.phase === GAME_PHASES.EXCHANGING && observation.actions.talonChoices.length === 0)
+            return { kind: "exchangeCards", transfers: [{ recipientId: 0, card: observation.hand.find(card => card.suit !== SUITS.HEARTS) }] };
+        return exchangeStrategy(observation, profile, stage);
+    };
+    const controller = createExchangeController(2, strategy, { requireTrickBeforeMarriage: false }, random);
+    controller.exchangeBot();
+    controller.exchangeBot();
+    controller.orderBot();
+    controller.reviewBotResignation();
+    const { batch, observation } = runAutomaticAction(controller, "play");
+    assert.deepEqual(batch.events, [
+        { kind: "cardPlayed", playerId: 1, card },
+        { kind: "marriageDeclared", playerId: 1, marriage: { kind: "suit", suit: SUITS.HEARTS, points: 100 } },
+        { kind: "trumpChanged", playerId: 1, suit: SUITS.HEARTS }
+    ]);
+    assert.equal(observation.currentPlayerId, 0);
+    assert.equal(getAutomaticAction(observation), null);
+});
+
+test("An ace marriage emits its bonus and preserves an existing trump", () => {
+    const humanCards = createDeck().filter(card => card.rank === RANKS.ACE || (card.suit === SUITS.HEARTS && [RANKS.TEN, RANKS.KING, RANKS.QUEEN].includes(card.rank)));
+    const controller = createExchangeController(2, trickStrategy, { allowAceMarriage: true, requireTrickBeforeMarriage: false }, randomForOpeningHand(humanCards));
     controller.take(0);
     const transfer = controller.getObservation().hand.find(card => card.suit !== SUITS.HEARTS && card.rank !== RANKS.ACE);
     assert.ok(transfer);
@@ -1406,9 +1467,11 @@ test("DangerZone penalizes an illegal card play", () => {
 test("Invalid marriage command does not trigger DangerZone", () => {
     const { controller, illegalCard } = createIllegalPlayScenario(true);
     const before = controller.getObservation();
+    const cursor = controller.getEventCursor();
 
     assert.throws(() => controller.play(illegalCard, true));
     assert.deepEqual(controller.getObservation(), before);
+    assert.equal(controller.getEventCursor(), cursor);
 });
 
 test("A card outside the player's hand does not trigger DangerZone", () => {
@@ -2115,9 +2178,12 @@ test("Card effects and automatic waits share the game speed scale", () => {
         assert.equal(getAnimationDuration(1, speed), unit);
         assert.equal(getAnimationDuration(getTrickAnimationUnits(false), speed), 4 * unit);
         assert.equal(getAnimationDuration(getTrickAnimationUnits(true), speed), 7 * unit);
+        assert.equal(getAnimationDuration(CARD_PLAY_UNITS + MARRIAGE_ANIMATION_UNITS, speed), 3 * unit);
+        assert.equal(getAnimationDuration(TRUMP_ANIMATION_UNITS, speed), unit);
 
         const observation = { ...createController().getObservation(), lastTrick: { remainingTalon: [{ suit: SUITS.SPADES, rank: RANKS.ACE }] } };
         assert.equal(getAutomaticDelay("continueTrick", observation, speed), reviewDelay);
+        assert.equal(getAutomaticDelay("play", { ...observation, lastMarriage: { kind: "ace" } }, speed), scaleDuration(1600, speed));
     }
 });
 

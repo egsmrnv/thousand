@@ -25,6 +25,8 @@ const ACTION_DELAYS: Record<AutomaticAction, number> = {
     handReview: 450,
     challenge: 650,
     bid: 850,
+    // The local transfer barrier covers the visual sequence. This delay preserves the ordinary bot pace and talon reading time with motion off.
+    // Локальный барьер охватывает показ передачи. Эта пауза сохраняет обычный темп ботов и время просмотра прикупа без анимации.
     exchange: 1000,
     contract: 900,
     resignation: 800,

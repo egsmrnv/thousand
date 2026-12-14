@@ -18,6 +18,10 @@ export const DECK_CUT_UNITS = 2;
 export const DECK_REVIEW_UNITS = 2;
 export const DEAL_CARD_UNITS = 1;
 export const DEAL_INTERVAL_UNITS = .25;
+export const TALON_REVIEW_UNITS = 2;
+export const TALON_TRANSFER_UNITS = 1;
+export const TALON_TRANSFER_INTERVAL_UNITS = .25;
+export const CARD_EXCHANGE_UNITS = 1;
 
 export function scaleDuration(milliseconds: number, speed: BotSpeed): number {
     return Math.round(milliseconds / SPEED_MULTIPLIERS[speed]);
@@ -41,4 +45,8 @@ export function getDeckReviewDuration(dealerChanged: boolean, speed: BotSpeed): 
 
 export function getDealDuration(cardCount: number, speed: BotSpeed): number {
     return getAnimationDuration(DEAL_CARD_UNITS + (cardCount - 1) * DEAL_INTERVAL_UNITS, speed);
+}
+
+export function getTalonTransferDuration(cardCount: number, speed: BotSpeed): number {
+    return getAnimationDuration(TALON_TRANSFER_UNITS + (cardCount - 1) * TALON_TRANSFER_INTERVAL_UNITS, speed);
 }

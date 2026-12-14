@@ -117,10 +117,10 @@ export type GameController = {
     readonly challenge: (check: boolean) => GameUpdate | void;
     readonly challengeBot: () => GameUpdate | void;
 
-    readonly take: (index: 0 | 1) => void;
+    readonly take: (index: 0 | 1) => GameUpdate;
     readonly redealTalon: () => GameUpdate;
-    readonly exchange: (transfers: readonly CardTransfer[]) => void;
-    readonly exchangeBot: () => GameUpdate | void;
+    readonly exchange: (transfers: readonly CardTransfer[]) => GameUpdate;
+    readonly exchangeBot: () => GameUpdate;
 
     readonly order: (amount: number) => void;
     readonly orderBot: () => void;

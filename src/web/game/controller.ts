@@ -517,11 +517,28 @@ export function createGameController(configuration: GameConfiguration, random: G
     // Получение прикупа и обмен картами.
     // ##############
 
-    function take(index: 0 | 1): void {
+    function completeTalon(playerId: number): GameUpdate {
+        const talon = game.exchange;
+        if (talon === null)
+            throw new Error("Missing confirmed talon.");
+
+        return completeWithEvents([{ kind: "talonTaken", playerId, talonIndex: talon.talonIndex, count: talon.selectedTalon.length }]);
+    }
+
+    function completeExchange(playerId: number, apply: () => void): GameUpdate {
+        const opponents = getActivePlayers(game).filter(player => player.id !== playerId);
+        const handSizes = opponents.map(player => player.hand.length);
+        apply();
+        const recipients = opponents.map((player, index) => ({ playerId: player.id, count: player.hand.length - handSizes[index] })).filter(({ count }) => count > 0);
+        return completeWithEvents([{ kind: "cardsExchanged", playerId, recipients }]);
+    }
+
+    function take(index: 0 | 1): GameUpdate {
         if (index !== 0 && index !== 1)
             throw new TypeError("Invalid talon index.");
 
         takeTalon(game, humanPlayerId, index);
+        return completeTalon(humanPlayerId);
     }
 
     function redealTalon(): GameUpdate {
@@ -530,11 +547,11 @@ export function createGameController(configuration: GameConfiguration, random: G
         return completeShuffle(previousDealAttempt);
     }
 
-    function exchange(transfers: readonly CardTransfer[]): void {
-        exchangeCards(game, humanPlayerId, transfers);
+    function exchange(transfers: readonly CardTransfer[]): GameUpdate {
+        return completeExchange(humanPlayerId, () => exchangeCards(game, humanPlayerId, transfers));
     }
 
-    function exchangeBot(): GameUpdate | void {
+    function exchangeBot(): GameUpdate {
         const playerId = game.currentPlayerId;
 
         if (game.phase !== GAME_PHASES.EXCHANGING || playerId === null || botSession.getBotId(playerId) === undefined)
@@ -545,10 +562,12 @@ export function createGameController(configuration: GameConfiguration, random: G
         if (decision.kind !== "takeTalon" && decision.kind !== "requestTalonRedeal" && decision.kind !== "exchangeCards")
             throw new Error("Invalid computer exchange decision.");
 
+        if (decision.kind === "exchangeCards")
+            return completeExchange(playerId, () => botSession.apply(playerId, decision, "turn"));
+
         const previousDealAttempt = game.dealAttempt;
         botSession.apply(playerId, decision, "turn");
-        if (decision.kind === "requestTalonRedeal")
-            return completeShuffle(previousDealAttempt);
+        return decision.kind === "requestTalonRedeal" ? completeShuffle(previousDealAttempt) : completeTalon(playerId);
     }
 
     // ##############

@@ -5,10 +5,12 @@ import { getAutomaticAction, getAutomaticDelay, runAutomaticAction } from "./aut
 import { createGameEventDelivery } from "./events.ts";
 
 import type { GameController, GameUpdate, TableObservation } from "./types.ts";
-import type { GameEventConsumer } from "./events.ts";
+import type { GameEventBatch } from "./events.ts";
 
 import type { BotSpeed } from "./automation.ts";
 import { usePreferences } from "../preferences/context.ts";
+
+type PresentEvents = (batch: GameEventBatch, before: TableObservation, after: TableObservation, ownTransfers?: readonly CardTransfer[]) => void;
 
 // ##############
 // React game session.
@@ -22,7 +24,7 @@ import { usePreferences } from "../preferences/context.ts";
  * (!) The complete GameState remains inside the controller.
  * (!) Полное состояние партии остаётся внутри контроллера.
  */
-export function useGame(controller: GameController, botSpeed: BotSpeed = "normal", paused = false, onEvents?: GameEventConsumer) {
+export function useGame(controller: GameController, botSpeed: BotSpeed = "normal", paused = false, onEvents?: PresentEvents) {
     const { motion: { gameAnimations } } = usePreferences();
     const [observation, setObservation] = useState(() => controller.getObservation());
     const [error, setError] = useState<string | null>(null);
@@ -53,7 +55,7 @@ export function useGame(controller: GameController, botSpeed: BotSpeed = "normal
      * (!) Ignore commands from outdated observations.
      * (!) Игнорируем команды из устаревших наблюдений.
      */
-    const execute = useCallback((expected: TableObservation, command: () => GameUpdate | void): void => {
+    const execute = useCallback((expected: TableObservation, command: () => GameUpdate | void, ownTransfers?: readonly CardTransfer[]): void => {
         if (!active.current || observationRef.current !== expected)
             return;
 
@@ -78,7 +80,7 @@ export function useGame(controller: GameController, botSpeed: BotSpeed = "normal
             // (!) Capture presentation origins before React can replace the old DOM.
             // (!) Считываем исходные позиции до того, как React обновит DOM.
             if (update !== undefined)
-                deliverEvents(update.batch, consumer.current);
+                deliverEvents(update.batch, batch => consumer.current?.(batch, expected, next, ownTransfers));
             setObservation(next);
             setError(failure);
         }
@@ -129,7 +131,7 @@ export function useGame(controller: GameController, botSpeed: BotSpeed = "normal
         challenge: (check: boolean) => execute(observation, () => controller.challenge(check)),
         take: (index: 0 | 1) => execute(observation, () => controller.take(index)),
         redealTalon: () => execute(observation, () => controller.redealTalon()),
-        exchange: (transfers: readonly CardTransfer[]) => execute(observation, () => controller.exchange(transfers)),
+        exchange: (transfers: readonly CardTransfer[]) => execute(observation, () => controller.exchange(transfers), transfers),
         order: (amount: number) => execute(observation, () => controller.order(amount)),
         reviewResignation: (resign: boolean) => execute(observation, () => controller.reviewResignation(resign)),
         play: (card: Card, declareMarriage: boolean = false) => execute(observation, () => controller.play(card, declareMarriage))

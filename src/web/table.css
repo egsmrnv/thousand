@@ -1038,6 +1038,9 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 }
 
 .card-motion { position: absolute; transform-origin: top left; }
+.transfer-flight { position: absolute; transform-origin: top left; }
+.transfer-flight > * { width: 100%; height: 100%; }
+[data-transfer-pending] { opacity: 0; }
 .marriage-card-glow {
     position: absolute;
     inset: 0 0 auto;

@@ -74,7 +74,7 @@ export function TableCards({ observation, players, style, compact }: TableCardsP
 
             {observation.talonCounts.map((count, index) => (<TalonPile key={index} count={count} index={index} label={isTwoPlayerGame ? `${t("talon")} ${index + 1}` : t("talon")} style={style} compact={compact}/>))}
 
-            {isExchange && observation.selectedTalonIndex !== null && (observation.visibleTalon.length > 0 ? (<TalonPile count={observation.visibleTalon.length} cards={observation.visibleTalon} label={t("selectedTalon")} style={style} compact={compact}/>) : (<span className="card-group-label">{t("talonTaken")}</span>))}
+            {isExchange && observation.selectedTalonIndex !== null && (observation.visibleTalon.length > 0 ? (<TalonPile count={observation.visibleTalon.length} cards={observation.visibleTalon} label={t("selectedTalon")} style={style} compact={compact} selected/>) : (<span className="card-group-label">{t("talonTaken")}</span>))}
 
             {showTrick && (<div className="trick-area">
                 <TrickControls observation={observation} players={players} style={style}/>

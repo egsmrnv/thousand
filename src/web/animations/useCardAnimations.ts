@@ -2,9 +2,10 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import { getCardId } from "thousand-game";
-import type { PlayedCard } from "thousand-game";
+import type { CardTransfer, PlayedCard } from "thousand-game";
 
 import type { CardsDealtEvent, GameEvent, GameEventBatch } from "../game/events.ts";
+import type { TableObservation } from "../game/types.ts";
 import { CARD_COLLECTION_UNITS, CARD_PLAY_UNITS, CARD_REVIEW_UNITS, getAnimationDuration } from "../timing.ts";
 import { usePreferences } from "../preferences/context.ts";
 import { useTranslation } from "../locale-context.ts";
@@ -16,6 +17,8 @@ import { showDeckEffects } from "./deck-motion.ts";
 import type { ConfirmedCut, ConfirmedShuffle } from "./deck-motion.ts";
 import { captureDealSource, showDealing } from "./dealing-motion.ts";
 import type { DealSource } from "./dealing-motion.ts";
+import { captureCardExchange, captureTalonTransfer, showTransfer } from "./transfer-motion.ts";
+import type { TransferPresentation } from "./transfer-motion.ts";
 
 const COLLECTED_CARD_SCALE = 0.25;
 
@@ -29,6 +32,7 @@ type PendingEffects = {
     cut?: ConfirmedCut;
     shuffle?: ConfirmedShuffle;
     deal?: Confirmed<CardsDealtEvent> & { readonly source: DealSource };
+    transfer?: TransferPresentation;
     play?: Confirmed<Extract<GameEvent, { kind: "cardPlayed" }>> & { readonly origin?: DOMRectReadOnly };
     marriage?: MarriageAnnouncement;
     trump?: TrumpAnnouncement;
@@ -56,14 +60,14 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
     const { language } = useTranslation();
     const pending = useRef<PendingEffects | null>(null);
     const running = useRef<RunningEffects | null>(null);
-    const activeDeal = useRef<string | null>(null);
-    const [dealing, setDealing] = useState(false);
+    const activePresentation = useRef<string | null>(null);
+    const [presentation, setPresentation] = useState<"deal" | "transfer" | null>(null);
 
-    const endDeal = useCallback((key: string | null): void => {
-        if (key !== null && activeDeal.current === key)
+    const endPresentation = useCallback((key: string | null): void => {
+        if (key !== null && activePresentation.current === key)
         {
-            activeDeal.current = null;
-            setDealing(false);
+            activePresentation.current = null;
+            setPresentation(null);
         }
     }, []);
 
@@ -71,8 +75,8 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
         pending.current = null;
         running.current?.cancel();
         running.current = null;
-        endDeal(activeDeal.current);
-    }, [endDeal]);
+        endPresentation(activePresentation.current);
+    }, [endPresentation]);
 
     useLayoutEffect(() => {
         const table = tableRef.current;
@@ -94,7 +98,7 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
 
     useLayoutEffect(() => cancelEffects, [sessionId, paused, appearance, accessibility, botSpeed, language, gameAnimations, cancelEffects]);
 
-    const captureEvents = useCallback((batch: GameEventBatch): void => {
+    const captureEvents = useCallback((batch: GameEventBatch, before: TableObservation, after: TableObservation, ownTransfers?: readonly CardTransfer[]): void => {
         if (batch.sessionId !== sessionId)
             return;
 
@@ -103,6 +107,7 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
             return;
 
         const effects: PendingEffects = { dealAttempt: batch.dealAttempt };
+        const table = tableRef.current;
         for (const [index, event] of batch.events.entries())
         {
             const key = `${batch.sessionId}:${batch.sequence}:${index}`;
@@ -112,10 +117,14 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
                 effects.shuffle = { event, key };
             else if (event.kind === "cardsDealt")
             {
-                const source = captureDealSource(tableRef.current);
+                const source = captureDealSource(table);
                 if (source !== null)
                     effects.deal = { event, key, source };
             }
+            else if (table !== null && event.kind === "talonTaken")
+                effects.transfer = captureTalonTransfer(table, event, key, before, after) ?? undefined;
+            else if (table !== null && event.kind === "cardsExchanged")
+                effects.transfer = captureCardExchange(table, event, key, before, after, ownTransfers) ?? undefined;
             else if (event.kind === "cardPlayed")
             {
                 const selector = event.playerId === humanPlayerId
@@ -123,7 +132,7 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
                     : `.player-seat[data-player-id="${event.playerId}"] .hidden-hand`;
                 // (!) Read the lifted face or closed hand before the DOM update.
                 // (!) Измеряем поднятую карту или закрытую руку до обновления DOM.
-                const origin = tableRef.current?.querySelector(selector)?.getBoundingClientRect();
+                const origin = table?.querySelector(selector)?.getBoundingClientRect();
                 effects.play = { event, key, origin };
             }
             else if (event.kind === "marriageDeclared")
@@ -136,12 +145,13 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
                 effects.talon = { event, key };
         }
 
-        if (effects.deal !== undefined || effects.cut !== undefined || effects.shuffle !== undefined || effects.play !== undefined || effects.trick !== undefined || effects.marriage !== undefined || effects.trump !== undefined)
+        if (effects.deal !== undefined || effects.transfer !== undefined || effects.cut !== undefined || effects.shuffle !== undefined || effects.play !== undefined || effects.trick !== undefined || effects.marriage !== undefined || effects.trump !== undefined)
             pending.current = effects;
-        if (effects.deal !== undefined)
+        const blocking = effects.deal ?? effects.transfer;
+        if (blocking !== undefined)
         {
-            activeDeal.current = effects.deal.key;
-            setDealing(true);
+            activePresentation.current = blocking.key;
+            setPresentation(effects.deal === undefined ? "transfer" : "deal");
         }
     }, [sessionId, paused, gameAnimations, humanPlayerId, tableRef, cancelEffects]);
 
@@ -153,33 +163,37 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
         const effects = pending.current;
         pending.current = null;
         const table = tableRef.current;
+        const blocking = effects?.deal ?? effects?.transfer;
         if (table === null || effects === null || effects.dealAttempt !== dealAttempt)
         {
-            endDeal(effects?.deal?.key ?? null);
+            endPresentation(blocking?.key ?? null);
             return;
         }
 
         const layer = table.querySelector(".card-play-effects");
         if (layer === null || typeof layer.animate !== "function")
         {
-            endDeal(effects.deal?.key ?? null);
+            endPresentation(blocking?.key ?? null);
             return;
         }
 
-        if (effects.deal !== undefined)
+        if (blocking !== undefined)
         {
-            const { event, key, source } = effects.deal;
+            const { key } = blocking;
             try {
-                const cancel = showDealing(layer, table, event, key, source, humanPlayerId, botSpeed, () => {
+                const onEnd = (): void => {
                     if (running.current?.cancel === cancel)
                         running.current = null;
-                    endDeal(key);
-                });
+                    endPresentation(key);
+                };
+                const cancel = "source" in blocking
+                    ? showDealing(layer, table, blocking.event, key, blocking.source, humanPlayerId, botSpeed, onEnd)
+                    : showTransfer(layer, table, blocking, botSpeed, onEnd);
                 if (cancel !== null)
                     running.current = { dealAttempt, anchor: layer, cancel };
                 else
-                    endDeal(key);
-            } catch { endDeal(key); }
+                    endPresentation(key);
+            } catch { endPresentation(key); }
             return;
         }
 
@@ -337,7 +351,7 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
             else
                 afterPlay(face);
         } catch { cancel(); }
-    }, [tableRef, botSpeed, humanPlayerId, endDeal]);
+    }, [tableRef, botSpeed, humanPlayerId, endPresentation]);
 
-    return { captureEvents, showEffects, cancelEffects, dealing };
+    return { captureEvents, showEffects, cancelEffects, presentation };
 }

@@ -56,14 +56,14 @@ export function DeckPile({ count }: { readonly count: number; }): ReactElement |
 // Прикуп.
 // ##############
 
-export function TalonPile({ count, label, cards, style, compact, index, remaining = false }: { readonly count: number; readonly label: string; readonly cards?: readonly Card[]; readonly style: CardStyle; readonly compact: boolean; readonly index?: number; readonly remaining?: boolean; }): ReactElement | null {
+export function TalonPile({ count, label, cards, style, compact, index, selected = false, remaining = false }: { readonly count: number; readonly label: string; readonly cards?: readonly Card[]; readonly style: CardStyle; readonly compact: boolean; readonly index?: number; readonly selected?: boolean; readonly remaining?: boolean; }): ReactElement | null {
     const { language, t } = useTranslation();
 
     if (count === 0)
         return null;
 
     return (
-        <section className="table-card-group" aria-label={t("cardCount", { label, count })} data-talon-index={index} data-remaining-talon={remaining ? cards?.map(getCardId).join(" ") : undefined}>
+        <section className="table-card-group" aria-label={t("cardCount", { label, count })} data-talon-index={index} data-selected-talon={selected || undefined} data-remaining-talon={remaining ? cards?.map(getCardId).join(" ") : undefined}>
             <div className="talon-cards">{cards === undefined ? Array.from({ length: count }, (_, index) => (<CardBack key={index} />)): cards.map(card => (<PlayingCard key={getCardId(card)} {...toCardFace(card, language)} style={style} compact={compact}/>))}</div>
             <span className="card-group-label">{label} · {count}</span>
         </section>

@@ -8,6 +8,12 @@ export type CardsDealtEvent = {
     readonly recipients: readonly { readonly playerId: number; readonly count: number }[];
     readonly talonCounts: readonly [number, number];
 };
+export type TalonTakenEvent = { readonly kind: "talonTaken"; readonly playerId: number; readonly talonIndex: 0 | 1; readonly count: number };
+export type CardsExchangedEvent = {
+    readonly kind: "cardsExchanged";
+    readonly playerId: number;
+    readonly recipients: readonly { readonly playerId: number; readonly count: number }[];
+};
 export type DeckCutEvent = {
     readonly kind: "deckCut";
     readonly playerId: number;
@@ -27,6 +33,8 @@ export type GameEvent =
     | DeckShuffledEvent
     | DeckCutEvent
     | CardsDealtEvent
+    | TalonTakenEvent
+    | CardsExchangedEvent
     | { readonly kind: "cardPlayed"; readonly playerId: number; readonly card: Card }
     | { readonly kind: "marriageDeclared"; readonly playerId: number; readonly marriage: MarriageDeclaration }
     | { readonly kind: "trumpChanged"; readonly playerId: number | null; readonly suit: Suit | null }

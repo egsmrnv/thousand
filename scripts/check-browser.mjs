@@ -373,7 +373,7 @@ async function openSession({count, width, height, language, touch = false, dange
         Math.random = () => next() / 2 ** 32;
         Object.defineProperty(Crypto.prototype, "getRandomValues", { value(array) { for(let i=0;i<array.length;i++) array[i]=next(); return array; } });
         const animate = Element.prototype.animate;
-        const cardPlay = { plays: [], collections: [], announcements: [], deck: [], deals: [], holdHuman: false, holdShuffle: false };
+        const cardPlay = { plays: [], collections: [], announcements: [], deck: [], deals: [], transfers: [], holdHuman: false, holdShuffle: false, holdTransfer: false };
         window.cardPlayCheck = cardPlay;
         Element.prototype.animate = function (...args) {
             const animation = animate.apply(this, args);
@@ -395,6 +395,13 @@ async function openSession({count, width, height, language, touch = false, dange
                     gated: document.querySelector("[data-deal-review][inert]") !== null && document.querySelector("#game-decision[open], .hand-slot[data-marriage]") === null
                 });
                 finishOnClock();
+            } else if (this.classList.contains("transfer-flight")) {
+                const { transferKind: kind, transferEffect: key, recipientId } = this.dataset;
+                cardPlay.transfers.push({ kind, key, recipientId, duration, delay, face: this.querySelector(".playing-card") !== null, gated: document.querySelector("#game-decision[open], .exchange-guide") === null });
+                if (cardPlay.holdTransfer) {
+                    animation.pause();
+                    animation.currentTime = 0;
+                } else finishOnClock();
             } else if (this.classList.contains("deck-motion-packet")) {
                 const row = this.parentElement;
                 const { deckMotion: kind, deckEffect: key } = row.dataset;
@@ -684,6 +691,7 @@ async function run(config) {
         let checkedTrickCard = false;
         let checkedTalonCard = false;
         let checkedExchange = false;
+        let checkedTransferBarrier = false;
         let checkedMarriage = false;
         let observedCardAction = false;
         let checkedReducedPlay = false;
@@ -1064,6 +1072,14 @@ async function run(config) {
                 assert.equal(await decision.locator(".exchange-controls strong").count(),0);
                 assert.equal(await decision.locator(".exchange-controls button").count(),count === 2 ? 2 : 1);
                 assert.equal(await preview.count(),0);
+                await press(take);
+                assert.equal(await page.locator('[data-talon-index="0"]').count(),0);
+                if (count === 2) {
+                    assert.equal(await page.locator('[data-talon-index="1"] .card-back').count(),2);
+                    assert.equal(await page.locator('[data-talon-index="1"] .playing-card').count(),0);
+                }
+                actions++;
+                continue;
             }
             const exchange = page.locator(".table-layout[data-exchanging=true]");
             if (await exchange.count()) {
@@ -1093,6 +1109,7 @@ async function run(config) {
                     assert.equal(await recipients.count(),count === 2 ? 1 : 2);
                     if (count === 4) assert.equal(await exchange.locator('.player-seat[data-active="false"] .seat-transfer-target').count(),0);
                     if (count > 2) {
+                        const effectsBefore = await page.evaluate(() => window.cardPlayCheck.transfers.length);
                         const redealAvailable = await redeal.count();
                         await press(talon.first(),"ArrowUp");
                         const cardId = await selected.getAttribute("data-card-id");
@@ -1151,14 +1168,52 @@ async function run(config) {
                         await press(recipients.first());
                         await press(available.first(),"ArrowUp");
                         assert.equal(await recipients.count(),1);
+                        assert.equal(await page.evaluate(() => window.cardPlayCheck.transfers.length),effectsBefore);
                     }
                     checkedExchange = true;
                 }
                 const lastTransfer = await recipients.count() === 1;
+                const checkBarrier = lastTransfer && mode === "full" && !checkedTransferBarrier;
+                if (checkBarrier) {
+                    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+                    await page.evaluate(() => { window.cardPlayCheck.holdTransfer = true; });
+                }
                 if (touch) await exchange.locator(".exchange-transfer").tap();
                 else await press(selected);
                 if (lastTransfer) {
-                    assert(await page.locator("#game-decision[open] .contract-amount").isVisible());
+                    const orderDialog = page.locator("#game-decision[open] .contract-amount");
+                    const leftovers = page.locator(".transfer-flight, [data-transfer-pending]");
+                    if (checkBarrier) {
+                        assert.equal(await page.locator('.transfer-flight[data-transfer-kind="exchange"] .card-back').count(),count === 2 ? 1 : 2);
+                        assert.equal(await orderDialog.count(),0);
+                        const started = await page.evaluate(() => window.cardPlayCheck.transfers.length);
+                        if (count === 2) {
+                            await confirmKeyboardExit(page,true);
+                            await press(page.getByRole("button",{name:/^(Продолжить партию|Continue game)$/}));
+                        } else if (count === 3) {
+                            await page.keyboard.press("s");
+                            await selectCategory(page,ru?"Игра":"Game");
+                            await option(page,"0.5×");
+                            assert.equal(await orderDialog.count(),0);
+                            await option(page,"2×");
+                            await page.keyboard.press("Escape");
+                        } else {
+                            await page.emulateMedia({reducedMotion:"reduce"});
+                            await page.locator('html[data-reduced-motion="all"]').waitFor({state:"attached"});
+                            assert.equal(await leftovers.count(),0);
+                            await page.emulateMedia({reducedMotion:"no-preference"});
+                            await page.locator("html[data-reduced-motion]").waitFor({state:"detached"});
+                        }
+                        assert.equal(await leftovers.count(),0);
+                        assert.equal(await page.evaluate(() => window.cardPlayCheck.transfers.length),started);
+                        await page.evaluate(() => { window.cardPlayCheck.holdTransfer = false; });
+                        await page.clock.resume();
+                        checkedTransferBarrier = true;
+                    } else if (animationsEnabled) {
+                        await page.clock.runFor(250);
+                    }
+                    assert(await orderDialog.isVisible());
+                    assert.equal(await leftovers.count(),0);
                     assert.equal(await page.locator(".hand-talon").count(),0);
                 }
                 actions++;
@@ -1180,8 +1235,18 @@ async function run(config) {
         assert(preferencesVerified);
         assert(checkedPause);
         if (mode === "full") {
-            const { plays, collections, announcements, deck, deals } = await page.evaluate(() => window.cardPlayCheck);
+            const { plays, collections, announcements, deck, deals, transfers } = await page.evaluate(() => window.cardPlayCheck);
             assert(deals.length >= 24);
+            assert(checkedTransferBarrier);
+            assert(transfers.some(flight => flight.kind === "talon" && flight.recipientId === "0" && flight.face));
+            assert(transfers.some(flight => flight.kind === "exchange"));
+            for (const key of new Set(transfers.map(flight => flight.key))) {
+                const flights = transfers.filter(flight => flight.key === key);
+                const talon = flights[0].kind === "talon";
+                assert.equal(flights.length,talon ? (count === 2 ? 2 : 3) : (count === 2 ? 1 : 2));
+                assert(flights.every((flight, index) => flight.gated && flight.duration === 150 && flight.delay === (talon ? Math.round(index * 37.5) : 0)));
+                assert(flights.every(flight => flight.face === (talon && flight.recipientId === "0")));
+            }
             for (const key of new Set(deals.map(flight => flight.key))) {
                 const flights = deals.filter(flight => flight.key === key);
                 const handCount = count === 2 ? 20 : 21;
@@ -1240,9 +1305,9 @@ async function run(config) {
             if (count === 2) assert.equal(maxHandSize, 12);
         }
         if (mode === "motion") {
-            const { plays, collections, announcements, deck, deals } = await page.evaluate(() => window.cardPlayCheck);
-            assert.deepEqual([plays, collections, announcements, deck, deals],[[],[],[],[],[]]);
-            assert.equal(await page.locator(".card-motion, .deck-motion, .deal-motion, [data-deal-review], [data-deal-pending], [data-card-play-hidden], [data-card-collection-hidden], [data-deck-motion-hidden]").count(),0);
+            const { plays, collections, announcements, deck, deals, transfers } = await page.evaluate(() => window.cardPlayCheck);
+            assert.deepEqual([plays, collections, announcements, deck, deals, transfers],[[],[],[],[],[],[]]);
+            assert.equal(await page.locator(".card-motion, .deck-motion, .deal-motion, .transfer-flight, [data-transfer-pending], [data-deal-review], [data-deal-pending], [data-card-play-hidden], [data-card-collection-hidden], [data-deck-motion-hidden]").count(),0);
             assert(finished);
             assert(checkedCut);
             assert(checkedTrickCard);

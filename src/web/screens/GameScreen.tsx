@@ -66,10 +66,12 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     const [preferencesOpen, setPreferencesOpen] = useState(false);
     const tableRef = useRef<HTMLElement>(null);
     const paused = historyOpen || preferencesOpen;
-    const { captureEvents, showEffects, cancelEffects, dealing } = useCardAnimations(tableRef, controller.sessionId, controller.humanPlayerId, paused);
-    const game = useGame(controller, gameplay.botSpeed, paused || dealing, captureEvents);
+    const { captureEvents, showEffects, cancelEffects, presentation } = useCardAnimations(tableRef, controller.sessionId, controller.humanPlayerId, paused);
+    const dealing = presentation === "deal";
+    const presenting = presentation !== null;
+    const game = useGame(controller, gameplay.botSpeed, paused || presenting, captureEvents);
     const { observation, error } = game;
-    const automaticAction = dealing ? null : game.automaticAction;
+    const automaticAction = presenting ? null : game.automaticAction;
     const [cutCount, setCutCount] = useState(12);
     const [selection, setSelection] = useState<CardSelection | null>(null);
     const [exchangeDraft, setExchangeDraft] = useState(EMPTY_TRANSFERS);
@@ -78,6 +80,7 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     const handInteraction = getHandInteraction(observation);
     const decisionKind = getTableDecision(observation);
     const isExchanging = decisionKind === "exchange";
+    const canExchange = isExchanging && !presenting;
     const recipientIds = observation.actions.exchangeRecipients;
     const transfers = isExchanging ? exchangeDraft.filter(({ recipientId, card }) => recipientIds.includes(recipientId) && observation.hand.some(handCard => getCardId(handCard) === getCardId(card))) : EMPTY_TRANSFERS;
     const assignedCardIds = new Set(transfers.map(({ card }) => getCardId(card)));
@@ -88,7 +91,7 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     const selectedTransfer = activeSelection?.kind === "undo" ? transfers.find(({ card }) => getCardId(card) === activeSelection.cardId) : undefined;
     const actionCardId = selectedTransfer === undefined ? selectedCardId : getCardId(selectedTransfer.card);
     const selectedCard = observation.hand.find(card => getCardId(card) === selectedCardId) ?? null;
-    const canTransferSelected = isExchanging && selectedCardId !== null && selectedCard !== null && !assignedCardIds.has(selectedCardId);
+    const canTransferSelected = canExchange && selectedCardId !== null && selectedCard !== null && !assignedCardIds.has(selectedCardId);
     const canPlaySelected = handInteraction.canPlay && selectedCard !== null && (handInteraction.legalCardIds?.has(getCardId(selectedCard)) ?? true);
     const canDeclareSelected = canPlaySelected && selectedCardId !== null && handInteraction.marriageCardIds?.has(selectedCardId);
 
@@ -118,7 +121,7 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
         // (!) A phase change can remove the focused control.
         // (!) Смена фазы может убрать элемент, на котором был фокус.
         const focused = document.activeElement;
-        if (focused !== document.body && focused !== document.documentElement && focused !== null && !focused.matches(":disabled") && (focused !== tableRef.current || handInteraction.canPlay || isExchanging))
+        if (focused !== document.body && focused !== document.documentElement && focused !== null && !focused.matches(":disabled") && (focused !== tableRef.current || handInteraction.canPlay || canExchange))
             return;
 
         const table = tableRef.current;
@@ -128,7 +131,7 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
         const action = table?.querySelector<HTMLElement>(".cut-controls select")
             ?? table?.querySelector<HTMLElement>(".center-actions:not([inert]) button:not(:disabled), .next-round-button");
         (action ?? table)?.focus({ preventScroll: true });
-    }, [observation, dealing, handInteraction.canPlay, isExchanging, exchangeDraft, historyOpen, preferencesOpen]);
+    }, [observation, presenting, handInteraction.canPlay, canExchange, exchangeDraft, historyOpen, preferencesOpen]);
 
     useLayoutEffect(() => {
         if (error === null)
@@ -150,13 +153,13 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     function selectCard(card: Card, keepSelected: boolean = false): void {
         const cardId = getCardId(card);
 
-        if (handInteraction.canPlay || (isExchanging && !assignedCardIds.has(cardId)))
+        if (handInteraction.canPlay || (canExchange && !assignedCardIds.has(cardId)))
             setSelection(selectedCardId === cardId && !keepSelected ? null : { observation, cardId, kind: "card" });
     }
 
     function selectAssignedCard(card: Card, keepSelected: boolean = false): void {
         const cardId = getCardId(card);
-        if (isExchanging && assignedCardIds.has(cardId))
+        if (canExchange && assignedCardIds.has(cardId))
             setSelection(actionCardId === cardId && !keepSelected ? null : { observation, cardId, kind: "undo" });
     }
 
@@ -188,7 +191,7 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     }
 
     function undoTransfer(recipientId: number): void {
-        if (isExchanging)
+        if (canExchange)
         {
             if (selectedTransfer?.recipientId === recipientId)
                 setSelection(null);
@@ -209,7 +212,7 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
             return;
 
         const inHand = target !== null && target.closest(".hand-zone") !== null;
-        if (event.key === "ArrowUp" && !inHand && (handInteraction.canPlay || isExchanging))
+        if (event.key === "ArrowUp" && !inHand && (handInteraction.canPlay || canExchange))
         {
             const first = event.currentTarget.querySelector<HTMLButtonElement>(".hand-slot:not(:disabled, [data-assigned='true'])");
             if (first !== null)
@@ -420,10 +423,10 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
             <CurrentRoundHistory observation={observation} getBotId={game.getBotId}/>
         </ModalDialog>
     );
-    const decision = dealing ? null : getDecision();
+    const decision = paused || presenting ? null : getDecision();
 
     const showRandomHint = canTransferSelected && remainingRecipientIds.length > 1;
-    const exchange = isExchanging ? {
+    const exchange = canExchange ? {
         remainingRecipientIds,
         transfers,
         onAssign: canTransferSelected ? assignCard : undefined,

@@ -6,9 +6,10 @@ import { createDeck } from "../src/engine/deck.ts";
 
 import { createGameController } from "../src/web/game/controller.ts";
 import { createGameEventDelivery } from "../src/web/game/events.ts";
+import { captureCardExchange } from "../src/web/animations/transfer-motion.ts";
 
 import { getAutomaticAction, getAutomaticDelay, getAutomaticPlayerId, runAutomaticAction } from "../src/web/game/automation.ts";
-import { CARD_PLAY_UNITS, DEAL_INTERVAL_UNITS, MARRIAGE_ANIMATION_UNITS, TRUMP_ANIMATION_UNITS, getAnimationDuration, getDealDuration, getTrickAnimationUnits, scaleDuration } from "../src/web/timing.ts";
+import { CARD_PLAY_UNITS, DEAL_INTERVAL_UNITS, MARRIAGE_ANIMATION_UNITS, TRUMP_ANIMATION_UNITS, getAnimationDuration, getDealDuration, getTalonTransferDuration, getTrickAnimationUnits, scaleDuration } from "../src/web/timing.ts";
 
 import { getGameStatistics } from "../src/web/game/results-model.ts";
 import { DEFAULT_PLAYER_COUNT, TABLE_DISTRIBUTION } from "../src/web/game/types.ts";
@@ -814,18 +815,31 @@ for (const playerCount of [2, 3, 4]) {
     test(`Browser exchange supports ${playerCount} players`, () => {
         const controller = createExchangeController(playerCount);
 
-        controller.take(0);
-
-        const before = controller.getObservation();
+        const cursor = controller.getEventCursor();
+        const deliver = createGameEventDelivery(controller.sessionId, cursor);
+        const { batch: takeBatch, observation: before } = controller.take(0);
+        assert.deepEqual(takeBatch.events, [{ kind: "talonTaken", playerId: 0, talonIndex: 0, count: playerCount === 2 ? 2 : 3 }]);
+        assert.deepEqual(before.talonCounts, [0, playerCount === 2 ? 2 : 0]);
 
         assert.equal(before.hand.length, playerCount === 2 ? 12 : 10);
         assert.equal(before.actions.exchangeRecipients.length, playerCount === 2 ? 1 : 2);
 
-        const transfers = before.actions.exchangeRecipients.map((recipientId, index) => ({ recipientId, card: before.hand[index] }));
-
-        controller.exchange(transfers);
-
-        const after = controller.getObservation();
+        const transfers = before.actions.exchangeRecipients.map((recipientId, index) => ({ recipientId, card: before.hand[index] })).reverse();
+        const { batch, observation: after } = controller.exchange(transfers);
+        const recipients = before.players.filter(player => player.isActive && player.playerId !== 0).map(player => ({ playerId: player.playerId, count: 1 }));
+        assert.deepEqual(batch.events, [{ kind: "cardsExchanged", playerId: 0, recipients }]);
+        const origins = new Map(transfers.map(({ card }, index) => [`.player-hand .hand-slot[data-card-id="${getCardId(card)}"]`, { left: index * 10 }]));
+        const table = { querySelector: selector => origins.has(selector) ? { querySelector: () => ({ getBoundingClientRect: () => origins.get(selector) }) } : null };
+        const transfer = captureCardExchange(table, batch.events[0], "exchange", before, after, transfers);
+        assert.deepEqual(transfer.arrivals.map(({ playerId, from }) => [playerId, from.left]), recipients.map(({ playerId }) => [playerId, transfers.findIndex(item => item.recipientId === playerId) * 10]));
+        assert.equal(batch.sequence, cursor + 2);
+        assert.equal(batch.dealAttempt, takeBatch.dealAttempt);
+        const delivered = [];
+        for (const packet of [takeBatch, takeBatch, batch, batch])
+            deliver(packet, item => delivered.push(item));
+        assert.deepEqual(delivered, [takeBatch, batch]);
+        batch.events[0].recipients[0].count = 9;
+        assert.deepEqual(controller.getObservation(), after);
 
         assert.equal(after.phase, GAME_PHASES.CONTRACT);
         assert.equal(after.hand.length, playerCount === 2 ? 11 : 8);
@@ -836,13 +850,12 @@ for (const playerCount of [2, 3, 4]) {
 test("Human can select the second talon", () => {
     const controller = createExchangeController(2);
 
-    controller.take(1);
-
-    const observation = controller.getObservation();
+    const { batch, observation } = controller.take(1);
 
     assert.equal(observation.selectedTalonIndex, 1);
     assert.deepEqual(observation.talonCounts, [2, 0]);
     assert.equal(observation.visibleTalon.length, 2);
+    assert.deepEqual(batch.events, [{ kind: "talonTaken", playerId: 0, talonIndex: 1, count: 2 }]);
 });
 
 test("A missing choice cannot silently take the first of two talons", () => {
@@ -874,10 +887,12 @@ test("Browser exchange rejects duplicate cards", () => {
     controller.take(0);
 
     const before = controller.getObservation();
+    const cursor = controller.getEventCursor();
     const transfers = before.actions.exchangeRecipients.map(recipientId => ({ recipientId, card: before.hand[0] }));
 
     assert.throws(() => controller.exchange(transfers));
     assert.deepEqual(controller.getObservation(), before);
+    assert.equal(controller.getEventCursor(), cursor);
 });
 
 test("Browser exchange rejects incomplete transfers", () => {
@@ -902,32 +917,55 @@ test("Browser controller rejects a disabled talon redeal", () => {
     assert.deepEqual(controller.getObservation(), before);
 });
 
-test("Computer receives a private talon and completes exchange", () => {
-    let first = true;
+for (const alwaysRevealTalon of [false, true]) {
+    test(`Computer exchanges after taking the second talon with alwaysRevealTalon=${alwaysRevealTalon}`, () => {
+        const samples = [0];
+        const strategy = (observation, profile, stage) => observation.actions.talonChoices.includes(1) && stage === "turn"
+            ? { kind: "takeTalon", index: 1 }
+            : exchangeStrategy(observation, profile, stage);
+        const controller = createExchangeController(2, strategy, { alwaysRevealTalon }, () => samples.shift() ?? .99);
 
-    const random = () => {
-        if (first) {
-            first = false;
-            return 0;
-        }
+        const { batch, observation } = controller.exchangeBot();
+        assert.equal(observation.bidding.hasRaised, false);
+        assert.equal(observation.currentPlayerId, 1);
+        assert.equal(observation.visibleTalon.length, alwaysRevealTalon ? 2 : 0);
+        assert.deepEqual(observation.talonCounts, [2, 0]);
+        assert.equal(observation.hand.length, 10);
+        assert.deepEqual(batch.events, [{ kind: "talonTaken", playerId: 1, talonIndex: 1, count: 2 }]);
 
-        return 0.99;
-    };
+        const after = controller.exchangeBot();
+        assert.equal(after.observation.phase, GAME_PHASES.CONTRACT);
+        assert.equal(after.observation.hand.length, 11);
+        assert.equal(after.observation.hand.filter(card => !observation.hand.some(before => getCardId(before) === getCardId(card))).length, 1);
+        assert.deepEqual(after.batch.events, [{ kind: "cardsExchanged", playerId: 1, recipients: [{ playerId: 0, count: 1 }] }]);
+    });
+}
 
-    const controller = createExchangeController(2, exchangeStrategy, {}, random);
+test("A raised bid reveals the bot's talon, but exchange publishes counts for both recipients", () => {
+    const strategy = (observation, profile, stage) => stage === "turn" && observation.phase === GAME_PHASES.BIDDING && !observation.bidding.hasRaised
+        ? raisingStrategy(observation, profile, stage)
+        : exchangeStrategy(observation, profile, stage);
+    const controller = createBiddingController(strategy);
+    for (let action = 0; action < 8 && controller.getObservation().phase === GAME_PHASES.BIDDING; action++) {
+        const { challengePlayerId, currentPlayerId } = controller.getObservation();
+        if (challengePlayerId === 0) controller.challenge(false);
+        else if (challengePlayerId !== null) controller.challengeBot();
+        else if (currentPlayerId === 0) controller.pass();
+        else controller.bidBot();
+    }
 
-    controller.exchangeBot();
-
-    const observation = controller.getObservation();
-
-    assert.equal(observation.currentPlayerId, 1);
-    assert.equal(observation.visibleTalon.length, 0);
-    assert.equal(observation.hand.length, 10);
-
-    controller.exchangeBot();
-
-    assert.equal(controller.getObservation().phase, GAME_PHASES.CONTRACT);
-    assert.equal(controller.getObservation().hand.length, 11);
+    assert.equal(controller.getObservation().phase, GAME_PHASES.EXCHANGING);
+    const taken = controller.exchangeBot();
+    assert.equal(taken.observation.rules.alwaysRevealTalon, false);
+    assert.equal(taken.observation.visibleTalon.length, 3);
+    assert.deepEqual(taken.batch.events, [{ kind: "talonTaken", playerId: 1, talonIndex: 0, count: 3 }]);
+    const exchanged = controller.exchangeBot();
+    assert.deepEqual(exchanged.batch.events, [{ kind: "cardsExchanged", playerId: 1, recipients: [{ playerId: 0, count: 1 }, { playerId: 2, count: 1 }] }]);
+    const from = { left: 100 };
+    const table = { querySelector: selector => selector === '.player-seat[data-player-id="1"] .hidden-hand' ? { getBoundingClientRect: () => from } : null };
+    const received = exchanged.observation.hand.find(card => !taken.observation.hand.some(before => getCardId(before) === getCardId(card)));
+    const transfer = captureCardExchange(table, exchanged.batch.events[0], "exchange", taken.observation, exchanged.observation);
+    assert.deepEqual(transfer.arrivals, [{ from, playerId: 0, cardId: getCardId(received) }, { from, playerId: 2, backIndex: 7 }]);
 });
 
 // ##############
@@ -1556,7 +1594,7 @@ test("A computer talon redeal publishes the replacement shuffle", () => {
         ? { kind: "requestTalonRedeal" }
         : exchangeStrategy(observation, profile, stage);
     const controller = createExchangeController(2, strategy, { allowRedeal: true }, () => samples.shift() ?? .99);
-    assert.equal(runAutomaticAction(controller, "exchange"), undefined);
+    assert.equal(runAutomaticAction(controller, "exchange").batch.events[0].kind, "talonTaken");
     const before = controller.getObservation();
     const { batch, observation } = runAutomaticAction(controller, "exchange");
     assert.deepEqual(batch.events, [
@@ -2463,6 +2501,8 @@ test("Motion-free automation keeps the action pace and public reading intervals"
     assert.equal(delay("cut"), 900);
     assert.equal(delay("deal"), 700);
     assert.equal(delay("handReview"), 450);
+    assert.equal(delay("exchange", { selectedTalonIndex: 1, visibleTalon: [{ suit: SUITS.SPADES, rank: RANKS.ACE }] }), 1000);
+    assert.equal(delay("contract"), 900);
     assert.equal(delay("play", {}, "fast"), 425);
     assert.equal(delay("play", { lastMarriage: { kind: "ace" } }), 1600);
     assert.equal(delay("cut", { lastChallenge: { confirmed: true } }), 1600);
@@ -2472,6 +2512,17 @@ test("Motion-free automation keeps the action pace and public reading intervals"
     assert.equal(delay("deal", { lastCut: { outcome: 0 } }, "fast"), 1400);
     assert.equal(delay("cut", { lastCut: { outcome: 1 } }, "fast"), 1400);
     assert.equal(delay("cut", { lastCut: { outcome: 2 } }, "fast"), 2400);
+});
+
+test("Talon transfer staggers on the common speed scale without extending the automatic exchange delay", () => {
+    assert.equal(getTalonTransferDuration(2, "normal"), 375);
+    assert.equal(getTalonTransferDuration(3, "normal"), 450);
+    assert.equal(getTalonTransferDuration(3, "slow"), 900);
+    assert.equal(getTalonTransferDuration(3, "fast"), 225);
+
+    const observation = createController().getObservation();
+    assert.equal(getAutomaticDelay("exchange", observation, "normal", true), 1000);
+    assert.equal(getAutomaticDelay("exchange", observation, "normal", false), 1000);
 });
 
 test("Browser setup defaults to four and describes the hands and talons that are actually dealt", () => {

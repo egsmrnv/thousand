@@ -1,18 +1,18 @@
 import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
-import { BARREL_SCORE, DEFAULT_GAME_RULES, MARRIAGE_ACE_POINTS, MARRIAGE_POINTS, MIN_HAND_POINTS, MIN_HAND_POINTS_TWO_PLAYERS, POINTS, RANKS, SUITS, WIN_SCORE } from "thousand-game";
-import type { Card } from "thousand-game";
+import { BARREL_SCORE, MARRIAGE_ACE_POINTS, MARRIAGE_POINTS, MIN_HAND_POINTS, MIN_HAND_POINTS_TWO_PLAYERS, POINTS, RANKS, SUITS, WIN_SCORE } from "thousand-game";
 
-import { Icon, PlayingCard } from "../PlayingCard.tsx";
+import { Icon } from "../PlayingCard.tsx";
 import { CardBack } from "../components/CardComponents.tsx";
-import { toCardFace, toVisualSuit } from "../game/card-adapter.ts";
+import { toVisualSuit } from "../game/card-adapter.ts";
 import { DEFAULT_PLAYER_COUNT, TABLE_DISTRIBUTION } from "../game/types.ts";
 import type { GameSetup } from "../game/types.ts";
-import { RULE_OPTIONS } from "../i18n.ts";
 import type { MessageKey } from "../i18n.ts";
 import { useTranslation } from "../locale-context.ts";
 import { usePreferences } from "../preferences/context.ts";
+import { ExampleCard, RuleNote } from "./GuideExamples.tsx";
+import { StrategyTips } from "./StrategyTips.tsx";
 import "./guide.css";
 
 // ##############
@@ -35,7 +35,8 @@ const CHAPTERS = {
     marriages: "guideMarriages",
     scoring: "guideScoring",
     extras: "guideExtras",
-    barrel: "guideFinish"
+    barrel: "guideFinish",
+    tips: "guideTips"
 } as const satisfies Record<string, MessageKey>;
 
 function goToSection(id: string): void {
@@ -55,34 +56,12 @@ function Chapter({ id, children }: { readonly id: keyof typeof CHAPTERS; readonl
     );
 }
 
-function RuleNote({ rule, children }: { readonly rule: keyof typeof RULE_OPTIONS; readonly children?: ReactNode }): ReactElement {
-    const { language, t } = useTranslation();
-
-    return (
-        <div className="guide-rule">
-            <div>
-                <Icon name="settings"/>
-                <strong>{RULE_OPTIONS[rule].label[language]}</strong>
-                <small>{t(DEFAULT_GAME_RULES[rule] ? "guideOn" : "guideOff")}</small>
-            </div>
-            {children && <p>{children}</p>}
-        </div>
-    );
-}
-
 // ##############
 // Static illustrations.
 // Статические иллюстрации.
 // ##############
 
 type PlayerCount = GameSetup["playerCount"];
-
-function ExampleCard({ rank, suit, inHand = false }: Card & { readonly inHand?: boolean }): ReactElement {
-    const { language } = useTranslation();
-    const { preferences: { appearance, accessibility: { cardLayout } } } = usePreferences();
-
-    return <PlayingCard {...toCardFace({ rank, suit }, language)} style={appearance.style} compact={inHand ? cardLayout === "compact" : cardLayout !== "full"}/>;
-}
 
 function Players({ count, onChange }: { readonly count: PlayerCount; readonly onChange: (count: PlayerCount) => void }): ReactElement {
     const { t } = useTranslation();
@@ -317,6 +296,9 @@ export function GameRules(): ReactElement {
                     <summary>{t("guideDisplace")}</summary>
                     <p>{t("guideTie")}</p>
                 </details>
+            </Chapter>
+            <Chapter id="tips">
+                <StrategyTips count={count}/>
             </Chapter>
             <div className="guide-links">
                 <button type="button" onClick={() => goToSection("contents")}>{t("guideTop")}</button>

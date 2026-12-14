@@ -122,6 +122,18 @@
 .guide-steps span + span::before { content: "→"; position: absolute; right: 100%; width: 1em; top: .2em; }
 .guide-transfers { margin-top: 14px; }
 
+.guide-tip {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding-block-start: 12px;
+}
+.guide-tip + .guide-tip { border-top: 1px solid var(--seam); }
+.guide-tip h3 { margin: 0; font-size: 1.05em; }
+.guide-tip-group { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 6px; max-width: 100%; }
+.guide-tip-bonus { display: inline-flex; align-items: center; gap: 4px; }
+.guide-tip-played .playing-card { opacity: .58; }
+
 @media (max-width: 590px) {
     .guide-ranks { grid-template-columns: repeat(3, var(--guide-card)); }
     .guide-steps strong { font-size: 1.1em; }

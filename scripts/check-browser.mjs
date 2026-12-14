@@ -325,6 +325,8 @@ async function checkGameGuide() {
     const page = await browser.newPage({ viewport: { width: 320, height: 680 }, hasTouch: true });
     const guide = page.locator(".game-guide");
     const panel = page.locator(".setup-panel");
+    const tips = guide.locator("section:has(> #guide-tips)");
+    const tip = tips.locator(".guide-tip");
 
     try {
         await page.goto(base);
@@ -333,8 +335,10 @@ async function checkGameGuide() {
             await page.locator(".menu-language select").selectOption(language);
             await press(page.getByRole("button", { name: ru ? "Правила игры" : "Game rules", exact: true }));
             await guide.waitFor();
-            assert.equal(await guide.locator("h2").count(), 15);
-            assert.equal(await guide.locator(".guide-rule").count(), 13);
+            assert.equal(await guide.locator("h2").count(), 16);
+            assert.equal(await guide.locator(".guide-rule").count(), 14);
+            assert.equal(await tip.count(), 7);
+            assert.equal(await guide.locator(":scope > section:last-of-type > h2").getAttribute("id"), "guide-tips");
             assert(await guide.getByRole("radio", { name: ru ? "4 игрока" : "4 players" }).isChecked());
             assert.equal(await guide.locator(".guide-table > span").count(), 4);
             await checkGameIcon(guide.locator(".guide-dealer .icon"), "gameDealer", "0 0 31.81 27.82");
@@ -343,16 +347,30 @@ async function checkGameGuide() {
             await guide.getByText(ru ? "3 игрока" : "3 players", { exact: true }).tap();
             assert.equal(await guide.locator(".guide-table > span").count(), 3);
             assert.equal(await guide.locator(".guide-pile").count(), 2);
+            assert.equal(await tip.count(), 7);
+            assert.equal(await tip.nth(1).locator(".playing-card").count(), 5);
+            assert.equal(await tip.nth(4).locator(".playing-card").count(), 4);
+            assert.equal(await tip.nth(6).locator(".playing-card").count(), 6);
+            assert.equal(await tip.nth(6).locator(".guide-tip-played .playing-card").count(), 2);
             await press(guide.getByRole("radio", { name: ru ? "3 игрока" : "3 players" }), "ArrowRight");
             assert.equal(await guide.locator(".guide-table > span").count(), 2);
-            assert.equal(await guide.locator(".guide-pile").count(), 3);
+            assert.equal(await guide.locator(".guide-deal .guide-pile").count(), 3);
             assert.equal(await guide.locator(".guide-transfers .playing-card").count(), 1);
+            assert.equal(await tip.count(), 8);
+            assert.equal(await tip.nth(1).locator(".playing-card").count(), 4);
+            assert.equal(await tip.nth(4).locator(".playing-card").count(), 3);
+            assert.equal(await tip.last().locator(".guide-pile .card-back").count(), 2);
+            assert.match(await tip.nth(5).locator("figcaption").textContent(), /120 \+ 100 = 220/);
+            assert.equal(await tips.locator("h3").count(), await tips.locator("figure figcaption").count());
+            await checkGameIcon(tip.first().locator(".guide-tip-bonus .icon"), "gameMarriage", "0 0 37.22 27.82");
             await press(guide.locator("#guide-contents"));
             await press(guide.getByRole("button", { name: ru ? "Бочка и победа" : "The barrel and victory" }));
             assert(await guide.locator("#guide-barrel:focus").isVisible());
             await press(guide.locator(".guide-links button"));
             assert(await guide.locator("#guide-contents:focus").isVisible());
             assert.equal(await guide.locator("a").getAttribute("href"), "https://github.com/egsmrnv/thousand/blob/main/RULES.md");
+            await press(guide.getByRole("button", { name: ru ? "Тактика и советы" : "Strategy & Tips", exact: true }));
+            assert(await guide.locator("#guide-tips:focus").isVisible());
 
             await page.keyboard.press("s");
             await selectCategory(page, ru ? "Доступность" : "Accessibility");
@@ -360,11 +378,23 @@ async function checkGameGuide() {
             await option(page, ru ? "Только мини" : "Full cards only");
             await page.keyboard.press("Escape");
             await checkCardFace(guide.locator(".guide-ranks .playing-card").first(), ru, "mixed");
+            const openingAce = tip.first().locator(".playing-card").first();
+            await checkCardFace(openingAce, ru, "mixed");
             for (const [width, height] of [[680, 320], [320, 680]]) {
                 await page.setViewportSize({ width, height });
                 await fit(page, "game guide", width);
                 assert(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
+                assert(await tips.evaluate(el => el.scrollWidth <= el.clientWidth));
             }
+            await page.keyboard.press("s");
+            await selectCategory(page, ru ? "Оформление" : "Appearance");
+            await option(page, ru ? "Только заливка" : "Outline only");
+            await page.keyboard.press("Escape");
+            await checkCardFace(openingAce, ru, ru ? "filled" : "outline");
+            await page.keyboard.press("s");
+            await selectCategory(page, ru ? "Оформление" : "Appearance");
+            await option(page, ru ? "Смешанный" : "Mixed");
+            await page.keyboard.press("Escape");
             await page.keyboard.press("q");
             await page.locator(".main-menu").waitFor();
         }

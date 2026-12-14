@@ -137,7 +137,9 @@ function checkSuitIcon(href, style) {
 
 async function checkGameIcon(icon, name, viewBox) {
     const href = await icon.locator("use").getAttribute("href");
-    assert(href.endsWith(`/assets/game-icons.svg#${name}`));
+    const { pathname, hash } = new URL(href, icon.page().url());
+    assert.match(pathname, /\/assets\/game-icons(?:-[\w-]+)?\.svg$/);
+    assert.equal(hash, `#${name}`);
     assert.equal(await icon.getAttribute("viewBox"), viewBox);
     assert.equal(await icon.getAttribute("preserveAspectRatio"), "xMidYMid meet");
 }

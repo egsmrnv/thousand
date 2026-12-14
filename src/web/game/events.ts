@@ -41,6 +41,7 @@ export type GameEvent =
     | { readonly kind: "trickCompleted"; readonly winnerId: number; readonly trumpSuit: Suit | null; readonly cards: readonly PlayedCard[]; readonly points: number }
     | { readonly kind: "remainingTalonRevealed"; readonly winnerId: number; readonly cards: readonly Card[]; readonly points: number }
     | { readonly kind: "roundScored"; readonly winnerId: number | null; readonly contractDone: boolean; readonly resigned: boolean; readonly scores: readonly { readonly playerId: number; readonly previousPoints: number; readonly totalPoints: number }[] }
+    | { readonly kind: "bidChallenged"; readonly bidderId: number; readonly challengerId: number; readonly amount: number; readonly confirmed: boolean }
     | { readonly kind: "dangerZonePenalty"; readonly dealAttempt: number; readonly playerId: number; readonly points: number }
     | { readonly kind: "dealAttemptStarted"; readonly previousDealAttempt: number; readonly dealAttempt: number };
 

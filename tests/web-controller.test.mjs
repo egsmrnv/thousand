@@ -7,11 +7,12 @@ import { createDeck } from "../src/engine/deck.ts";
 import { createGameController } from "../src/web/game/controller.ts";
 import { createGameEventDelivery } from "../src/web/game/events.ts";
 import { captureCardExchange } from "../src/web/animations/transfer-motion.ts";
+import { interpolateScore } from "../src/web/animations/score-motion.ts";
 
 import { getAutomaticAction, getAutomaticDelay, getAutomaticPlayerId, runAutomaticAction } from "../src/web/game/automation.ts";
 import { CARD_PLAY_UNITS, DEAL_INTERVAL_UNITS, MARRIAGE_ANIMATION_UNITS, TRUMP_ANIMATION_UNITS, getAnimationDuration, getDealDuration, getTalonTransferDuration, getTrickAnimationUnits, scaleDuration } from "../src/web/timing.ts";
 
-import { getGameStatistics } from "../src/web/game/results-model.ts";
+import { getBarrelStatus, getGameStatistics, getPenaltyScoreStages, getRoundScoreStages, getScoreCounterChanges } from "../src/web/game/results-model.ts";
 import { DEFAULT_PLAYER_COUNT, TABLE_DISTRIBUTION } from "../src/web/game/types.ts";
 import { getHandInteraction, getTableDecision, getTablePlayers } from "../src/web/game/table-model.ts";
 
@@ -619,14 +620,16 @@ test("Human can decline a challenge", () => {
     const controller = createBiddingController();
 
     controller.bidBot();
-    controller.challenge(false);
+    const sequence = controller.getEventCursor();
+    assert.equal(controller.challenge(false), undefined);
 
     assert.equal(controller.getObservation().challengePlayerId, 2);
     assert.throws(() => controller.challenge(false));
 
-    controller.challengeBot();
+    assert.equal(controller.challengeBot(), undefined);
 
     assert.equal(controller.getObservation().challengePlayerId, null);
+    assert.equal(controller.getEventCursor(), sequence);
 });
 
 test("A justified bid survives a challenge", () => {
@@ -634,10 +637,17 @@ test("A justified bid survives a challenge", () => {
 
     controller.bidBot();
     const cursor = controller.getEventCursor();
-    assert.equal(controller.challenge(true), undefined);
-    assert.equal(controller.getEventCursor(), cursor);
-
-    const observation = controller.getObservation();
+    const before = controller.getObservation();
+    const { batch, observation } = controller.challenge(true);
+    assert.equal(batch.sequence, cursor + 1);
+    assert.equal(batch.dealAttempt, before.dealAttempt);
+    assert.deepEqual(batch.events, [{ kind: "bidChallenged", bidderId: 1, challengerId: 0, amount: 105, confirmed: false }]);
+    assert.deepEqual(observation.players, before.players);
+    const delivered = [];
+    const deliver = createGameEventDelivery(controller.sessionId, cursor);
+    deliver(batch, item => delivered.push(item));
+    deliver(batch, item => delivered.push(item));
+    assert.deepEqual(delivered, [batch]);
 
     assert.equal(observation.phase, GAME_PHASES.BIDDING);
     assert.equal(observation.lastChallenge.confirmed, false);
@@ -673,9 +683,11 @@ for (const computer of [false, true]) {
         if (computer)
             controller.challenge(false);
 
+        const challengerId = controller.getObservation().challengePlayerId;
         const { batch, observation } = computer ? runAutomaticAction(controller, "challenge") : controller.challenge(true);
         assert.equal(observation.lastChallenge.confirmed, true);
         assert.deepEqual(batch.events, [
+            { kind: "bidChallenged", bidderId: before.bidding.highestBidderId, challengerId, amount: 125, confirmed: true },
             { kind: "dealAttemptStarted", previousDealAttempt: before.dealAttempt, dealAttempt: observation.dealAttempt },
             { kind: "deckShuffled", dealerId: observation.dealerId, count: 24 }
         ]);
@@ -1323,6 +1335,13 @@ for (const playerCount of [2, 3, 4]) {
         assert.equal(scored.batch.sequence, cursor + 1);
         assert.deepEqual(scored.observation.players.map(player => player.roundPoints), after.players.map(player => player.roundPoints));
         assert.deepEqual(scored.batch.events, [{ kind: "roundScored", winnerId: result.winnerId, contractDone: result.contractDone, resigned: result.resigned, scores: result.players.map(({ playerId, previousPoints, totalPoints }) => ({ playerId, previousPoints, totalPoints })) }]);
+        for (const score of result.players)
+        {
+            const stages = getRoundScoreStages(score);
+            assert.equal(interpolateScore(stages, 0), score.previousPoints);
+            assert.equal(interpolateScore(stages, 1), score.totalPoints);
+        }
+        assert.deepEqual(scored.observation.roundHistory.at(-1).result, result);
         assert.throws(() => controller.score());
         assert.equal(controller.getEventCursor(), scored.batch.sequence);
         assert.deepEqual(controller.getObservation(), scored.observation);
@@ -2076,9 +2095,7 @@ test("Browser scoring records resignation points", () => {
     assert.equal(before.phase, GAME_PHASES.SCORING);
     assert.equal(before.roundResult, null);
 
-    controller.score();
-
-    const after = controller.getObservation();
+    const { batch, observation: after } = controller.score();
 
     assert.equal(after.roundResult.resigned, true);
     assert.equal(after.roundResult.contractDone, false);
@@ -2089,6 +2106,48 @@ test("Browser scoring records resignation points", () => {
     assert.equal(after.players[2].totalPoints, 50);
 
     assert.ok(after.players.every(player => player.bolts === 0));
+    assert.deepEqual(batch.events, [{ kind: "roundScored", winnerId: null, contractDone: false, resigned: true, scores: [
+        { playerId: 0, previousPoints: 0, totalPoints: -100 }, { playerId: 1, previousPoints: 0, totalPoints: 50 }, { playerId: 2, previousPoints: 0, totalPoints: 50 }
+    ] }]);
+});
+
+test("Displayed scores follow authoritative base and bolt resets without changing final totals", () => {
+    const baseReset = { previousPoints: 455, baseDelta: 100, pointsAfterBase: 0, boltDelta: 0, barrelDelta: 0, totalPoints: 0 };
+    const boltReset = { previousPoints: -355, baseDelta: -100, pointsAfterBase: -455, boltDelta: -100, barrelDelta: 0, totalPoints: 0 };
+    for (const [result, expected] of [[baseReset, [455, 555, 0]], [boltReset, [-355, -555, 0]]])
+    {
+        const stages = getRoundScoreStages(result);
+        assert.deepEqual(stages, expected);
+        assert.deepEqual([-1, 0, .5, 1, 2].map(progress => interpolateScore(stages, progress)), [expected[0], expected[0], expected[1], 0, 0]);
+        assert.equal(result.totalPoints, 0);
+    }
+    assert.deepEqual(getRoundScoreStages({ ...baseReset, baseDelta: 110, pointsAfterBase: 565, totalPoints: 565 }), [455, 565]);
+    assert.equal(interpolateScore([0, -25], .01), 0);
+    assert.equal(interpolateScore([-30, -10], .45), -21);
+    assert.deepEqual(getPenaltyScoreStages(-455, 0, 100), [-455, -555, 0]);
+    assert.deepEqual(getPenaltyScoreStages(-455, 0), [-455, 0]);
+    assert.deepEqual(getPenaltyScoreStages(0, 0, 100), [0]);
+});
+
+test("Barrel highlights distinguish confirmed stays, departures, simultaneous entries and victory", () => {
+    const entry = { playerId: 0, wasOnBarrel: false, previousPoints: 850, baseDelta: 60, pointsAfterBase: 910, boltDelta: 0, barrelDelta: -30, totalPoints: 880 };
+    assert.equal(getBarrelStatus(entry, null), "enteredBarrel");
+    assert.deepEqual(getRoundScoreStages(entry), [850, 880]);
+    assert.equal(getBarrelStatus({ ...entry, totalPoints: 760, barrelDelta: -150 }, null), "simultaneousEntry");
+    const owner = { ...entry, wasOnBarrel: true, previousPoints: 880, baseDelta: 0, pointsAfterBase: 880 };
+    assert.equal(getBarrelStatus({ ...owner, barrelDelta: 0 }, null), "staysOnBarrel");
+    assert.equal(getBarrelStatus({ ...owner, barrelDelta: -120, totalPoints: 760 }, null), "fellOffBarrel");
+    assert.equal(getBarrelStatus({ ...owner, barrelDelta: 120, totalPoints: 1000 }, 0), "gameWinner");
+    assert.equal(getBarrelStatus(entry, 1), null);
+});
+
+test("Score counters compare public snapshots, including a third bolt and a preserved attempt", () => {
+    const counters = (bolts, barrelAttemptsUsed) => ({ bolts, barrelAttemptsUsed });
+    assert.deepEqual(getScoreCounterChanges(counters(0, 0), counters(1, 0)), { boltsChanged: true, barrelAttemptUsed: false });
+    assert.deepEqual(getScoreCounterChanges(counters(2, 0), counters(0, 0)), { boltsChanged: true, barrelAttemptUsed: false });
+    assert.deepEqual(getScoreCounterChanges(counters(2, 1), counters(2, 2)), { boltsChanged: false, barrelAttemptUsed: true });
+    assert.deepEqual(getScoreCounterChanges(counters(2, 2), counters(2, 2)), { boltsChanged: false, barrelAttemptUsed: false });
+    assert.deepEqual(getScoreCounterChanges(counters(2, 2), counters(2, 0)), { boltsChanged: false, barrelAttemptUsed: false });
 });
 
 test("Browser cannot score the same round twice", () => {

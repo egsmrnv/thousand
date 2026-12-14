@@ -43,6 +43,8 @@ Required decisions open over the table and block the toolbar. View table is avai
 
 In Game, Highlight marriages is on by default and marks king–queen pairs in your hand as soon as the cards are dealt. During exchange, the hints reflect the cards you are keeping. A game with penalties and either DangerZone or bidding bluff locks the hint off for that game.
 
+Round results animate each score to its confirmed total and highlight the contract, bolts and barrel changes. Table penalties briefly mark the affected player's score, and the final screen highlights the winner. Reduce motion shows the exact totals immediately. The next deal, game history and archive are available as soon as the result is recorded.
+
 With the web and studio servers running, `npm run test:web:browser` checks the responsive layout, settings, mouse and touch interaction in Chromium. Pass `-- full` to play complete keyboard-driven games at all three table sizes. The script uses a separately installed Playwright and Chromium. If Playwright is installed outside the project, set `THOUSAND_PLAYWRIGHT` to its `index.mjs` path.
 
 ### How a game works
@@ -203,6 +205,8 @@ npm run cli
 Игровой стол и [конструктор карт](./tools/card-studio) используют общий [PlayingCard](./src/web/PlayingCard.tsx), авторские SVG-масти и шрифт Outfit. В «Оформлении» можно выбрать смешанные масти, только обводку или только заливку. Лицевые стороны карт и рубашки слегка тонируются в цвет сукна. «Паттерн на рубашке» включён по умолчанию и меняет цвет по теме колоды. Отключите его для однотонных рубашек. В «Доступности» выбирается формат карт — везде обычные, мини на столе и обычные в руке или везде мини. Если отключить «Декоративные элементы», крупные масти на обычных картах скроются, а непрозрачность перевёрнутых ранга и масти снизится до 20%. Команда `npm run web:studio` запускает конструктор с колодами на 24, 36 и 52 карты и произвольными рангами и мастями. Подробнее о [дизайне карт](./tools/card-studio/README.md).
 
 Обязательные решения открываются поверх стола и блокируют верхнюю панель. «Посмотреть стол» можно при оспаривании ставки и проверке руки с правом на пересдачу. Выбранный прикуп летит к победителю торгов. Лица карт из прикупа бота видны, когда это разрешено правилами. При обмене полученные карты отмечены плашкой «Прикуп». Выберите карту и получателя либо нажмите «Передать карту» или Enter, чтобы выбрать получателя случайно. Нажмите на назначенную карту, чтобы открыть действие «Отменить передачу». Когда карты назначены всем получателям, они летят одновременно, затем открывается заказ. Открытая история раздач, настройки и справка приостанавливают локальные автоматические действия.
+
+В итогах раздачи счёт каждого игрока меняется до подтверждённого значения. Результат заказа, болты и события бочки выделяются. Штраф за столом подсвечивает счёт игрока, а итоговый экран выделяет победителя. При уменьшенном движении итоговые числа видны сразу. Следующая раздача, история и архив доступны сразу после записи результата.
 
 В разделе «Игра» настройка «Подсвечивать марьяжи» по умолчанию включена. Она отмечает короля и даму одной масти сразу после раздачи. При обмене подсказки учитывают карты, которые остаются у вас. Если в партии включены штрафы и действует DangerZone или блеф в торгах, подсветка отключается до конца партии.
 

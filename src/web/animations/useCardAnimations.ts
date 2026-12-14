@@ -155,7 +155,7 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
         }
     }, [sessionId, paused, gameAnimations, humanPlayerId, tableRef, cancelEffects]);
 
-    const showEffects = useCallback((dealAttempt: number): void => {
+    const showEffects = useCallback((dealAttempt: number, onCutShown: (key: string, revealed: boolean) => void): void => {
         const current = running.current;
         if (current !== null && (current.dealAttempt !== dealAttempt || !current.anchor.isConnected))
             current.cancel();
@@ -201,7 +201,7 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
         {
             const pile = table.querySelector(".deck-pile");
             if (pile !== null)
-                running.current = { dealAttempt, anchor: pile, cancel: showDeckEffects(layer, pile, effects.cut, effects.shuffle, botSpeed) };
+                running.current = { dealAttempt, anchor: pile, cancel: showDeckEffects(layer, pile, effects.cut, effects.shuffle, botSpeed, onCutShown) };
             return;
         }
 

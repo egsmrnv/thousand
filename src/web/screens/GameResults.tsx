@@ -5,6 +5,7 @@ import { PreferencesPanel } from "../preferences/PreferencesPanel.tsx";
 import { usePreferences } from "../preferences/context.ts";
 
 import { ScoringControls } from "../components/ScoringControls.tsx";
+import { ScoreValue } from "../components/ScoreValue.tsx";
 
 import { getGameStatistics } from "../game/results-model.ts";
 import type { TableObservation } from "../game/types.ts";
@@ -23,9 +24,11 @@ import "./results.css";
 
 type GameResultsProps = {
     readonly headingRef: Ref<HTMLHeadingElement>;
+    readonly tableRef: Ref<HTMLElement>;
     readonly observation: TableObservation;
     readonly players: readonly TablePlayer[];
     readonly allowMarriageHighlights: boolean;
+    readonly onPreferencesOpenChange: (open: boolean) => void;
 
     readonly onReplay: () => void;
     readonly onExit: (event: MouseEvent<HTMLButtonElement>) => void;
@@ -36,7 +39,7 @@ type GameResultsProps = {
 // Результаты партии.
 // ##############
 
-export function GameResults({ headingRef, observation, players, allowMarriageHighlights, onReplay, onExit }: GameResultsProps): ReactElement {
+export function GameResults({ headingRef, tableRef, observation, players, allowMarriageHighlights, onPreferencesOpenChange, onReplay, onExit }: GameResultsProps): ReactElement {
     const { t } = useTranslation();
     const { preferences: { appearance, accessibility } } = usePreferences();
     const { winnerId, roundHistory } = observation;
@@ -48,7 +51,7 @@ export function GameResults({ headingRef, observation, players, allowMarriageHig
         throw new Error("Game winner not found.");
 
     return (
-        <main className="game-table setup-screen results-screen" data-table-theme={appearance.theme} data-felt={appearance.felt}>
+        <main ref={tableRef} className="game-table setup-screen results-screen" data-table-theme={appearance.theme} data-felt={appearance.felt}>
             <section className="setup-panel results-panel scroll-panel">
 
                 {/* Game winner. / Победитель партии. */}
@@ -58,7 +61,7 @@ export function GameResults({ headingRef, observation, players, allowMarriageHig
 
                     <small>{t("gameOver")}</small>
                     <h1 ref={headingRef} tabIndex={-1}>{winner.isHuman ? t("youWon") : t("winnerName", { name: winner.name })}</h1>
-                    <strong className="winner-score">{winner.totalPoints}</strong>
+                    <strong className="winner-score"><ScoreValue points={winner.totalPoints}/></strong>
                     <span>{t("completedRounds", { count: roundHistory.length })}</span>
                 </header>
 
@@ -169,7 +172,7 @@ export function GameResults({ headingRef, observation, players, allowMarriageHig
 
             </section>
 
-            <PreferencesPanel allowMarriageHighlights={allowMarriageHighlights}/>
+            <PreferencesPanel allowMarriageHighlights={allowMarriageHighlights} onOpenChange={onPreferencesOpenChange}/>
         </main>
     );
 }

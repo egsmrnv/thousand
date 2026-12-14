@@ -31,13 +31,22 @@ function createPacket(back: HTMLElement, count: number, total: number, width: nu
  * Presents confirmed deck results using only the public backs and pile geometry.
  * Показывает подтверждённые операции через общие рубашки и геометрию колоды.
  */
-export function showDeckEffects(layer: Element, pile: Element, cut: ConfirmedCut | undefined, shuffle: ConfirmedShuffle | undefined, speed: BotSpeed): () => void {
+export function showDeckEffects(layer: Element, pile: Element, cut: ConfirmedCut | undefined, shuffle: ConfirmedShuffle | undefined, speed: BotSpeed, onCutShown: (key: string, revealed: boolean) => void): () => void {
     const back = pile.querySelector<HTMLElement>(".card-back");
     const display = pile.closest(".cut-display");
     let visual: HTMLElement | null = null;
     let animations: Animation[] = [];
     let timer: number | undefined;
     let stopped = false;
+    let cutPending = cut !== undefined;
+
+    function finishCut(revealed: boolean): void {
+        if (cut === undefined || !cutPending)
+            return;
+
+        cutPending = false;
+        onCutShown(cut.key, revealed);
+    }
 
     function clearMotion(): void {
         visual?.remove();
@@ -52,6 +61,7 @@ export function showDeckEffects(layer: Element, pile: Element, cut: ConfirmedCut
         window.clearTimeout(timer);
         clearMotion();
         display?.removeAttribute("data-cut-motion");
+        finishCut(false);
     }
 
     function moveDeck(count: number, cutCount: number | null, key: string, after: () => void): void {
@@ -133,6 +143,7 @@ export function showDeckEffects(layer: Element, pile: Element, cut: ConfirmedCut
             showShuffle();
         else
             moveDeck(cut.event.count, cut.event.cutCount, cut.key, () => {
+                finishCut(true);
                 if (shuffle !== undefined)
                     timer = window.setTimeout(showShuffle, getDeckReviewDuration(cut.event.outcome === 2, speed));
                 else

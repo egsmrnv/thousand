@@ -373,7 +373,7 @@ async function openSession({count, width, height, language, touch = false, dange
         Math.random = () => next() / 2 ** 32;
         Object.defineProperty(Crypto.prototype, "getRandomValues", { value(array) { for(let i=0;i<array.length;i++) array[i]=next(); return array; } });
         const animate = Element.prototype.animate;
-        const cardPlay = { plays: [], collections: [], announcements: [], deck: [], deals: [], transfers: [], holdHuman: false, holdShuffle: false, holdTransfer: false };
+        const cardPlay = { plays: [], collections: [], announcements: [], deck: [], deals: [], transfers: [], scores: [], holdHuman: false, holdShuffle: false, holdTransfer: false };
         window.cardPlayCheck = cardPlay;
         Element.prototype.animate = function (...args) {
             const animation = animate.apply(this, args);
@@ -430,6 +430,11 @@ async function openSession({count, width, height, language, touch = false, dange
                     animation.pause();
                     animation.currentTime = 0;
                 } else finishOnClock();
+            } else if (args[1]?.composite === "add") {
+                const table = this.closest(".game-table");
+                const values = [...table.querySelectorAll("[data-score-counting]")].map(field => ({ actual: field.querySelector(".score-actual").textContent, presentation: field.querySelector('.score-animated[aria-hidden="true"]')?.textContent }));
+                cardPlay.scores.push({ className: this.className, outcome: this.dataset.outcome, duration, values, victory: table.classList.contains("results-screen"), cardLayer: table.querySelector(".card-play-effects") !== null, cutMoving: table.querySelector("[data-cut-motion]") !== null });
+                finishOnClock();
             } else {
                 const kind = ["marriage-result", "marriage-bonus", "marriage-card-glow", "trump-summary"].find(name => this.classList.contains(name));
                 if (kind !== undefined) {
@@ -702,6 +707,7 @@ async function run(config) {
         let checkedCut = false;
         let checkedContract = false;
         let checkedPreview = false;
+        let checkedScore = false;
         let finished = false;
         const maxSteps = mode === "smoke" ? 140 : 3600;
         for (let i = 0; i < maxSteps; i++) {
@@ -710,6 +716,15 @@ async function run(config) {
                 await fit(page,"final results",width);
                 await checkWindowScroll(page.locator(".results-panel"));
                 assert(await page.locator(".results-screen h1").isVisible());
+                assert(await page.locator(".results-screen h1").evaluate(el=>el === document.activeElement));
+                const exactWinner = Number(await page.locator(".winner-score .score-actual").textContent());
+                assert.equal(Number(await page.locator('.standing-player[data-winner="true"] .standing-score').textContent()),exactWinner);
+                assert.equal(await page.locator(".card-play-effects").count(),0);
+                await page.waitForFunction(() => JSON.parse(localStorage.getItem("thousand.gameArchive"))?.games?.length === 1);
+                const archived = await page.evaluate(() => JSON.parse(localStorage.getItem("thousand.gameArchive")).games[0]);
+                assert.equal(archived.players.find(player => player.playerId === archived.winnerId).points,exactWinner);
+                assert.equal(archived.rounds.at(-1).scores.find(score => score.playerId === archived.winnerId).total,exactWinner);
+                if (!animationsEnabled) assert.equal(await page.locator("[data-score-counting], [data-score-accent]").count(),0);
                 await confirmKeyboardExit(page,false);
                 assert(await page.locator(".results-screen h1").isVisible());
                 await page.screenshot({path:`${root}/results-${count}.png`});
@@ -816,6 +831,37 @@ async function run(config) {
                 await fit(page,"round results",width);
                 await checkWindowScroll(page.locator(".round-controls"),false);
                 if (mode === "smoke" && observedCardAction && preferencesVerified) break;
+                if (!checkedScore) {
+                    const actual = page.locator(".round-controls .score-actual");
+                    const exact = await actual.allTextContents();
+                    assert.equal(exact.length,count);
+                    assert(exact.every(value => Number.isInteger(Number(value))));
+                    const scoreEffects = () => page.evaluate(() => window.cardPlayCheck.scores.length);
+                    const before = await scoreEffects();
+                    if (mode === "full" && count === 2) {
+                        await confirmKeyboardExit(page,true);
+                        await press(page.getByRole("button",{name:/^(Продолжить партию|Continue game)$/}));
+                        assert.deepEqual(await actual.allTextContents(),exact);
+                        assert.equal(await scoreEffects(),before);
+                        assert.equal(await page.locator("[data-score-counting], [data-score-accent]").count(),0);
+                    } else if (mode === "full" && count === 3) {
+                        await page.emulateMedia({reducedMotion:"reduce"});
+                        await page.locator('html[data-reduced-motion="all"]').waitFor({state:"attached"});
+                        assert.deepEqual(await actual.allTextContents(),exact);
+                        assert.equal(await page.locator("[data-score-counting], [data-score-accent]").count(),0);
+                        await page.emulateMedia({reducedMotion:"no-preference"});
+                        await page.locator("html[data-reduced-motion]").waitFor({state:"detached"});
+                        assert.equal(await scoreEffects(),before);
+                    } else if (!animationsEnabled) {
+                        assert.equal(before,0);
+                        assert.equal(await page.locator("[data-score-counting], [data-score-accent]").count(),0);
+                    }
+                    await press(next);
+                    assert.equal(await page.locator("[data-score-counting], [data-score-accent]").count(),0);
+                    checkedScore = true;
+                    actions++;
+                    continue;
+                }
             }
             const focusCard=page.locator(".hand-zone[data-playing=true] .hand-slot:not(:disabled)").first();
             if (await focusCard.count()) {
@@ -1227,7 +1273,7 @@ async function run(config) {
                     moved=true;actions++;break;
                 }
             }
-            if (!moved) await page.clock.runFor(2800);
+            if (!moved) await page.clock.runFor(mode === "full" && !checkedScore && observedCardAction ? 100 : 2800);
             if (i === maxSteps - 1) throw new Error(`Never reached goal: ${count}, ${await page.locator("main").innerText()}`);
         }
         assert.equal(errors.length,0,errors.join("\n"));
@@ -1235,9 +1281,14 @@ async function run(config) {
         assert(preferencesVerified);
         assert(checkedPause);
         if (mode === "full") {
-            const { plays, collections, announcements, deck, deals, transfers } = await page.evaluate(() => window.cardPlayCheck);
+            const { plays, collections, announcements, deck, deals, transfers, scores } = await page.evaluate(() => window.cardPlayCheck);
             assert(deals.length >= 24);
             assert(checkedTransferBarrier);
+            assert(checkedScore);
+            assert(scores.some(effect => effect.className === "player-result-contract" && effect.duration === 300));
+            assert(scores.some(effect => effect.values.some(({ actual, presentation }) => Number(actual) !== Number(presentation))));
+            assert(scores.every(effect => !effect.cutMoving && effect.values.every(({ actual, presentation }) => /^-?\d+$/.test(actual) && /^-?\d+$/.test(presentation))));
+            assert(scores.some(effect => effect.className === "winner-avatar" && effect.victory && !effect.cardLayer && effect.duration === 450));
             assert(transfers.some(flight => flight.kind === "talon" && flight.recipientId === "0" && flight.face));
             assert(transfers.some(flight => flight.kind === "exchange"));
             for (const key of new Set(transfers.map(flight => flight.key))) {
@@ -1305,9 +1356,9 @@ async function run(config) {
             if (count === 2) assert.equal(maxHandSize, 12);
         }
         if (mode === "motion") {
-            const { plays, collections, announcements, deck, deals, transfers } = await page.evaluate(() => window.cardPlayCheck);
-            assert.deepEqual([plays, collections, announcements, deck, deals, transfers],[[],[],[],[],[],[]]);
-            assert.equal(await page.locator(".card-motion, .deck-motion, .deal-motion, .transfer-flight, [data-transfer-pending], [data-deal-review], [data-deal-pending], [data-card-play-hidden], [data-card-collection-hidden], [data-deck-motion-hidden]").count(),0);
+            const { plays, collections, announcements, deck, deals, transfers, scores } = await page.evaluate(() => window.cardPlayCheck);
+            assert.deepEqual([plays, collections, announcements, deck, deals, transfers, scores],[[],[],[],[],[],[],[]]);
+            assert.equal(await page.locator(".card-motion, .deck-motion, .deal-motion, .transfer-flight, [data-transfer-pending], [data-deal-review], [data-deal-pending], [data-card-play-hidden], [data-card-collection-hidden], [data-deck-motion-hidden], [data-score-counting], [data-score-accent]").count(),0);
             assert(finished);
             assert(checkedCut);
             assert(checkedTrickCard);

@@ -22,6 +22,11 @@ export const TALON_REVIEW_UNITS = 2;
 export const TALON_TRANSFER_UNITS = 1;
 export const TALON_TRANSFER_INTERVAL_UNITS = .25;
 export const CARD_EXCHANGE_UNITS = 1;
+export const SCORE_CHANGE_UNITS = 2;
+export const SCORE_ACCENT_UNITS = 2;
+export const PENALTY_ACCENT_UNITS = 2;
+export const COUNTER_CHANGE_UNITS = 1;
+export const VICTORY_ANIMATION_UNITS = 3;
 
 export function scaleDuration(milliseconds: number, speed: BotSpeed): number {
     return Math.round(milliseconds / SPEED_MULTIPLIERS[speed]);

@@ -6,10 +6,12 @@ import type { Card, CardTransfer } from "thousand-game";
 
 import { GameTable } from "../GameTable.tsx";
 import { useCardAnimations } from "../animations/useCardAnimations.ts";
+import { useScoreAnimations } from "../animations/score-motion.ts";
 import { useGame } from "../game/useGame.ts";
 import { getAutomaticPlayerId } from "../game/automation.ts";
 
 import type { GameController, TableObservation } from "../game/types.ts";
+import type { GameEventBatch } from "../game/events.ts";
 import { usePreferences } from "../preferences/context.ts";
 
 import { getHandInteraction, getTableDecision, getTablePlayers } from "../game/table-model.ts";
@@ -66,10 +68,11 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     const [preferencesOpen, setPreferencesOpen] = useState(false);
     const tableRef = useRef<HTMLElement>(null);
     const paused = historyOpen || preferencesOpen;
+    const { captureScores, showScores, cancelScores, revealCutScore } = useScoreAnimations(tableRef, controller.sessionId, paused);
     const { captureEvents, showEffects, cancelEffects, presentation } = useCardAnimations(tableRef, controller.sessionId, controller.humanPlayerId, paused);
     const dealing = presentation === "deal";
     const presenting = presentation !== null;
-    const game = useGame(controller, gameplay.botSpeed, paused || presenting, captureEvents);
+    const game = useGame(controller, gameplay.botSpeed, paused || presenting, capturePresentation);
     const { observation, error } = game;
     const automaticAction = presenting ? null : game.automaticAction;
     const [cutCount, setCutCount] = useState(12);
@@ -102,6 +105,11 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     const isHumanReviewing = observation.handReviewPlayerId === observation.playerId;
     const humanPlayer = players.find(player => player.isHuman);
 
+    function capturePresentation(batch: GameEventBatch, before: TableObservation, after: TableObservation, ownTransfers?: readonly CardTransfer[]): void {
+        captureScores(batch, before, after);
+        captureEvents(batch, before, after, ownTransfers);
+    }
+
     useEffect(() => {
         if (observation.phase === GAME_PHASES.FINISHED)
             onFinished(observation);
@@ -112,11 +120,12 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     }, [controller, isExchanging, observation.dealAttempt]);
 
     useLayoutEffect(() => {
+        resultsRef.current?.focus();
+    }, [observation.phase]);
+
+    useLayoutEffect(() => {
         if (resultsRef.current !== null)
-        {
-            resultsRef.current.focus();
             return;
-        }
 
         // (!) A phase change can remove the focused control.
         // (!) Смена фазы может убрать элемент, на котором был фокус.
@@ -135,10 +144,16 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
 
     useLayoutEffect(() => {
         if (error === null)
-            showEffects(observation.dealAttempt);
+        {
+            showEffects(observation.dealAttempt, revealCutScore);
+            showScores(observation);
+        }
         else
+        {
             cancelEffects();
-    }, [observation, error, showEffects, cancelEffects]);
+            cancelScores();
+        }
+    }, [observation, error, showEffects, cancelEffects, showScores, cancelScores, revealCutScore]);
 
     // ##############
     // Automatic action presentation.
@@ -317,7 +332,7 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     // ##############
 
     if (observation.phase === GAME_PHASES.FINISHED)
-        return (<GameResults headingRef={resultsRef} observation={observation} players={players} allowMarriageHighlights={handInteraction.allowMarriageHighlights} onReplay={onReplay} onExit={exitGame}/>);
+        return (<GameResults headingRef={resultsRef} tableRef={tableRef} observation={observation} players={players} allowMarriageHighlights={handInteraction.allowMarriageHighlights} onPreferencesOpenChange={setPreferencesOpen} onReplay={onReplay} onExit={exitGame}/>);
 
     const toolbar = (
         <>

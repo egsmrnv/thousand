@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 import type { TablePlayer } from "../game/table-model.ts";
 import { Icon } from "../PlayingCard.tsx";
+import { ScoreValue } from "./ScoreValue.tsx";
 import { useTranslation } from "../locale-context.ts";
 
 // ##############
@@ -44,7 +45,7 @@ export function PlayerSeat({ player, activity, awaitingCard, onReceiveCard, onUn
                         </div>
                         <div className="seat-details">
                             <strong>{player.name}</strong>
-                            <span className="seat-score">{player.totalPoints}</span>
+                            <span className="seat-score"><ScoreValue points={player.totalPoints}/></span>
                         </div>
                     </div>
                     <div className="seat-round">

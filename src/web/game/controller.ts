@@ -443,7 +443,7 @@ export function createGameController(configuration: GameConfiguration, random: G
     // Операции оспаривания ставок.
     // ##############
 
-    function resolveChallenge(playerId: number, check: () => boolean): GameUpdate | void {
+    function resolveChallenge(playerId: number, check: () => boolean): GameUpdate {
         const bidding = game.bidding;
 
         if (bidding === null || getChallengePlayerId() !== playerId)
@@ -465,8 +465,8 @@ export function createGameController(configuration: GameConfiguration, random: G
         };
 
         challengeReviews.clear();
-        if (confirmed)
-            return completeShuffle(previousDealAttempt);
+        const event: GameEvent = { kind: "bidChallenged", bidderId, challengerId: playerId, amount, confirmed };
+        return confirmed ? completeShuffle(previousDealAttempt, [event]) : completeWithEvents([event]);
     }
 
     function challenge(check: boolean): GameUpdate | void {

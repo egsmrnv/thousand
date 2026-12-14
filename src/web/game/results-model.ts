@@ -1,5 +1,65 @@
-import type { CompletedRound } from "./types.ts";
+import { BARREL_SCORE } from "thousand-game";
+import type { FinalPlayerRoundScore } from "thousand-game";
+
+import type { CompletedRound, TableObservation } from "./types.ts";
 import type { TablePlayer } from "./table-model.ts";
+
+// ##############
+// Confirmed score breakdown.
+// Расклад подтверждённого счёта.
+// ##############
+
+export function getScoreBreakdown(score: FinalPlayerRoundScore) {
+    const pointsBeforeReset = score.previousPoints + score.baseDelta;
+    const pointsBeforeBarrel = score.totalPoints - score.barrelDelta;
+    const pointsAfterBolt = score.pointsAfterBase + score.boltDelta;
+    return { pointsBeforeReset, pointsBeforeBarrel, pointsAfterBolt, resetAfterBase: score.pointsAfterBase - pointsBeforeReset, resetAfterBolt: pointsBeforeBarrel - pointsAfterBolt };
+}
+
+export function getBarrelStatus(score: FinalPlayerRoundScore, winnerId: number | null) {
+    if (winnerId !== null)
+        return score.playerId === winnerId ? "gameWinner" : null;
+
+    if (score.wasOnBarrel)
+        return score.totalPoints === BARREL_SCORE ? "staysOnBarrel" : "fellOffBarrel";
+
+    if (score.totalPoints === BARREL_SCORE)
+        return "enteredBarrel";
+
+    return getScoreBreakdown(score).pointsBeforeBarrel >= BARREL_SCORE ? "simultaneousEntry" : null;
+}
+
+export function getRoundScoreStages(score: FinalPlayerRoundScore): number[] {
+    const { pointsBeforeReset, pointsBeforeBarrel, pointsAfterBolt, resetAfterBase, resetAfterBolt } = getScoreBreakdown(score);
+    const stages = [score.previousPoints];
+    if (resetAfterBase !== 0)
+        stages.push(pointsBeforeReset, score.pointsAfterBase);
+    if (resetAfterBolt !== 0)
+        stages.push(pointsAfterBolt, pointsBeforeBarrel);
+    stages.push(score.totalPoints);
+    return stages.filter((value, index) => index === 0 || stages[index - 1] !== value);
+}
+
+export function getPenaltyScoreStages(previous: number, total: number, points?: number): number[] {
+    if (previous === total)
+        return [total];
+
+    // (!) A known nominal deduction can show the intermediate value of a confirmed reset.
+    // (!) Известный номинал штрафа позволяет показать промежуточный счёт при подтверждённом обнулении.
+    if (points !== undefined && points > 0 && total === 0 && previous - points !== total)
+        return [previous, previous - points, total];
+
+    return [previous, total];
+}
+
+type ObservedCounters = Pick<TableObservation["players"][number], "bolts" | "barrelAttemptsUsed">;
+
+export function getScoreCounterChanges(before: ObservedCounters | undefined, after: ObservedCounters | undefined) {
+    if (before === undefined || after === undefined)
+        return { boltsChanged: false, barrelAttemptUsed: false };
+
+    return { boltsChanged: after.bolts !== before.bolts, barrelAttemptUsed: after.barrelAttemptsUsed > before.barrelAttemptsUsed };
+}
 
 // ##############
 // Player game statistics.

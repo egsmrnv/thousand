@@ -801,6 +801,10 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     font-variant-numeric: tabular-nums;
 }
 
+.score-value { position: relative; display: inline-block; min-inline-size: 4ch; font-variant-numeric: tabular-nums; }
+.score-animated { position: absolute; inset: 0; pointer-events: none; }
+[data-score-counting] .score-actual { opacity: 0; }
+
 .seat-status, .seat-round {
     display: flex;
     flex-wrap: wrap;
@@ -1466,8 +1470,11 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 .player-result-total strong {
     font-size: calc(24px * var(--text-scale));
 }
+.player-result-total .score-value { text-align: right; }
 
-.player-result-contract { display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+.player-result-contract { display: grid; gap: 2px; padding: 5px 8px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 6%, transparent); font-variant-numeric: tabular-nums; }
+.player-result-contract[data-outcome="fulfilled"] { background: color-mix(in srgb, var(--table-green) 12%, transparent); }
+.player-result-contract[data-outcome="failed"] { background: color-mix(in srgb, var(--table-red) 12%, transparent); }
 .player-result-contract[data-outcome="fulfilled"] strong { color: var(--table-green); }
 .player-result-contract[data-outcome="failed"] strong { color: var(--table-red); }
 
@@ -1511,6 +1518,8 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 
     font-size: calc(12px * var(--text-scale));
 }
+
+.barrel-status:is([data-barrel="enteredBarrel"], [data-barrel="staysOnBarrel"], [data-barrel="gameWinner"]) { background: color-mix(in srgb, var(--gold) 23%, transparent); }
 
 .player-result[data-winner="true"] {
     border-color: var(--accent);

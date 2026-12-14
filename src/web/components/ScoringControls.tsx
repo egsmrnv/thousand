@@ -5,7 +5,9 @@ import type { FinalPlayerRoundScore } from "thousand-game";
 
 import type { TableObservation } from "../game/types.ts";
 import type { TablePlayer } from "../game/table-model.ts";
+import { getBarrelStatus, getScoreBreakdown } from "../game/results-model.ts";
 import { Icon } from "../PlayingCard.tsx";
+import { ScoreValue } from "./ScoreValue.tsx";
 
 import { useTranslation } from "../locale-context.ts";
 
@@ -40,38 +42,11 @@ function PlayerScore({ score, player, observation }: PlayerScoreProps): ReactEle
     const contract = player.isContractor ? observation.contract : null;
     const outcome = roundResult === null ? null : roundResult.resigned ? "resigned" : roundResult.contractDone ? "fulfilled" : "failed";
 
-    const resetAfterBase = score.pointsAfterBase - (score.previousPoints + score.baseDelta);
-    const pointsBeforeBarrel = score.totalPoints - score.barrelDelta;
-    const resetAfterBolt = pointsBeforeBarrel - (score.pointsAfterBase + score.boltDelta);
-
-    // ##############
-    // Barrel presentation.
-    // Отображение событий бочки.
-    // ##############
-
-    function getBarrelStatus(): string | null {
-        if (score.playerId === winnerId)
-            return t("gameWinner");
-
-        if (winnerId !== null)
-            return null;
-
-        if (score.wasOnBarrel)
-            return score.totalPoints === BARREL_SCORE ? t("staysOnBarrel") : t("fellOffBarrel");
-
-        if (score.totalPoints === BARREL_SCORE)
-            return t("enteredBarrel");
-
-        if (pointsBeforeBarrel >= BARREL_SCORE)
-            return t("simultaneousEntry");
-
-        return null;
-    }
-
-    const barrelStatus = getBarrelStatus();
+    const { resetAfterBase, resetAfterBolt } = getScoreBreakdown(score);
+    const barrelStatus = getBarrelStatus(score, winnerId);
 
     return (
-        <article className="player-result" data-winner={score.playerId === winnerId} data-dealer={player.isDealer} data-contractor={player.isContractor}>
+        <article className="player-result" data-player-id={score.playerId} data-winner={score.playerId === winnerId} data-dealer={player.isDealer} data-contractor={player.isContractor}>
             <header className="player-result-header">
                 <div className="seat-avatar">
                     <span aria-hidden="true">{player.symbol}</span>
@@ -85,7 +60,7 @@ function PlayerScore({ score, player, observation }: PlayerScoreProps): ReactEle
                 </div>
 
                 <div className="player-result-total">
-                    <strong>{score.totalPoints}</strong>
+                    <strong><ScoreValue points={score.totalPoints}/></strong>
                 </div>
             </header>
 
@@ -105,9 +80,9 @@ function PlayerScore({ score, player, observation }: PlayerScoreProps): ReactEle
 
                 {resetAfterBase !== 0 && (<><dt>{t("scoreReset")}</dt><dd>{formatDelta(resetAfterBase)}</dd></>)}
 
-                {rules.enableBolts && (<><dt>{t("bolts")}</dt><dd>{score.bolts} / {BOLT_PENALTY_LIMIT}</dd></>)}
+                {rules.enableBolts && (<><dt>{t("bolts")}</dt><dd className="result-bolts">{score.bolts} / {BOLT_PENALTY_LIMIT}</dd></>)}
 
-                {score.boltDelta !== 0 && (<><dt>{t("boltPenalty")}</dt><dd data-delta={-1}>{formatDelta(score.boltDelta)}</dd></>)}
+                {score.boltDelta !== 0 && (<><dt>{t("boltPenalty")}</dt><dd className="result-bolt-penalty" data-delta={-1}>{formatDelta(score.boltDelta)}</dd></>)}
 
                 {resetAfterBolt !== 0 && (<><dt>{t("resetAfterBolt")}</dt><dd>{formatDelta(resetAfterBolt)}</dd></>)}
 
@@ -116,9 +91,9 @@ function PlayerScore({ score, player, observation }: PlayerScoreProps): ReactEle
                 {rules.allowRedeal && rules.enableBananas && (<><dt>{t("bananasRemaining")}</dt><dd>{player.bananasRemaining}</dd></>)}
             </dl>
 
-            {barrelStatus !== null && (<strong className="barrel-status">{barrelStatus}</strong>)}
+            {barrelStatus !== null && (<strong className="barrel-status" data-barrel={barrelStatus}>{t(barrelStatus)}</strong>)}
 
-            {score.totalPoints === BARREL_SCORE && winnerId === null && (<small>{t("barrelAttempts", { count: BARREL_ATTEMPTS - score.barrelAttemptsUsed })}</small>)}
+            {score.totalPoints === BARREL_SCORE && winnerId === null && (<small className="result-barrel-attempts">{t("barrelAttempts", { count: BARREL_ATTEMPTS - score.barrelAttemptsUsed })}</small>)}
         </article>
     );
 }

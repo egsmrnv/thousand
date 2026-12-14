@@ -468,7 +468,7 @@ button { cursor: pointer; }
     gap: 1px 3px;
     max-width: min(calc(var(--card-width) - 4px), calc(var(--step) - 2px));
     padding: 1px 2px;
-    font-size: calc(9px * var(--text-scale));
+    font-size: calc(11px * var(--text-scale));
 }
 :is(.hand-talon, .hand-marriage) > span {
     min-width: 0;

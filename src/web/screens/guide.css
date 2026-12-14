@@ -18,6 +18,8 @@
 .game-guide section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .game-guide section + section { padding-top: 20px; border-top: 1px solid var(--seam); }
 .game-guide h2 { font-size: 1.2em; line-height: 1.25; scroll-margin-top: 20px; }
+.guide-heading-with-icon { display: flex; align-items: center; gap: 8px; }
+.guide-heading-with-icon > span { min-width: 0; }
 .game-guide :is(summary, button, a) { min-height: 44px; padding: 10px 0; color: inherit; }
 .game-guide summary { cursor: pointer; font-weight: 600; }
 .game-guide details p { padding-bottom: 10px; }
@@ -41,6 +43,7 @@
 .guide-rule small { font-size: .92em; }
 .guide-rule p { margin-top: 4px; }
 .game-guide .icon { width: 1.15em; height: 1.15em; flex: none; }
+.guide-heading-with-icon > .icon { width: 1.2em; height: 1.2em; }
 .guide-note .icon { display: inline-block; vertical-align: -.2em; margin-right: .4em; }
 .guide-example, .guide-scores p { padding-inline-start: 12px; border-inline-start: 3px solid var(--accent); }
 .guide-scores { row-gap: 12px; }

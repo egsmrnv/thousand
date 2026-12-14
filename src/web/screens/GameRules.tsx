@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { ReactElement, ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import { BARREL_SCORE, MARRIAGE_ACE_POINTS, MARRIAGE_POINTS, MIN_HAND_POINTS, MIN_HAND_POINTS_TWO_PLAYERS, POINTS, RANKS, SUITS, WIN_SCORE } from "thousand-game";
 
@@ -45,12 +45,15 @@ function goToSection(id: string): void {
     target?.scrollIntoView({ block: "start" });
 }
 
-function Chapter({ id, children }: { readonly id: keyof typeof CHAPTERS; readonly children: ReactNode }): ReactElement {
+function Chapter({ id, icon, children }: { readonly id: keyof typeof CHAPTERS; readonly icon?: ComponentProps<typeof Icon>["name"]; readonly children: ReactNode }): ReactElement {
     const { t } = useTranslation();
+    const title = t(CHAPTERS[id]);
 
     return (
         <section>
-            <h2 id={`guide-${id}`} tabIndex={-1}>{t(CHAPTERS[id])}</h2>
+            <h2 id={`guide-${id}`} tabIndex={-1} className={icon ? "guide-heading-with-icon" : undefined}>
+                {icon ? <><Icon name={icon}/><span>{title}</span></> : title}
+            </h2>
             {children}
         </section>
     );
@@ -209,7 +212,7 @@ export function GameRules(): ReactElement {
                     <figcaption>{t("guideRankCaption")}</figcaption>
                 </figure>
             </Chapter>
-            <Chapter id="cut">
+            <Chapter id="cut" icon="gameDealer">
                 <p>{t("guideCutText")}</p>
                 <details>
                     <summary>{t("guideCutAgain")}</summary>
@@ -227,12 +230,12 @@ export function GameRules(): ReactElement {
                 <p>{t("guideWeakTalon")}</p>
                 <RuleNote rule="enableBananas">{t("guideBananas")}</RuleNote>
             </Chapter>
-            <Chapter id="bidding">
+            <Chapter id="bidding" icon="gameBidLeader2">
                 <p>{t("guideBid")}</p>
                 <p>{t("guideLimit", { bonus: hearts, limit: 120 + hearts })}</p>
                 <RuleNote rule="allowBidBluff">{t("guideBluff")}</RuleNote>
             </Chapter>
-            <Chapter id="exchange">
+            <Chapter id="exchange" icon="cards">
                 <p>{t(count === 2 ? "guidePassTwo" : "guidePassThree")}</p>
                 <Exchange count={count}/>
                 <RuleNote rule="alwaysRevealTalon">{t("guideReveal")}</RuleNote>
@@ -245,7 +248,7 @@ export function GameRules(): ReactElement {
                 <p className="guide-example">{t(count === 2 ? "guideResignTwo" : "guideResignMany")}</p>
                 {dealer && <p>{t("guideResignDealer")}</p>}
             </Chapter>
-            <Chapter id="tricks">
+            <Chapter id="tricks" icon="gameContractor">
                 <p>{t("guideTrickText")}</p>
                 <p>{t("guideTrickCount", { tricks: hand + 1, cards: active })}</p>
                 <p>{t("guideTrump")}</p>
@@ -263,7 +266,7 @@ export function GameRules(): ReactElement {
                 <RuleNote rule="mustBeat"/>
                 <RuleNote rule="allowForeignTrumpLead">{t("guideForeign")}</RuleNote>
             </Chapter>
-            <Chapter id="marriages">
+            <Chapter id="marriages" icon="gameMarriage">
                 <Marriages/>
             </Chapter>
             <Chapter id="scoring">

@@ -6,6 +6,7 @@ export type SuitIcon = "spade" | "heart" | "diamonds" | "clubs";
 type SuitStyle = Exclude<CardStyle, "mixed">;
 
 const GAME_ICON_SIZES = {
+    gameBidLeader: [22.95, 27.82],
     gameContractor: [27.82, 27.82],
     gameDealer: [31.81, 27.82],
     gameMarriage: [37.22, 27.82]

@@ -468,7 +468,7 @@ button { cursor: pointer; }
     gap: 1px 3px;
     max-width: min(calc(var(--card-width) - 4px), calc(var(--step) - 2px));
     padding: 1px 2px;
-    font-size: calc(11px * var(--text-scale));
+    font-size: calc(9px * var(--text-scale));
 }
 :is(.hand-talon, .hand-marriage) > span {
     min-width: 0;
@@ -725,11 +725,12 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     font-size: 22px;
 }
 
-/* Dealer and initiative badges, contract progress. */
-/* Значки сдающего и инициативы, прогресс заказа. */
+/* Dealer, bid leader and initiative badges, contract progress. */
+/* Значки сдающего, лидера торгов и инициативы, прогресс заказа. */
 :is(.seat-heading, .player-result-header) .seat-avatar { position: relative; }
 .dealer-indicator,
-.initiative-indicator {
+.initiative-indicator,
+.bid-leader-indicator {
     position: absolute;
     right: -4px;
     bottom: -3px;
@@ -741,13 +742,12 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     box-shadow: 0 0 0 1px #241d0db3;
 }
 .dealer-indicator, .hand-talon .icon { background: var(--gold); color: #242014; }
-.initiative-indicator { background: var(--highlight); color: #18241e; }
-.dealer-indicator .icon,
-.initiative-indicator .icon { width: 15px; height: 15px; }
+:is(.initiative-indicator, .bid-leader-indicator) { background: var(--highlight); color: #18241e; }
+:is(.dealer-indicator, .initiative-indicator, .bid-leader-indicator) .icon { width: 15px; height: 15px; }
 
-/* The dealer may also have the initiative. */
-/* Сдающий также может владеть инициативой. */
-.seat-avatar:has(.dealer-indicator) .initiative-indicator {
+/* Keep the dealer badge clear when the dealer leads the bidding or holds the initiative. */
+/* Сохраняем видимость значка сдающего при лидерстве в торгах или инициативе. */
+.seat-avatar:has(.dealer-indicator) :is(.initiative-indicator, .bid-leader-indicator) {
     inset: -3px auto auto -4px;
 }
 
@@ -761,7 +761,7 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     min-width: 0;
     --progress-color: var(--highlight);
 }
-.seat-contract[data-reached="true"] { --progress-color: var(--gold); }
+.seat-contract:is([data-reached="true"]:not([data-progress-preview]), [data-progress-preview="reached"]) { --progress-color: var(--gold); }
 .contract-count {
     display: flex;
     flex-wrap: wrap;
@@ -770,21 +770,28 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     column-gap: 4px;
 }
 .contract-count strong { white-space: nowrap; }
+.contract-meter {
+    position: relative;
+    margin-top: 3px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: color-mix(in srgb, currentColor 20%, transparent);
+}
 .seat-contract progress {
     display: block;
     appearance: none;
     width: 100%;
     height: 4px;
-    margin-top: 3px;
-    overflow: hidden;
     border: 0;
-    border-radius: 4px;
-    background: color-mix(in srgb, currentColor 20%, transparent);
+    background: transparent;
     color: inherit;
 }
 .seat-contract progress::-webkit-progress-bar { background: transparent; }
 .seat-contract progress::-webkit-progress-value { background: var(--progress-color); }
 .seat-contract progress::-moz-progress-bar { background: var(--progress-color); }
+.contract-fill { display: none; position: absolute; inset: 0; background: var(--progress-color); transform: scaleX(var(--progress-preview)); transform-origin: left center; pointer-events: none; }
+.seat-contract[data-progress-preview] progress { opacity: 0; }
+.seat-contract[data-progress-preview] .contract-fill { display: block; }
 
 .seat-details {
     display: flex;
@@ -805,6 +812,7 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 }
 
 .score-value { position: relative; display: inline-block; min-inline-size: 4ch; font-variant-numeric: tabular-nums; }
+.score-value[data-score="round"] { min-inline-size: 3ch; text-align: right; }
 .score-animated { position: absolute; inset: 0; pointer-events: none; }
 [data-score-counting] .score-actual { opacity: 0; }
 
@@ -871,11 +879,9 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     .seat-info { gap: 4px; padding: 5px 6px; }
     .seat-heading { gap: 4px; }
     .seat-avatar { width: 26px; height: 26px; font-size: 16px; }
-    .dealer-indicator,
-    .initiative-indicator { right: -3px; width: 15px; height: 15px; }
-    .dealer-indicator .icon,
-    .initiative-indicator .icon { width: 13px; height: 13px; }
-    .seat-avatar:has(.dealer-indicator) .initiative-indicator { left: -3px; }
+    :is(.dealer-indicator, .initiative-indicator, .bid-leader-indicator) { right: -3px; width: 15px; height: 15px; }
+    :is(.dealer-indicator, .initiative-indicator, .bid-leader-indicator) .icon { width: 13px; height: 13px; }
+    .seat-avatar:has(.dealer-indicator) :is(.initiative-indicator, .bid-leader-indicator) { left: -3px; }
     .seat-details strong { font-size: calc(12px * var(--text-scale)); }
     .seat-score { font-size: calc(19px * var(--text-scale)); }
     .seat-status, .seat-round { gap: 3px 6px; font-size: calc(10px * var(--text-scale)); }
@@ -917,11 +923,14 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 /* ############## */
 
 .table-center {
+    --talon-card-width: clamp(22px, min(10vw, 9dvh, 48cqb), 75px);
+    --talon-card-gap: 5px;
+    --talon-choice-gap: clamp(5px, 1.5vw, 20px);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: clamp(5px, 1.5vw, 20px);
+    gap: var(--talon-choice-gap);
     max-width: 100%;
 }
 
@@ -998,14 +1007,25 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 /* Карты прикупа. */
 /* ############## */
 
+.talon-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--talon-choice-gap);
+    align-items: start;
+    width: calc(4 * var(--talon-card-width) + 2 * var(--talon-card-gap) + var(--talon-choice-gap));
+    max-width: 100%;
+}
+.talon-options > [data-talon-index="1"] { grid-column: 2; grid-row: 1; }
+.talon-options .card-group-label { overflow-wrap: anywhere; }
+
 .talon-cards {
     display: flex;
     justify-content: center;
-    gap: 5px;
+    gap: var(--talon-card-gap);
 }
 
 .talon-cards > * {
-    width: clamp(22px, min(10vw, 9dvh, 48cqb), 75px);
+    width: var(--talon-card-width);
     flex-shrink: 0;
 }
 
@@ -1067,9 +1087,7 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 /* ############## */
 
 @media (max-width: 600px) {
-    .talon-cards {
-        gap: 3px;
-    }
+    .table-center { --talon-card-gap: 3px; }
 
     .trick-cards {
         gap: 5px;

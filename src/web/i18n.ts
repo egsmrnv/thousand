@@ -239,7 +239,6 @@ export const MESSAGES = {
     talon: { ru: "Прикуп", en: "Talon" },
     selectedTalon: { ru: "Полученный прикуп", en: "Selected talon" },
     remainingTalon: { ru: "Оставшийся прикуп", en: "Remaining talon" },
-    talonTaken: { ru: "Прикуп получен", en: "Talon taken" },
     takeTalon: { ru: "Взять прикуп", en: "Take talon" },
     talonPoints: { ru: "Очки прикупа: {points}", en: "Talon points: {points}" },
     talonRedeal: { ru: "Пересдача по прикупу", en: "Talon redeal" },

@@ -69,11 +69,12 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     const tableRef = useRef<HTMLElement>(null);
     const paused = historyOpen || preferencesOpen;
     const { captureScores, showScores, cancelScores, revealCutScore } = useScoreAnimations(tableRef, controller.sessionId, paused);
-    const { captureEvents, showEffects, cancelEffects, presentation } = useCardAnimations(tableRef, controller.sessionId, controller.humanPlayerId, paused);
+    const { captureEvents, showEffects, cancelEffects, presentation, staticTalon } = useCardAnimations(tableRef, controller.sessionId, controller.humanPlayerId, paused);
     const dealing = presentation === "deal";
     const presenting = presentation !== null;
     const game = useGame(controller, gameplay.botSpeed, paused || presenting, capturePresentation);
     const { observation, error } = game;
+    const showTakenTalon = !paused && (presentation === "talon" || staticTalon === observation);
     const automaticAction = presenting ? null : game.automaticAction;
     const [cutCount, setCutCount] = useState(12);
     const [selection, setSelection] = useState<CardSelection | null>(null);
@@ -490,5 +491,5 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
         </div>
     );
 
-    return (<GameTable observation={observation} players={players} tableRef={tableRef} handInteraction={handInteraction} dealing={dealing} actionCardId={actionCardId} onSelectCard={selectCard} onConfirmCard={confirmCard} onKeyDown={handleTableKey} toolbar={toolbar} tableStatus={tableStatus} decision={decision === null ? null : { ...decision, content: <>{errorMessage}{decision.content}</> }} historyDialog={historyDialog} onPreferencesOpenChange={setPreferencesOpen} playerActivity={playerActivity} centerStatus={centerStatus} centerActions={centerActions} secondaryActions={secondaryActions} cardActions={cardActions} exchange={exchange} roundResults={roundResults}/>);
+    return (<GameTable observation={observation} players={players} tableRef={tableRef} handInteraction={handInteraction} dealing={dealing} showTakenTalon={showTakenTalon} actionCardId={actionCardId} onSelectCard={selectCard} onConfirmCard={confirmCard} onKeyDown={handleTableKey} toolbar={toolbar} tableStatus={tableStatus} decision={decision === null ? null : { ...decision, content: <>{errorMessage}{decision.content}</> }} historyDialog={historyDialog} onPreferencesOpenChange={setPreferencesOpen} playerActivity={playerActivity} centerStatus={centerStatus} centerActions={centerActions} secondaryActions={secondaryActions} cardActions={cardActions} exchange={exchange} roundResults={roundResults}/>);
 }

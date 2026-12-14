@@ -409,7 +409,7 @@ async function openSession({count, width, height, language, touch = false, dange
                 finishOnClock();
             } else if (this.classList.contains("transfer-flight")) {
                 const { transferKind: kind, transferEffect: key, recipientId } = this.dataset;
-                cardPlay.transfers.push({ kind, key, recipientId, duration, delay, face: this.querySelector(".playing-card") !== null, gated: document.querySelector("#game-decision[open], .exchange-guide") === null });
+                cardPlay.transfers.push({ kind, key, recipientId, duration, delay, face: this.querySelector(".playing-card") !== null, review: document.querySelector("[data-selected-talon]") !== null, gated: document.querySelector("#game-decision[open], .exchange-guide") === null });
                 if (cardPlay.holdTransfer) {
                     animation.pause();
                     animation.currentTime = 0;
@@ -709,6 +709,9 @@ async function run(config) {
         let checkedTalonCard = false;
         let checkedExchange = false;
         let checkedTransferBarrier = false;
+        let checkedBidLeader = false;
+        let checkedRoundProgress = false;
+        let handBeforeTalon = [];
         let checkedMarriage = false;
         let observedCardAction = false;
         let checkedReducedPlay = false;
@@ -750,6 +753,49 @@ async function run(config) {
             assert.equal(await page.locator(".game-error").count(), 0);
             const phase = await page.locator(".table-phase").evaluateAll(phases=>phases[0]?.textContent ?? null);
             if (phase === null) continue;
+            const reviewedTalon = await page.locator("[data-selected-talon]").evaluateAll(piles => piles.map(pile => ({
+                faces: pile.querySelectorAll(".playing-card").length,
+                backs: pile.querySelectorAll(".card-back").length,
+                flying: pile.closest(".table-layout").querySelectorAll(".transfer-flight").length
+            })));
+            assert(reviewedTalon.length <= 1);
+            for (const { faces, backs, flying } of reviewedTalon) {
+                assert.equal(faces,count === 2 ? 2 : 3);
+                assert.equal(backs,0);
+                if (!animationsEnabled) assert.equal(flying,0);
+            }
+            if (phase.endsWith(ru ? " · Торговля" : " · Bidding") && !checkedBidLeader) {
+                const leader = page.locator('.player-seat[data-bidder="true"] .bid-leader-indicator');
+                assert.equal(await page.locator(".bid-leader-indicator").count(),1);
+                assert.equal(await leader.getAttribute("title"),await leader.getAttribute("aria-label"));
+                await checkGameIcon(leader.locator(".icon"), "gameBidLeader", "0 0 22.95 27.82");
+                checkedBidLeader = true;
+            }
+            const contractFrames = await page.locator(".seat-contract[data-progress-preview]").evaluateAll(contracts => contracts.map(contract => ({
+                preview: contract.dataset.progressPreview,
+                points: Number(contract.querySelector(".score-animated").textContent),
+                actual: Number(contract.querySelector(".score-actual").textContent),
+                amount: contract.querySelector("progress").max,
+                accessible: contract.querySelector("progress").value,
+                fraction: Number(contract.style.getPropertyValue("--progress-preview"))
+            })));
+            for (const { preview, points, actual, amount, accessible, fraction } of contractFrames) {
+                assert(animationsEnabled);
+                assert(Number.isInteger(points));
+                assert.equal(accessible,Math.min(actual,amount));
+                assert.equal(fraction,Math.min(points/amount,1));
+                assert.equal(preview,points >= amount ? "reached" : "counting");
+            }
+            if (contractFrames.length && !checkedRoundProgress) {
+                checkedRoundProgress = true;
+                if (mode === "full" && count === 4) {
+                    await page.emulateMedia({reducedMotion:"reduce"});
+                    await page.locator('html[data-reduced-motion="all"]').waitFor({state:"attached"});
+                    assert.equal(await page.locator('[data-score="round"][data-score-counting], [data-progress-preview]').count(),0);
+                    await page.emulateMedia({reducedMotion:"no-preference"});
+                    await page.locator("html[data-reduced-motion]").waitFor({state:"detached"});
+                }
+            }
             if (!checkedPause && !(await page.locator("#game-decision[open]").count()) && await page.locator(".automatic-status").count()) {
                 await page.locator(".round-history-trigger").click();
                 const history = page.locator("#round-history[open]");
@@ -881,6 +927,7 @@ async function run(config) {
             if (await focusCard.count()) {
                 await fit(page,"play",width);
                 if (!observedCardAction) {
+                    assert.equal(await page.locator(".bid-leader-indicator").count(),0);
                     const progress = page.locator(".player-seat .seat-contract");
                     assert.equal(await progress.count(), 1);
                     const contractor = page.locator('.player-seat[data-contractor="true"]');
@@ -894,9 +941,10 @@ async function run(config) {
                     await checkGameIcon(initiative.locator(".initiative-indicator .icon"), "gameContractor", "0 0 27.82 27.82");
                     const current = page.locator('.player-seat[data-current="true"] .seat-info');
                     assert.notEqual(await current.evaluate(el => getComputedStyle(el).boxShadow), "none");
-                    const [points, amount] = (await progress.locator("strong").innerText()).split(" / ").map(Number);
-                    assert.equal(await progress.locator("progress").getAttribute("max"), String(amount));
+                    const points = Number(await progress.locator('[data-score="round"] .score-actual').textContent());
+                    const amount = Number(await progress.locator("progress").getAttribute("max"));
                     assert.equal(await progress.locator("progress").getAttribute("value"), String(Math.min(points, amount)));
+                    assert(await progress.locator("progress").getAttribute("aria-valuetext"));
                     assert.equal(await progress.getAttribute("data-reached"), String(points >= amount));
                 }
                 const trickCard = page.locator(".trick-card .playing-card").first();
@@ -1125,18 +1173,40 @@ async function run(config) {
                 actions++;
                 continue;
             }
-            const take = page.getByRole("button",{name:choices.take});
+            const talonIndex = mode === "motion" && count === 2 ? 1 : 0;
+            const take = page.getByRole("button",{name:talonIndex === 1 ? /^(Take talon|Взять прикуп) 2$/ : choices.take});
             if (await take.count()) {
                 assert.equal(await take.locator("kbd").textContent(),"(Enter)");
                 assert.match(await decision.locator("h2").textContent(),/^(You won the bidding|Вы победитель торгов) \(\d+\)$/);
                 assert.equal(await decision.locator(".exchange-controls strong").count(),0);
                 assert.equal(await decision.locator(".exchange-controls button").count(),count === 2 ? 2 : 1);
                 assert.equal(await preview.count(),0);
+                assert.equal(await page.locator(".bid-leader-indicator").count(),0);
+                handBeforeTalon = await page.locator(".hand-slot").evaluateAll(cards => cards.map(card => card.dataset.cardId));
+                const other = page.locator(`[data-talon-index="${1-talonIndex}"]`);
+                const otherBefore = count === 2 ? await other.boundingBox() : null;
+                const cancelTalon = mode === "full" && count === 3 && !checkedTalonCard;
+                if (cancelTalon) {
+                    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+                    await page.evaluate(() => { window.cardPlayCheck.holdTransfer = true; });
+                }
                 await press(take);
-                assert.equal(await page.locator('[data-talon-index="0"]').count(),0);
+                assert.equal(await page.locator(`[data-talon-index="${talonIndex}"]`).count(),0);
+                assert.equal(await page.locator("[data-selected-talon]").count(),0);
                 if (count === 2) {
-                    assert.equal(await page.locator('[data-talon-index="1"] .card-back').count(),2);
-                    assert.equal(await page.locator('[data-talon-index="1"] .playing-card').count(),0);
+                    assert.equal(await other.locator(".card-back").count(),2);
+                    assert.equal(await other.locator(".playing-card").count(),0);
+                    assert(Math.abs((await other.boundingBox()).x-otherBefore.x) < 1);
+                }
+                if (cancelTalon) {
+                    assert.equal(await page.locator('.transfer-flight[data-transfer-kind="talon"]').count(),3);
+                    const started = await page.evaluate(() => window.cardPlayCheck.transfers.length);
+                    await page.locator(".round-history-trigger").click();
+                    await page.keyboard.press("Escape");
+                    assert.equal(await page.locator(".transfer-flight, [data-transfer-pending], [data-selected-talon]").count(),0);
+                    assert.equal(await page.evaluate(() => window.cardPlayCheck.transfers.length),started);
+                    await page.evaluate(() => { window.cardPlayCheck.holdTransfer = false; });
+                    await page.clock.resume();
                 }
                 actions++;
                 continue;
@@ -1144,8 +1214,8 @@ async function run(config) {
             const exchange = page.locator(".table-layout[data-exchanging=true]");
             if (await exchange.count()) {
                 if (!checkedTalonCard) {
-                    const talonCard = page.locator(".talon-cards .playing-card").first();
-                    await checkCardFace(talonCard,config.layout !== "full",config.style,false);
+                    const talonCard = exchange.locator(".hand-slot[data-talon=true] .playing-card").first();
+                    await checkCardFace(talonCard,config.layout === "compact",config.style,false);
                     checkedTalonCard = true;
                 }
                 const available = exchange.locator(".hand-slot:not(:disabled, [data-assigned=true])");
@@ -1158,11 +1228,12 @@ async function run(config) {
                 if (!checkedExchange) {
                     await fit(page,"card exchange",width);
                     const talon = exchange.locator(".hand-slot[data-talon=true]");
-                    const handLabels = await talon.evaluateAll(cards => cards.map(card => card.getAttribute("aria-label")).sort());
-                    const talonLabels = await exchange.locator(".talon-cards .playing-card").evaluateAll(cards => cards.map(card => card.getAttribute("aria-label")).sort());
+                    const added = await exchange.locator(".hand-slot").evaluateAll((cards, previous) => cards.map(card => card.dataset.cardId).filter(id => !previous.includes(id)),handBeforeTalon);
+                    const marked = await talon.evaluateAll(cards => cards.map(card => card.dataset.cardId));
                     assert.equal(await talon.locator(".hand-talon").count(),count === 2 ? 2 : 3);
                     assert.match(await talon.locator(".hand-talon .icon use").first().getAttribute("href"), /\/assets\/tabler\.svg#outline-cards$/);
-                    assert.deepEqual(handLabels,talonLabels);
+                    assert.deepEqual(added,marked);
+                    assert.equal(await exchange.locator(".talon-cards .playing-card, [data-selected-talon]").count(),0);
                     if (await redeal.count()) {
                         assert.match(await redeal.getAttribute("class"),/primary-table-action/);
                         assert(await exchange.locator("#talon-redeal-reason").isVisible());
@@ -1295,6 +1366,7 @@ async function run(config) {
         assert(observedCardAction);
         assert(preferencesVerified);
         assert(checkedPause);
+        assert(checkedBidLeader);
         if (mode === "full") {
             const { plays, collections, announcements, deck, deals, transfers, scores } = await page.evaluate(() => window.cardPlayCheck);
             assert(deals.length >= 24);
@@ -1312,6 +1384,7 @@ async function run(config) {
                 assert.equal(flights.length,talon ? (count === 2 ? 2 : 3) : (count === 2 ? 1 : 2));
                 assert(flights.every((flight, index) => flight.gated && flight.duration === 150 && flight.delay === (talon ? Math.round(index * 37.5) : 0)));
                 assert(flights.every(flight => flight.face === (talon && flight.recipientId === "0")));
+                assert(flights.every(flight => !flight.review || (talon && flight.recipientId !== "0")));
             }
             for (const key of new Set(deals.map(flight => flight.key))) {
                 const flights = deals.filter(flight => flight.key === key);

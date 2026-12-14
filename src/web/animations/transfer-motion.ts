@@ -1,4 +1,4 @@
-import { getCardId } from "thousand-game";
+import { GAME_PHASES, getCardId } from "thousand-game";
 import type { CardTransfer } from "thousand-game";
 
 import type { CardsExchangedEvent, TalonTakenEvent } from "../game/events.ts";
@@ -31,6 +31,10 @@ function hiddenHand(table: Element, playerId: number): Element | null {
 // Исходные позиции до обновления стола в React.
 // ##############
 
+export function canReviewTakenTalon(event: TalonTakenEvent, observation: TableObservation): boolean {
+    return observation.phase === GAME_PHASES.EXCHANGING && event.playerId === observation.currentPlayerId && event.playerId !== observation.playerId && event.talonIndex === observation.selectedTalonIndex && event.count > 0 && observation.visibleTalon.length === event.count;
+}
+
 export function captureTalonTransfer(table: Element, event: TalonTakenEvent, key: string, before: TableObservation, after: TableObservation): TransferPresentation | null {
     const { talonIndex, playerId, count } = event;
     const backs = table.querySelectorAll(`[data-talon-index="${talonIndex}"] .talon-cards .card-back`);
@@ -46,7 +50,7 @@ export function captureTalonTransfer(table: Element, event: TalonTakenEvent, key
         const from = back.getBoundingClientRect();
         return human ? { from, playerId, cardId: getCardId(after.visibleTalon[index]) } : { from, playerId, backIndex: previousSize + index };
     });
-    return { kind: "talon", key, arrivals, review: !human && after.visibleTalon.length === count };
+    return { kind: "talon", key, arrivals, review: canReviewTakenTalon(event, after) };
 }
 
 export function captureCardExchange(table: Element, event: CardsExchangedEvent, key: string, before: TableObservation, after: TableObservation, ownTransfers: readonly CardTransfer[] = []): TransferPresentation | null {

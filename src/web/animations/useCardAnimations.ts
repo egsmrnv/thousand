@@ -17,7 +17,7 @@ import { showDeckEffects } from "./deck-motion.ts";
 import type { ConfirmedCut, ConfirmedShuffle } from "./deck-motion.ts";
 import { captureDealSource, showDealing } from "./dealing-motion.ts";
 import type { DealSource } from "./dealing-motion.ts";
-import { captureCardExchange, captureTalonTransfer, showTransfer } from "./transfer-motion.ts";
+import { canReviewTakenTalon, captureCardExchange, captureTalonTransfer, showTransfer } from "./transfer-motion.ts";
 import type { TransferPresentation } from "./transfer-motion.ts";
 
 const COLLECTED_CARD_SCALE = 0.25;
@@ -61,7 +61,8 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
     const pending = useRef<PendingEffects | null>(null);
     const running = useRef<RunningEffects | null>(null);
     const activePresentation = useRef<string | null>(null);
-    const [presentation, setPresentation] = useState<"deal" | "transfer" | null>(null);
+    const [presentation, setPresentation] = useState<"deal" | "talon" | "exchange" | null>(null);
+    const [staticTalon, setStaticTalon] = useState<TableObservation | null>(null);
 
     const endPresentation = useCallback((key: string | null): void => {
         if (key !== null && activePresentation.current === key)
@@ -76,6 +77,7 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
         running.current?.cancel();
         running.current = null;
         endPresentation(activePresentation.current);
+        setStaticTalon(null);
     }, [endPresentation]);
 
     useLayoutEffect(() => {
@@ -103,8 +105,17 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
             return;
 
         cancelEffects();
-        if (paused || !gameAnimations || document.hidden)
+        if (paused || document.hidden)
             return;
+
+        if (!gameAnimations)
+        {
+            // (!) Use the current bot's existing exchange pause for a public talon review.
+            // (!) Открытый прикуп виден в пределах обычной паузы бота перед обменом.
+            if (batch.events.some(event => event.kind === "talonTaken" && canReviewTakenTalon(event, after)))
+                setStaticTalon(after);
+            return;
+        }
 
         const effects: PendingEffects = { dealAttempt: batch.dealAttempt };
         const table = tableRef.current;
@@ -151,7 +162,7 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
         if (blocking !== undefined)
         {
             activePresentation.current = blocking.key;
-            setPresentation(effects.deal === undefined ? "transfer" : "deal");
+            setPresentation("source" in blocking ? "deal" : blocking.kind);
         }
     }, [sessionId, paused, gameAnimations, humanPlayerId, tableRef, cancelEffects]);
 
@@ -353,5 +364,5 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
         } catch { cancel(); }
     }, [tableRef, botSpeed, humanPlayerId, endPresentation]);
 
-    return { captureEvents, showEffects, cancelEffects, presentation };
+    return { captureEvents, showEffects, cancelEffects, presentation, staticTalon };
 }

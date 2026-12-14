@@ -29,6 +29,7 @@ type GameTableProps = {
     readonly tableRef: Ref<HTMLElement>;
     readonly handInteraction: ReturnType<typeof getHandInteraction>;
     readonly dealing: boolean;
+    readonly showTakenTalon: boolean;
 
     readonly actionCardId: number | null;
     readonly onSelectCard: (card: Card, keepSelected?: boolean) => void;
@@ -61,7 +62,7 @@ type GameTableProps = {
 // Игровой стол.
 // ##############
 
-export function GameTable({ observation, players, tableRef, handInteraction, dealing, actionCardId, onSelectCard, onConfirmCard, onKeyDown, toolbar, tableStatus, decision, historyDialog, onPreferencesOpenChange, playerActivity, centerStatus, centerActions, secondaryActions, cardActions, exchange, roundResults }: GameTableProps): ReactElement {
+export function GameTable({ observation, players, tableRef, handInteraction, dealing, showTakenTalon, actionCardId, onSelectCard, onConfirmCard, onKeyDown, toolbar, tableStatus, decision, historyDialog, onPreferencesOpenChange, playerActivity, centerStatus, centerActions, secondaryActions, cardActions, exchange, roundResults }: GameTableProps): ReactElement {
     const { t } = useTranslation();
     const { preferences: { appearance, gameplay, accessibility: { cardLayout, showCardDecorations } } } = usePreferences();
     const talonCardIds = exchange === null ? undefined : new Set(observation.visibleTalon.map(getCardId));
@@ -91,7 +92,7 @@ export function GameTable({ observation, players, tableRef, handInteraction, dea
                 <div className="table-middle">
                     <div className="table-display">
                         {centerStatus}
-                        <TableCards observation={observation} players={players} style={appearance.style} compact={cardLayout !== "full"}/>
+                        <TableCards observation={observation} players={players} style={appearance.style} compact={cardLayout !== "full"} showTakenTalon={showTakenTalon}/>
                         {secondaryActions}
                     </div>
                     <div className="table-actions scroll-panel">

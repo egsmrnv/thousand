@@ -25,16 +25,18 @@ type TableCardsProps = {
     readonly players: readonly TablePlayer[];
     readonly style: CardStyle;
     readonly compact: boolean;
+    readonly showTakenTalon: boolean;
 };
 
-export function TableCards({ observation, players, style, compact }: TableCardsProps): ReactElement | null {
+export function TableCards({ observation, players, style, compact, showTakenTalon }: TableCardsProps): ReactElement | null {
     const { language, t } = useTranslation();
 
-    const isExchange = observation.phase === GAME_PHASES.EXCHANGING;
     const isCutting = observation.phase === GAME_PHASES.CUTTING || (observation.phase === GAME_PHASES.DEALING && observation.deckCount > 0);
     const revealedCard = observation.cutting.revealedCard;
     const previousCut = observation.lastCut !== null && observation.lastCut.outcome !== 0;
     const isTwoPlayerGame = observation.players.length === 2;
+    const selected = showTakenTalon && observation.phase === GAME_PHASES.EXCHANGING && observation.currentPlayerId !== observation.playerId && observation.visibleTalon.length > 0 ? observation.selectedTalonIndex : null;
+    const hasTalons = selected !== null || observation.talonCounts.some(count => count > 0);
 
     const dealerChange = observation.lastCut?.dealerChange;
     const counts = dealerChange ?? observation.cutting;
@@ -47,8 +49,12 @@ export function TableCards({ observation, players, style, compact }: TableCardsP
     const displayedTrick = lastTrick?.cards ?? observation.currentTrick;
     const showTrick = displayedTrick.length > 0 || observation.phase === GAME_PHASES.PLAYING || lastTrick !== null || observation.lastPlayPenalized;
 
-    if (!isCutting && !showTrick && observation.talonCounts.every(count => count === 0) && (!isExchange || observation.selectedTalonIndex === null))
+    if (!isCutting && !showTrick && !hasTalons)
         return null;
+
+    const talons = observation.talonCounts.map((count, index) => selected === index
+        ? (<TalonPile key={index} count={observation.visibleTalon.length} index={index} cards={observation.visibleTalon} label={t("selectedTalon")} style={style} compact={compact} selected/>)
+        : (<TalonPile key={index} count={count} index={index} label={isTwoPlayerGame ? `${t("talon")} ${index + 1}` : t("talon")} style={style} compact={compact}/>));
 
     return (
         <section className="table-center" aria-label={t("tableCenter")}>
@@ -72,9 +78,7 @@ export function TableCards({ observation, players, style, compact }: TableCardsP
                 </div>
             )}
 
-            {observation.talonCounts.map((count, index) => (<TalonPile key={index} count={count} index={index} label={isTwoPlayerGame ? `${t("talon")} ${index + 1}` : t("talon")} style={style} compact={compact}/>))}
-
-            {isExchange && observation.selectedTalonIndex !== null && (observation.visibleTalon.length > 0 ? (<TalonPile count={observation.visibleTalon.length} cards={observation.visibleTalon} label={t("selectedTalon")} style={style} compact={compact} selected/>) : (<span className="card-group-label">{t("talonTaken")}</span>))}
+            {hasTalons && (isTwoPlayerGame ? (<div className="talon-options">{talons}</div>) : talons)}
 
             {showTrick && (<div className="trick-area">
                 <TrickControls observation={observation} players={players} style={style}/>

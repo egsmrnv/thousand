@@ -6,8 +6,8 @@ import { createDeck } from "../src/engine/deck.ts";
 
 import { createGameController } from "../src/web/game/controller.ts";
 import { createGameEventDelivery } from "../src/web/game/events.ts";
-import { captureCardExchange } from "../src/web/animations/transfer-motion.ts";
-import { interpolateScore } from "../src/web/animations/score-motion.ts";
+import { canReviewTakenTalon, captureCardExchange, captureTalonTransfer } from "../src/web/animations/transfer-motion.ts";
+import { getContractFill, getRoundPointChanges, interpolateScore } from "../src/web/animations/score-motion.ts";
 
 import { getAutomaticAction, getAutomaticDelay, getAutomaticPlayerId, runAutomaticAction } from "../src/web/game/automation.ts";
 import { CARD_PLAY_UNITS, DEAL_INTERVAL_UNITS, MARRIAGE_ANIMATION_UNITS, TRUMP_ANIMATION_UNITS, getAnimationDuration, getDealDuration, getTalonTransferDuration, getTrickAnimationUnits, scaleDuration } from "../src/web/timing.ts";
@@ -607,6 +607,41 @@ test("Computer raises the bid through the browser controller", () => {
     assert.equal(controller.getObservation().bidding.highestBidderId, 1);
 });
 
+test("The bid leader follows accepted bids independently of the turn and disappears after bidding", () => {
+    const strategy = (observation, profile, stage) => stage === "turn" && observation.bidding.currentBid >= 110
+        ? { kind: "passBid" }
+        : raisingStrategy(observation, profile, stage);
+    const controller = createBiddingController(strategy);
+    const tablePlayers = () => getTablePlayers(controller.getObservation(), controller.getBotId);
+    const leaders = () => tablePlayers().filter(player => player.isHighestBidder);
+
+    assert.equal(controller.getObservation().bidding.currentBid, 100);
+    assert.deepEqual(leaders().map(player => player.playerId), [0]);
+    assert.equal(leaders()[0].isCurrent, false);
+
+    controller.bidBot();
+    const before = controller.getObservation();
+    const cursor = controller.getEventCursor();
+    assert.equal(before.challengePlayerId, 0);
+    assert.deepEqual(leaders().map(player => player.playerId), [1]);
+    assert.throws(() => controller.raise(999));
+    assert.deepEqual(controller.getObservation(), before);
+    assert.equal(controller.getEventCursor(), cursor);
+    controller.challenge(true);
+    assert.deepEqual(leaders().map(player => player.playerId), [1]);
+
+    controller.bidBot();
+    assert.deepEqual(leaders().map(player => player.playerId), [2]);
+    assert.equal(leaders()[0].isDealer, true);
+    controller.challenge(false);
+    controller.challengeBot();
+    controller.pass();
+    assert.deepEqual(leaders().map(player => player.playerId), [2]);
+    controller.bidBot();
+    assert.equal(controller.getObservation().phase, GAME_PHASES.EXCHANGING);
+    assert.deepEqual(leaders(), []);
+});
+
 test("A pending challenge blocks the next bidding action", () => {
     const controller = createBiddingController();
 
@@ -868,6 +903,7 @@ test("Human can select the second talon", () => {
     assert.deepEqual(observation.talonCounts, [2, 0]);
     assert.equal(observation.visibleTalon.length, 2);
     assert.deepEqual(batch.events, [{ kind: "talonTaken", playerId: 0, talonIndex: 1, count: 2 }]);
+    assert.equal(canReviewTakenTalon(batch.events[0], observation), false);
 });
 
 test("A missing choice cannot silently take the first of two talons", () => {
@@ -937,6 +973,7 @@ for (const alwaysRevealTalon of [false, true]) {
             : exchangeStrategy(observation, profile, stage);
         const controller = createExchangeController(2, strategy, { alwaysRevealTalon }, () => samples.shift() ?? .99);
 
+        const before = controller.getObservation();
         const { batch, observation } = controller.exchangeBot();
         assert.equal(observation.bidding.hasRaised, false);
         assert.equal(observation.currentPlayerId, 1);
@@ -944,10 +981,19 @@ for (const alwaysRevealTalon of [false, true]) {
         assert.deepEqual(observation.talonCounts, [2, 0]);
         assert.equal(observation.hand.length, 10);
         assert.deepEqual(batch.events, [{ kind: "talonTaken", playerId: 1, talonIndex: 1, count: 2 }]);
+        const table = { querySelectorAll: selector => {
+            assert.equal(selector, '[data-talon-index="1"] .talon-cards .card-back');
+            return [{ getBoundingClientRect: () => ({ left: 10 }) }, { getBoundingClientRect: () => ({ left: 30 }) }];
+        } };
+        assert.equal(canReviewTakenTalon(batch.events[0], observation), alwaysRevealTalon);
+        assert.deepEqual(captureTalonTransfer(table, batch.events[0], "talon", before, observation), {
+            kind: "talon", key: "talon", arrivals: [{ from: { left: 10 }, playerId: 1, backIndex: 10 }, { from: { left: 30 }, playerId: 1, backIndex: 11 }], review: alwaysRevealTalon
+        });
 
         const after = controller.exchangeBot();
         assert.equal(after.observation.phase, GAME_PHASES.CONTRACT);
         assert.equal(after.observation.hand.length, 11);
+        assert.equal(after.observation.talonCounts[0], 2);
         assert.equal(after.observation.hand.filter(card => !observation.hand.some(before => getCardId(before) === getCardId(card))).length, 1);
         assert.deepEqual(after.batch.events, [{ kind: "cardsExchanged", playerId: 1, recipients: [{ playerId: 0, count: 1 }] }]);
     });
@@ -1289,6 +1335,7 @@ for (const playerCount of [2, 3, 4]) {
             {
                 assert.equal(update.batch.events.length, 1);
                 assert.deepEqual(played.card, update.observation.currentTrick.at(-1).card);
+                assert.deepEqual(getRoundPointChanges(observation, update.observation), []);
                 continue;
             }
 
@@ -1306,6 +1353,9 @@ for (const playerCount of [2, 3, 4]) {
                 assert.equal(update.observation.roundResult, null);
                 assert.equal(update.observation.players[finished.winnerId].roundPoints, observation.players[finished.winnerId].roundPoints + trick.points + talon.points);
             }
+            const previous = observation.players[finished.winnerId].roundPoints;
+            const total = previous + trick.points + (talon?.points ?? 0);
+            assert.deepEqual(getRoundPointChanges(observation, update.observation), total === previous ? [] : [{ playerId: finished.winnerId, previous, roundPoints: total }]);
         }
 
         const after = controller.getObservation();
@@ -1378,6 +1428,7 @@ test("Browser declares a marriage and exposes the new trump", () => {
     assert.ok(marriageCard);
 
     const input = { ...marriageCard, privateData: { text: "not public" } };
+    const beforeMarriage = controller.getObservation();
     const { batch, observation } = controller.play(input, true);
 
     const after = controller.getObservation();
@@ -1386,6 +1437,7 @@ test("Browser declares a marriage and exposes the new trump", () => {
     assert.equal(after.trump.suit, SUITS.HEARTS);
     assert.equal(after.trump.playerId, 0);
     assert.equal(after.players[0].roundPoints, 100);
+    assert.deepEqual(getRoundPointChanges(beforeMarriage, after), [{ playerId: 0, previous: 0, roundPoints: 100 }]);
     assert.deepEqual(after.lastMarriage, { playerId: 0, card: marriageCard, kind: "suit", suit: SUITS.HEARTS, points: 100 });
     assert.deepEqual(batch.events, [
         { kind: "cardPlayed", playerId: 0, card: marriageCard },
@@ -1507,6 +1559,7 @@ test("An ace marriage emits its bonus and preserves an existing trump", () => {
     assert.deepEqual(observation.lastMarriage, { playerId: 0, card, kind: "ace", points: MARRIAGE_ACE_POINTS });
     assert.deepEqual(observation.trump, before.trump);
     assert.equal(observation.players[0].roundPoints, before.players[0].roundPoints + MARRIAGE_ACE_POINTS);
+    assert.deepEqual(getRoundPointChanges(before, observation), [{ playerId: 0, previous: before.players[0].roundPoints, roundPoints: observation.players[0].roundPoints }]);
 });
 
 test("Confirmed batches reach the screen once and resume from the current cursor", () => {
@@ -1601,6 +1654,7 @@ test("A talon redeal reports a new deal attempt in the same round", () => {
     assert.equal(batch.dealAttempt, before.dealAttempt + 1);
     assert.equal(observation.phase, GAME_PHASES.CUTTING);
     assert.deepEqual(observation.visibleTalon, []);
+    assert.ok(getTablePlayers(observation, controller.getBotId).every(player => !player.isHighestBidder));
     assert.deepEqual(batch.events, [
         { kind: "dealAttemptStarted", previousDealAttempt: before.dealAttempt, dealAttempt: observation.dealAttempt },
         { kind: "deckShuffled", dealerId: observation.dealerId, count: 24 }
@@ -2127,6 +2181,21 @@ test("Displayed scores follow authoritative base and bolt resets without changin
     assert.deepEqual(getPenaltyScoreStages(-455, 0, 100), [-455, -555, 0]);
     assert.deepEqual(getPenaltyScoreStages(-455, 0), [-455, 0]);
     assert.deepEqual(getPenaltyScoreStages(0, 0, 100), [0]);
+});
+
+test("Round point changes group combined awards and skip zero gains and deal resets", () => {
+    const observation = createController().getObservation();
+    const snapshot = (roundPoints, dealAttempt = observation.dealAttempt) => ({ ...observation, dealAttempt, players: observation.players.map((player, index) => ({ ...player, roundPoints: roundPoints[index], totalPoints: 300 })) });
+    const before = snapshot([130, 40, 0]);
+    const after = snapshot([170, 75, 0]);
+    assert.deepEqual(getRoundPointChanges(before, after), [{ playerId: 0, previous: 130, roundPoints: 170 }, { playerId: 1, previous: 40, roundPoints: 75 }]);
+    assert.deepEqual(getRoundPointChanges(before, snapshot([130, 40, 0])), []);
+    assert.deepEqual(getRoundPointChanges(after, snapshot([0, 0, 0], after.dealAttempt + 1)), []);
+    assert.deepEqual(getContractFill(interpolateScore([40, 75], 1), 140), { fraction: 75 / 140, reached: false });
+    assert.deepEqual(getContractFill(interpolateScore([100, 140], 1), 140), { fraction: 1, reached: true });
+    assert.deepEqual(getContractFill(interpolateScore([130, 170], .2), 140), { fraction: 138 / 140, reached: false });
+    assert.deepEqual(getContractFill(interpolateScore([130, 170], .25), 140), { fraction: 1, reached: true });
+    assert.deepEqual(getContractFill(170, 140), { fraction: 1, reached: true });
 });
 
 test("Barrel highlights distinguish confirmed stays, departures, simultaneous entries and victory", () => {

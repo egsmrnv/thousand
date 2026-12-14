@@ -7,9 +7,11 @@ import type { TableObservation } from "../game/types.ts";
 import { usePreferences } from "../preferences/context.ts";
 import { COUNTER_CHANGE_UNITS, PENALTY_ACCENT_UNITS, SCORE_ACCENT_UNITS, SCORE_CHANGE_UNITS, VICTORY_ANIMATION_UNITS, getAnimationDuration } from "../timing.ts";
 
-type ScoreEvent = Extract<GameEvent, { kind: "roundScored" | "deckCut" | "dangerZonePenalty" | "bidChallenged" }>;
+type RoundPointEvent = Extract<GameEvent, { kind: "cardPlayed" | "marriageDeclared" | "trickCompleted" | "remainingTalonRevealed" }>;
+type ScoreEvent = RoundPointEvent | Extract<GameEvent, { kind: "roundScored" | "deckCut" | "dangerZonePenalty" | "bidChallenged" }>;
 type ScorePresentation = { readonly event: ScoreEvent; readonly key: string; readonly before: TableObservation; readonly after: TableObservation };
-type ScoreNumber = { readonly field: Element; readonly display: Element; readonly stages: readonly number[] };
+type ScoreProgress = { readonly target: HTMLElement; readonly amount: number };
+type ScoreNumber = { readonly field: Element; readonly display: Element; readonly stages: readonly number[]; readonly progress?: ScoreProgress };
 type ScoreAccent = { readonly target: Element; readonly tone: string; readonly units: number };
 
 // ##############
@@ -26,15 +28,32 @@ export function interpolateScore(stages: readonly number[], progress: number): n
     return points === 0 ? 0 : points;
 }
 
+function isRoundPointEvent(event: GameEvent): event is RoundPointEvent {
+    return event.kind === "cardPlayed" || event.kind === "marriageDeclared" || event.kind === "trickCompleted" || event.kind === "remainingTalonRevealed";
+}
+
+export function getRoundPointChanges(before: TableObservation, after: TableObservation) {
+    if (before.dealAttempt !== after.dealAttempt)
+        return [];
+
+    return after.players.flatMap(({ playerId, roundPoints }) => {
+        const previous = before.players.find(player => player.playerId === playerId)?.roundPoints;
+        return previous === undefined || previous === roundPoints ? [] : [{ playerId, previous, roundPoints }];
+    });
+}
+
+export function getContractFill(points: number, amount: number) {
+    return { fraction: Math.min(1, Math.max(0, points / amount)), reached: points >= amount };
+}
+
 function getScoreTargets(root: Element, { event, before, after }: ScorePresentation) {
     const numbers: ScoreNumber[] = [];
     const accents: ScoreAccent[] = [];
 
-    function count(container: Element | null, stages: readonly number[]): void {
-        const field = container?.querySelector(".score-value");
+    function count(field: Element | null | undefined, stages: readonly number[], progress?: ScoreProgress): void {
         const display = field?.querySelector(".score-animated");
         if (field != null && display != null && stages.length > 1)
-            numbers.push({ field, display, stages });
+            numbers.push({ field, display, stages, progress });
     }
 
     function accent(target: Element | null, tone: string, units = SCORE_ACCENT_UNITS): void {
@@ -42,14 +61,25 @@ function getScoreTargets(root: Element, { event, before, after }: ScorePresentat
             accents.push({ target, tone, units });
     }
 
-    if (event.kind === "roundScored" && after.roundResult !== null)
+    if (isRoundPointEvent(event))
+    {
+        for (const { playerId, previous, roundPoints } of getRoundPointChanges(before, after))
+        {
+            const field = root.querySelector(`.player-seat[data-player-id="${playerId}"] [data-score="round"]`);
+            const target = field?.closest<HTMLElement>(".seat-contract");
+            const amount = target?.querySelector("progress")?.max;
+            const progress = target != null && amount !== undefined ? { target, amount } : undefined;
+            count(field, [previous, roundPoints], progress);
+        }
+    }
+    else if (event.kind === "roundScored" && after.roundResult !== null)
     {
         const { players, winnerId } = after.roundResult;
         if (winnerId !== null)
         {
             const score = players.find(player => player.playerId === winnerId);
             if (score !== undefined)
-                count(root.querySelector(".winner-score"), getRoundScoreStages(score));
+                count(root.querySelector('.winner-score [data-score="total"]'), getRoundScoreStages(score));
 
             for (const target of root.querySelectorAll('.winner-avatar, .winner-score, .results-winner h1, .standing-player[data-winner="true"]'))
                 accent(target, "--gold", VICTORY_ANIMATION_UNITS);
@@ -64,7 +94,7 @@ function getScoreTargets(root: Element, { event, before, after }: ScorePresentat
 
             const total = card.querySelector(".player-result-total");
             const stages = getRoundScoreStages(score);
-            count(total, stages);
+            count(total?.querySelector('[data-score="total"]'), stages);
             if (stages.length > 1)
                 accent(total, score.totalPoints > score.previousPoints ? "--table-green" : score.totalPoints < score.previousPoints ? "--table-red" : "--table-accent");
 
@@ -102,7 +132,7 @@ function getScoreTargets(root: Element, { event, before, after }: ScorePresentat
             const stages = getPenaltyScoreStages(previous.totalPoints, current.totalPoints, penalty?.points);
             if (stages.length > 1)
             {
-                count(field, stages);
+                count(field?.querySelector('[data-score="total"]'), stages);
                 accent(field, "--table-red", PENALTY_ACCENT_UNITS);
             }
         }
@@ -117,7 +147,7 @@ function getScoreTargets(root: Element, { event, before, after }: ScorePresentat
 // ##############
 
 export function useScoreAnimations(tableRef: RefObject<HTMLElement | null>, sessionId: string, paused: boolean) {
-    const { preferences: { appearance, gameplay: { botSpeed } }, motion: { gameAnimations } } = usePreferences();
+    const { preferences: { appearance, gameplay: { botSpeed }, general: { language }, accessibility: { textSize } }, motion: { gameAnimations } } = usePreferences();
     const pending = useRef<ScorePresentation | null>(null);
     const running = useRef<{ readonly key: string; readonly start: () => void; readonly cancel: () => void } | null>(null);
 
@@ -137,7 +167,7 @@ export function useScoreAnimations(tableRef: RefObject<HTMLElement | null>, sess
         };
     }, [cancelScores]);
 
-    useLayoutEffect(() => cancelScores, [sessionId, paused, botSpeed, appearance, gameAnimations, cancelScores]);
+    useLayoutEffect(() => cancelScores, [sessionId, paused, botSpeed, appearance, gameAnimations, language, textSize, cancelScores]);
 
     const captureScores = useCallback((batch: GameEventBatch, before: TableObservation, after: TableObservation): void => {
         if (batch.sessionId !== sessionId)
@@ -149,7 +179,7 @@ export function useScoreAnimations(tableRef: RefObject<HTMLElement | null>, sess
 
         for (const [index, event] of batch.events.entries())
         {
-            if (event.kind === "roundScored" || event.kind === "bidChallenged" || event.kind === "dangerZonePenalty" || (event.kind === "deckCut" && event.dealerChange?.penalty != null))
+            if (isRoundPointEvent(event) || event.kind === "roundScored" || event.kind === "bidChallenged" || event.kind === "dangerZonePenalty" || (event.kind === "deckCut" && event.dealerChange?.penalty != null))
             {
                 pending.current = { event, key: `${batch.sessionId}:${batch.sequence}:${index}`, before, after };
                 return;
@@ -174,11 +204,23 @@ export function useScoreAnimations(tableRef: RefObject<HTMLElement | null>, sess
         let active = true;
         const animations: Animation[] = [];
 
+        function writeNumber({ display, progress }: ScoreNumber, points: number): void {
+            display.textContent = String(points);
+            if (progress === undefined)
+                return;
+
+            const { fraction, reached } = getContractFill(points, progress.amount);
+            progress.target.style.setProperty("--progress-preview", String(fraction));
+            progress.target.dataset.progressPreview = reached ? "reached" : "counting";
+        }
+
         function restoreNumbers(): void {
-            for (const { field, display } of numbers)
+            for (const { field, display, progress } of numbers)
             {
                 field.removeAttribute("data-score-counting");
                 display.textContent = "";
+                progress?.target.removeAttribute("data-progress-preview");
+                progress?.target.style.removeProperty("--progress-preview");
             }
         }
 
@@ -228,18 +270,18 @@ export function useScoreAnimations(tableRef: RefObject<HTMLElement | null>, sess
                     return;
                 }
 
-                for (const { display, stages } of numbers)
-                    display.textContent = String(interpolateScore(stages, progress));
+                for (const number of numbers)
+                    writeNumber(number, interpolateScore(number.stages, progress));
 
                 frame = window.requestAnimationFrame(tick);
             }
             frame = window.requestAnimationFrame(tick);
         }
 
-        for (const { field, display, stages } of numbers)
+        for (const number of numbers)
         {
-            display.textContent = String(stages[0]);
-            field.setAttribute("data-score-counting", key);
+            writeNumber(number, number.stages[0]);
+            number.field.setAttribute("data-score-counting", key);
         }
 
         running.current = { key, start, cancel };

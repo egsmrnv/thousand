@@ -943,6 +943,10 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 .cut-display { display: grid; justify-items: center; gap: 4px; min-width: 0; }
 .cut-status { display: grid; gap: 2px; padding: 3px 8px; border-radius: 8px; background: var(--panel); color: var(--ink); font-size: calc(clamp(11px, 2vw, 13px) * var(--text-scale)); line-height: 1.2; }
 .cut-summary { font-size: calc(15px * var(--text-scale)); }
+.cut-deck, .cut-reveal { display: grid; justify-items: center; gap: 4px; min-width: 0; }
+.cut-reveal { margin: 0; }
+[data-cut-motion] :is(.cut-status, .cut-reveal) { opacity: 0; }
+[data-deck-motion-hidden] { opacity: 0; }
 
 @media (max-height: 500px) and (orientation: landscape) {
     .cut-display { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
@@ -963,6 +967,10 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
         translateX(calc(var(--layer) * 3px))
         translateY(calc(var(--layer) * -3px));
 }
+
+.deck-motion { position: absolute; }
+.deck-motion-packet, .deck-motion-packet .card-back { position: absolute; inset: 0; }
+.deck-motion-packet .card-back { transform: translate(var(--deck-motion-depth), calc(-1 * var(--deck-motion-depth))); }
 
 .revealed-card {
     width: clamp(18px, min(9vw, 10dvh, 25cqb), 85px);

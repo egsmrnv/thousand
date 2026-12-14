@@ -209,6 +209,7 @@ export const MESSAGES = {
     cutNines: { ru: "Девятки: {count}/{limit}", en: "Nines: {count}/{limit}" },
     cutSucceeded: { ru: "Колода снята.", en: "Cut complete." },
     cutRetry: { ru: "Колода перемешана. Нужно повторить снятие.", en: "Deck shuffled. Cut again." },
+    cutPreviousCard: { ru: "Предыдущее снятие", en: "Previous cut" },
     cutPenalty: { ru: "Штраф: {name} (−{points}).", en: "Penalty: {name} (−{points})." },
     cutNoPenalty: { ru: "Без списания очков.", en: "No points deducted." },
     cutNewDealer: { ru: "Сдаёт: {name}.", en: "New dealer: {name}." },

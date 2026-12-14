@@ -12,6 +12,8 @@ import { animateCards } from "./card-motion.ts";
 import type { CardMotion } from "./card-motion.ts";
 import { animateAnnouncements } from "./announcements.ts";
 import type { MarriageAnnouncement, TrumpAnnouncement } from "./announcements.ts";
+import { showDeckEffects } from "./deck-motion.ts";
+import type { ConfirmedCut, ConfirmedShuffle } from "./deck-motion.ts";
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 const COLLECTED_CARD_SCALE = 0.25;
@@ -23,6 +25,8 @@ type Confirmed<Event extends GameEvent> = {
 
 type PendingEffects = {
     readonly dealAttempt: number;
+    cut?: ConfirmedCut;
+    shuffle?: ConfirmedShuffle;
     play?: Confirmed<Extract<GameEvent, { kind: "cardPlayed" }>> & { readonly origin?: DOMRectReadOnly };
     marriage?: MarriageAnnouncement;
     trump?: TrumpAnnouncement;
@@ -91,7 +95,11 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
         for (const [index, event] of batch.events.entries())
         {
             const key = `${batch.sessionId}:${batch.sequence}:${index}`;
-            if (event.kind === "cardPlayed")
+            if (event.kind === "deckCut")
+                effects.cut = { event, key };
+            else if (event.kind === "deckShuffled")
+                effects.shuffle = { event, key };
+            else if (event.kind === "cardPlayed")
             {
                 const selector = event.playerId === humanPlayerId
                     ? `.hand-slot[data-card-id="${getCardId(event.card)}"] .playing-card`
@@ -111,7 +119,7 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
                 effects.talon = { event, key };
         }
 
-        if (effects.play !== undefined || effects.trick !== undefined || effects.marriage !== undefined || effects.trump !== undefined)
+        if (effects.cut !== undefined || effects.shuffle !== undefined || effects.play !== undefined || effects.trick !== undefined || effects.marriage !== undefined || effects.trump !== undefined)
             pending.current = effects;
     }, [sessionId, paused, accessibility.reducedMotion, humanPlayerId, tableRef, cancelEffects]);
 
@@ -127,9 +135,20 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
             return;
 
         const layer = table.querySelector(".card-play-effects");
+        if (layer === null || typeof layer.animate !== "function")
+            return;
+
+        if (effects.cut !== undefined || effects.shuffle !== undefined)
+        {
+            const pile = table.querySelector(".deck-pile");
+            if (pile !== null)
+                running.current = { dealAttempt, anchor: pile, cancel: showDeckEffects(layer, pile, effects.cut, effects.shuffle, botSpeed) };
+            return;
+        }
+
         const { play, trick, talon, marriage, trump } = effects;
         const trickGroup = table.querySelector(trick === undefined ? ".trick-cards" : ".trick-cards[data-completed-trick]");
-        if (layer === null || trickGroup === null || typeof layer.animate !== "function")
+        if (trickGroup === null)
             return;
 
         const talonGroup = talon === undefined ? null : table.querySelector("[data-remaining-talon]");

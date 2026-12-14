@@ -1,4 +1,15 @@
-import type { Card, MarriageDeclaration, PlayedCard, Suit } from "thousand-game";
+import type { Card, CutResult, MarriageDeclaration, PlayedCard, Suit } from "thousand-game";
+
+export type DeckShuffledEvent = { readonly kind: "deckShuffled"; readonly dealerId: number; readonly count: number };
+export type DeckCutEvent = {
+    readonly kind: "deckCut";
+    readonly playerId: number;
+    readonly count: number;
+    readonly cutCount: number;
+    readonly revealedCard: Card;
+    readonly outcome: CutResult["outcome"];
+    readonly dealerChange?: NonNullable<CutResult["dealerChange"]> & { readonly dealerId: number };
+};
 
 // ##############
 // Confirmed presentation facts.
@@ -6,6 +17,8 @@ import type { Card, MarriageDeclaration, PlayedCard, Suit } from "thousand-game"
 // ##############
 
 export type GameEvent =
+    | DeckShuffledEvent
+    | DeckCutEvent
     | { readonly kind: "cardPlayed"; readonly playerId: number; readonly card: Card }
     | { readonly kind: "marriageDeclared"; readonly playerId: number; readonly marriage: MarriageDeclaration }
     | { readonly kind: "trumpChanged"; readonly playerId: number | null; readonly suit: Suit | null }

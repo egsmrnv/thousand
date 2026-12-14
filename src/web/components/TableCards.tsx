@@ -32,6 +32,8 @@ export function TableCards({ observation, players, style, compact }: TableCardsP
 
     const isExchange = observation.phase === GAME_PHASES.EXCHANGING;
     const isCutting = observation.phase === GAME_PHASES.CUTTING || (observation.phase === GAME_PHASES.DEALING && observation.deckCount > 0);
+    const revealedCard = observation.cutting.revealedCard;
+    const previousCut = observation.lastCut !== null && observation.lastCut.outcome !== 0;
     const isTwoPlayerGame = observation.players.length === 2;
 
     const dealerChange = observation.lastCut?.dealerChange;
@@ -58,7 +60,15 @@ export function TableCards({ observation, players, style, compact }: TableCardsP
                         {observation.lastCut?.outcome === 1 && (<span>{t("cutRetry")}</span>)}
                         {nextDealer !== undefined && (<span>{penalty !== null && penalizedPlayer !== undefined ? t("cutPenalty", { name: penalizedPlayer.name, points: penalty.points }) : t("cutNoPenalty")} {t("cutNewDealer", { name: nextDealer.name })}</span>)}
                     </div>
-                    <DeckPile count={observation.deckCount} revealedCard={observation.cutting.revealedCard} style={style} compact={compact}/>
+                    <div className="cut-deck">
+                        <DeckPile count={observation.deckCount}/>
+                        {revealedCard !== null && (
+                            <figure className="cut-reveal">
+                                <div className="revealed-card"><PlayingCard {...toCardFace(revealedCard, language)} style={style} compact={compact}/></div>
+                                {previousCut && (<figcaption className="card-group-label">{t("cutPreviousCard")}</figcaption>)}
+                            </figure>
+                        )}
+                    </div>
                 </div>
             )}
 

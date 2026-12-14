@@ -356,7 +356,7 @@ async function openSession({count, width, height, language, touch = false, dange
         Math.random = () => next() / 2 ** 32;
         Object.defineProperty(Crypto.prototype, "getRandomValues", { value(array) { for(let i=0;i<array.length;i++) array[i]=next(); return array; } });
         const animate = Element.prototype.animate;
-        const cardPlay = { plays: [], collections: [], announcements: [], holdHuman: false };
+        const cardPlay = { plays: [], collections: [], announcements: [], deck: [], holdHuman: false, holdShuffle: false };
         window.cardPlayCheck = cardPlay;
         Element.prototype.animate = function (...args) {
             const animation = animate.apply(this, args);
@@ -368,7 +368,17 @@ async function openSession({count, width, height, language, touch = false, dange
                 }, duration);
             }
 
-            if (this.classList.contains("card-motion")) {
+            if (this.classList.contains("deck-motion-packet")) {
+                const row = this.parentElement;
+                const { deckMotion: kind, deckEffect: key } = row.dataset;
+                if (this === row.firstElementChild)
+                    cardPlay.deck.push({ kind, key, duration, packets: [...row.children].map(packet => Number(packet.dataset.count)), reviewVisible: document.querySelector(".cut-reveal") !== null && document.querySelector("[data-cut-motion]") === null });
+
+                if (kind === "shuffle" && cardPlay.holdShuffle) {
+                    animation.pause();
+                    animation.currentTime = 0;
+                } else finishOnClock();
+            } else if (this.classList.contains("card-motion")) {
                 const playerId = this.dataset.playerId;
                 const key = this.dataset.cardEffect;
                 const batch = key.slice(0, key.lastIndexOf(":"));
@@ -581,8 +591,21 @@ async function openSession({count, width, height, language, touch = false, dange
         assert.notEqual(await start.evaluate(el=>getComputedStyle(el).boxShadow),"none");
         await page.mouse.move(0,0);
     }
+    if (mode === "full" && count === 2)
+        await page.evaluate(() => { window.cardPlayCheck.holdShuffle = true; });
     await press(start);
     assert.equal(await start.count(),0);
+    const openingShuffle = await page.evaluate(() => window.cardPlayCheck.deck[0]);
+    assert.equal(openingShuffle.kind,"shuffle");
+    assert.deepEqual(openingShuffle.packets,[12,12]);
+    assert.equal(openingShuffle.duration,{slow:1800,normal:900,fast:450}[speed]);
+    if (mode === "full" && count === 2) {
+        await confirmKeyboardExit(page,true);
+        await page.evaluate(() => { window.cardPlayCheck.holdShuffle = false; });
+        await press(resume);
+        assert.equal(await page.locator(".deck-motion, [data-deck-motion-hidden]").count(),0);
+        assert.equal(await page.evaluate(key => window.cardPlayCheck.deck.filter(effect => effect.key === key).length,openingShuffle.key),1);
+    }
     await menu.focus();
     await confirmKeyboardExit(page,false);
     assert(await menu.isVisible());
@@ -928,7 +951,20 @@ async function run(config) {
                 assert.equal(Number(await cutCount.inputValue()),initial + 1);
                 await page.keyboard.press("ArrowDown");
                 assert.equal(Number(await cutCount.inputValue()),initial);
+                const deckCountBefore = await page.evaluate(() => window.cardPlayCheck.deck.length);
+                const reduced = mode === "full" && count === 3;
+                if (reduced) await page.emulateMedia({reducedMotion:"reduce"});
                 await page.keyboard.press("Enter");
+                const newEffects = await page.evaluate(cursor => window.cardPlayCheck.deck.slice(cursor),deckCountBefore);
+                if (reduced) {
+                    assert.equal(newEffects.length,0);
+                    assert.equal(await page.locator("[data-cut-motion], [data-deck-motion-hidden]").count(),0);
+                    await page.emulateMedia({reducedMotion:"no-preference"});
+                } else {
+                    assert.equal(newEffects[0].kind,"cut");
+                    assert.deepEqual(newEffects[0].packets,[24-initial,initial]);
+                    await page.clock.runFor(newEffects[0].duration);
+                }
                 assert(await cut.count() === 0 || await page.locator(".revealed-card").isVisible());
                 checkedCut = true;
                 actions++;
@@ -1085,7 +1121,15 @@ async function run(config) {
         assert(preferencesVerified);
         assert(checkedPause);
         if (mode === "full") {
-            const { plays, collections, announcements } = await page.evaluate(() => window.cardPlayCheck);
+            const { plays, collections, announcements, deck } = await page.evaluate(() => window.cardPlayCheck);
+            for (const [index, motion] of deck.entries()) {
+                const batch = motion.key.slice(0, motion.key.lastIndexOf(":"));
+                const cut = deck.slice(0,index).find(effect => effect.kind === "cut" && effect.key.startsWith(`${batch}:`));
+                if (motion.kind === "shuffle" && cut !== undefined) {
+                    assert.equal(motion.reviewVisible,true);
+                    assert.equal(motion.duration,cut.duration * 1.5);
+                }
+            }
             assert(plays.some(play => play.playerId !== "0"));
             assert(plays.some(play => play.completed));
             const trick = collections.find(effect => effect.kind === "trick");

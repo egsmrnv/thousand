@@ -37,20 +37,15 @@ export function HiddenHand({ count }: { readonly count: number; }): ReactElement
 // Колода.
 // ##############
 
-export function DeckPile({ count, revealedCard, style, compact }: { readonly count: number; readonly revealedCard: Card | null; readonly style: CardStyle; readonly compact: boolean; }): ReactElement | null {
-    const { language, t } = useTranslation();
+export function DeckPile({ count }: { readonly count: number; }): ReactElement | null {
+    const { t } = useTranslation();
 
-    if (count === 0 && revealedCard === null)
+    if (count === 0)
         return null;
     
     return (
         <section className="table-card-group" aria-label={t("cardCount", { label: t("deck"), count })}>
             <div className="deck-pile">{Array.from({ length: Math.min(count, 3) }, (_, index) => (<CardBack key={index} style={{ "--layer": index } as CSSProperties}/>))}</div>
-            {revealedCard !== null && (
-                <div className="revealed-card">
-                    <PlayingCard {...toCardFace(revealedCard, language)} style={style} compact={compact}/>
-                </div>
-            )}
             <span className="card-group-label">{t("deck")} · {count}</span>
         </section>
     );

@@ -1,6 +1,6 @@
 import { GAME_PHASES } from "thousand-game";
 import type { GameController, GameUpdate, TableObservation } from "./types.ts";
-import { CARD_PLAY_UNITS, MARRIAGE_ANIMATION_UNITS, getAnimationDuration, getTrickAnimationUnits, scaleDuration } from "../timing.ts";
+import { CARD_PLAY_UNITS, DECK_CUT_UNITS, DECK_SHUFFLE_UNITS, MARRIAGE_ANIMATION_UNITS, getAnimationDuration, getDeckReviewDuration, getTrickAnimationUnits, scaleDuration } from "../timing.ts";
 import type { BotSpeed } from "../timing.ts";
 
 export type { BotSpeed } from "../timing.ts";
@@ -128,7 +128,15 @@ export function getAutomaticDelay(action: AutomaticAction, observation: TableObs
 
     const scaledDelay = scaleDuration(delay, speed);
     if (observation.lastCut !== null && (action === "cut" || action === "deal"))
-        return Math.max(scaledDelay, observation.lastCut.outcome === 2 ? 2400 : 1400);
+    {
+        const { outcome } = observation.lastCut;
+        const units = DECK_CUT_UNITS + (outcome === 0 ? 0 : DECK_SHUFFLE_UNITS);
+        const sequence = getAnimationDuration(units, speed) + getDeckReviewDuration(outcome === 2, speed);
+        return Math.max(scaledDelay, sequence + scaleDuration(PRESENTATION_BUFFER, speed));
+    }
+
+    if (action === "cut")
+        return Math.max(scaledDelay, getAnimationDuration(DECK_SHUFFLE_UNITS, speed) + scaleDuration(PRESENTATION_BUFFER, speed));
 
     return scaledDelay;
 }
@@ -144,8 +152,7 @@ export function runAutomaticAction(controller: GameController, action: Automatic
 
     switch (action) {
         case "cut":
-            controller.cutBot();
-            break;
+            return controller.cutBot();
 
         case "deal":
             controller.deal();
@@ -155,8 +162,7 @@ export function runAutomaticAction(controller: GameController, action: Automatic
             return controller.reviewBot();
 
         case "challenge":
-            controller.challengeBot();
-            break;
+            return controller.challengeBot();
 
         case "bid":
             controller.bidBot();

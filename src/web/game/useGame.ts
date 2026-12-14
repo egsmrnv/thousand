@@ -120,7 +120,7 @@ export function useGame(controller: GameController, botSpeed: BotSpeed = "normal
         error,
         automaticAction,
         start: () => execute(observation, () => controller.start()),
-        cut: (count: number) => execute(observation, () => { controller.cut(count); }),
+        cut: (count: number) => execute(observation, () => controller.cut(count)),
         reviewHand: (redeal: boolean) => execute(observation, () => controller.reviewHand(redeal)),
         raise: (amount: number) => execute(observation, () => controller.raise(amount)),
         pass: () => execute(observation, () => controller.pass()),

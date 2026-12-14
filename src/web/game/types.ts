@@ -100,10 +100,10 @@ export type GameController = {
     readonly getEventCursor: () => number;
     readonly getBotId: (playerId: number) => BotId | undefined;
 
-    readonly start: () => void;
+    readonly start: () => GameUpdate;
 
-    readonly cut: (count: number) => CutResult;
-    readonly cutBot: () => CutResult;
+    readonly cut: (count: number) => CutResult & GameUpdate;
+    readonly cutBot: () => CutResult & GameUpdate;
 
     readonly deal: () => void;
 
@@ -114,8 +114,8 @@ export type GameController = {
     readonly pass: () => void;
     readonly bidBot: () => void;
 
-    readonly challenge: (check: boolean) => void;
-    readonly challengeBot: () => void;
+    readonly challenge: (check: boolean) => GameUpdate | void;
+    readonly challengeBot: () => GameUpdate | void;
 
     readonly take: (index: 0 | 1) => void;
     readonly redealTalon: () => GameUpdate;

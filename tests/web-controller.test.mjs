@@ -53,13 +53,23 @@ test("Browser controller assigns bot identities", () => {
 test("Browser controller starts a round", () => {
     const controller = createController();
 
-    controller.start();
+    const deliver = createGameEventDelivery(controller.sessionId, controller.getEventCursor());
+    const { batch } = controller.start();
 
     const observation = controller.getObservation();
 
     assert.equal(observation.phase, GAME_PHASES.CUTTING);
     assert.equal(observation.roundNumber, 1);
     assert.equal(observation.currentPlayerId, 0);
+    assert.deepEqual(batch.events, [
+        { kind: "dealAttemptStarted", previousDealAttempt: 0, dealAttempt: observation.dealAttempt },
+        { kind: "deckShuffled", dealerId: observation.dealerId, count: 24 }
+    ]);
+    const delivered = [];
+    deliver(batch, item => delivered.push(item));
+    controller.getObservation();
+    deliver(batch, item => delivered.push(item));
+    assert.deepEqual(delivered, [batch]);
 });
 
 test("Browser controller cuts and deals cards", () => {
@@ -73,7 +83,11 @@ test("Browser controller cuts and deals cards", () => {
     const cut = controller.getObservation();
     assert.equal(cut.lastCut.outcome, 0);
     assert.deepEqual(cut.cutting.revealedCard, result.revealedCard);
-    assert.equal(getAutomaticDelay("deal", cut, "fast"), 1400);
+    assert.equal(getAutomaticDelay("deal", cut, "fast"), 1900);
+    assert.deepEqual(result.batch.events, [{ kind: "deckCut", playerId: 0, count: 24, cutCount: 1, outcome: 0, revealedCard: result.revealedCard }]);
+    result.batch.events[0].revealedCard.rank = RANKS.JACK;
+    assert.deepEqual(result.revealedCard, cut.cutting.revealedCard);
+    assert.deepEqual(controller.getObservation(), cut);
 
     controller.deal();
 
@@ -94,7 +108,13 @@ test("Browser controller preserves the dealer change independently of the reset 
 
     // With an identity shuffle, consecutive jacks are six cards apart.
     // При перемешивании без перестановок валеты идут через шесть карт.
-    for (const count of [5, 6, 6]) controller.cut(count);
+    for (const count of [5, 6])
+    {
+        const { batch } = controller.cut(count);
+        assert.deepEqual(batch.events.map(event => event.kind), ["deckCut", "deckShuffled"]);
+        assert.equal(batch.dealAttempt, previous.dealAttempt);
+    }
+    const { batch } = controller.cut(6);
 
     const observation = controller.getObservation();
     assert.equal(observation.roundNumber, previous.roundNumber);
@@ -104,10 +124,70 @@ test("Browser controller preserves the dealer change independently of the reset 
     assert.equal(observation.dealerId, 0);
     assert.equal(observation.currentPlayerId, 1);
     assert.deepEqual(observation.lastCut, { outcome: 2, dealerChange: { jackCount: 3, nineCount: 0, penalty: { playerId: 2, points: 100 } } });
-    assert.equal(getAutomaticDelay("cut", observation, "fast"), 2400);
+    assert.equal(getAutomaticDelay("cut", observation, "fast"), 3350);
+    assert.deepEqual(batch.events, [
+        { kind: "deckCut", playerId: 0, count: 24, cutCount: 6, outcome: 2, revealedCard: observation.cutting.revealedCard, dealerChange: { ...observation.lastCut.dealerChange, dealerId: 0 } },
+        { kind: "dealAttemptStarted", previousDealAttempt: previous.dealAttempt, dealAttempt: observation.dealAttempt },
+        { kind: "deckShuffled", dealerId: 0, count: 24 }
+    ]);
 
     observation.lastCut.dealerChange.penalty.points = 999;
+    batch.events[0].dealerChange.penalty.points = 888;
     assert.equal(controller.getObservation().lastCut.dealerChange.penalty.points, 100);
+});
+
+test("A human cut projects the actual split at 1, 12 and 23 cards", () => {
+    for (const [cutCount, rank] of [[1, RANKS.ACE], [12, RANKS.NINE], [23, RANKS.JACK]])
+    {
+        const controller = createController();
+        controller.start();
+        const { batch, revealedCard, outcome } = controller.cut(cutCount);
+        assert.equal(revealedCard.rank, rank);
+        assert.deepEqual(batch.events[0], { kind: "deckCut", playerId: 0, count: 24, cutCount, outcome, revealedCard });
+    }
+});
+
+test("Automation publishes the bot's chosen cut", () => {
+    const controller = createGameController({ playerCount: 4, opponents: ["aries", "taurus", "gemini"] }, { game: () => 0, bots: () => .5 }, () => ({ kind: "cut", count: 12 }));
+    controller.start();
+    const before = controller.getObservation();
+    assert.equal(before.currentPlayerId, 1);
+    const { batch } = runAutomaticAction(controller, "cut");
+    const event = batch.events[0];
+    assert.equal(event.kind, "deckCut");
+    assert.equal(event.playerId, before.currentPlayerId);
+    assert.equal(event.cutCount, 12);
+});
+
+test("Rejected cuts preserve the observation and event cursor", () => {
+    const controller = createController();
+    controller.start();
+    const before = controller.getObservation();
+    const sequence = controller.getEventCursor();
+    for (const count of [0, 24, 1.5, NaN])
+        assert.throws(() => controller.cut(count));
+
+    assert.deepEqual(controller.getObservation(), before);
+    assert.equal(controller.getEventCursor(), sequence);
+});
+
+test("Three nines rotate the dealer and shuffle with penalties disabled", () => {
+    const controller = createGameController({ playerCount: 3, opponents: ["aries", "taurus"], rules: { enablePenalties: false } }, { game: () => .99 });
+    controller.start();
+    const before = controller.getObservation();
+    for (let attempt = 1; attempt < 3; attempt++)
+    {
+        const { observation, batch } = controller.cut(6);
+        assert.equal(observation.cutting.nineCount, attempt);
+        assert.equal(batch.dealAttempt, before.dealAttempt);
+        assert.deepEqual(batch.events.map(event => event.kind), ["deckCut", "deckShuffled"]);
+    }
+
+    const { observation, batch } = controller.cut(6);
+    assert.equal(observation.dealerId, 0);
+    assert.deepEqual(batch.events[0].dealerChange, { dealerId: 0, jackCount: 0, nineCount: 3, penalty: null });
+    assert.deepEqual(batch.events.map(event => event.kind), ["deckCut", "dealAttemptStarted", "deckShuffled"]);
+    assert.deepEqual(observation.players.map(player => player.totalPoints), before.players.map(player => player.totalPoints));
 });
 
 test("Browser controller rejects repeated dealing", () => {
@@ -495,7 +575,9 @@ test("A justified bid survives a challenge", () => {
     const controller = createBiddingController();
 
     controller.bidBot();
-    controller.challenge(true);
+    const cursor = controller.getEventCursor();
+    assert.equal(controller.challenge(true), undefined);
+    assert.equal(controller.getEventCursor(), cursor);
 
     const observation = controller.getObservation();
 
@@ -504,6 +586,43 @@ test("A justified bid survives a challenge", () => {
     assert.equal(observation.lastChallenge.amount, 105);
     assert.equal(observation.challengePlayerId, null);
 });
+
+for (const computer of [false, true]) {
+    test(`A confirmed bluff publishes a shuffle after a ${computer ? "computer" : "human"} challenge`, () => {
+        const strategy = (observation, profile, stage) => stage === "challenge" && computer && observation.bidding.currentBid === 125
+            ? { kind: "challengeBid" }
+            : raisingStrategy(observation, profile, stage);
+        const controller = createBiddingController(strategy);
+        for (let amount = 105; amount <= 125; amount += 5)
+        {
+            const beforeBid = controller.getObservation();
+            if (beforeBid.currentPlayerId === 0)
+                controller.raise(amount);
+            else
+                controller.bidBot();
+
+            if (amount < 125)
+            {
+                if (controller.getObservation().challengePlayerId === 0)
+                    controller.challenge(false);
+                while (controller.getObservation().challengePlayerId !== null)
+                    controller.challengeBot();
+            }
+        }
+
+        const before = controller.getObservation();
+        assert.equal(before.challengePlayerId, 0);
+        if (computer)
+            controller.challenge(false);
+
+        const { batch, observation } = computer ? runAutomaticAction(controller, "challenge") : controller.challenge(true);
+        assert.equal(observation.lastChallenge.confirmed, true);
+        assert.deepEqual(batch.events, [
+            { kind: "dealAttemptStarted", previousDealAttempt: before.dealAttempt, dealAttempt: observation.dealAttempt },
+            { kind: "deckShuffled", dealerId: observation.dealerId, count: 24 }
+        ]);
+    });
+}
 
 test("A new bid opens another challenge window", () => {
     const controller = createBiddingController();
@@ -672,10 +791,11 @@ test("Human can select the second talon", () => {
 test("A missing choice cannot silently take the first of two talons", () => {
     const controller = createExchangeController(2);
     const before = controller.getObservation();
+    const cursor = controller.getEventCursor();
     assert.deepEqual(before.actions.talonChoices, [0, 1]);
     assert.throws(() => controller.take(), /talon/i);
     assert.deepEqual(controller.getObservation(), before);
-    assert.equal(controller.getEventCursor(), 0);
+    assert.equal(controller.getEventCursor(), cursor);
     controller.take(1);
     assert.equal(controller.getObservation().selectedTalonIndex, 1);
 });
@@ -1283,7 +1403,9 @@ test("Confirmed batches reach the screen once and resume from the current cursor
 
     const delivered = [];
     const consume = batch => delivered.push(batch);
-    const deliver = createGameEventDelivery(controller.sessionId, controller.getEventCursor());
+    const initialCursor = controller.getEventCursor();
+    const foreignCursor = anotherGame.getEventCursor();
+    const deliver = createGameEventDelivery(controller.sessionId, initialCursor);
     const foreign = anotherGame.play(anotherGame.getObservation().actions.legalMoves[0]).batch;
     assert.notEqual(foreign.sessionId, controller.sessionId);
     deliver(foreign, consume);
@@ -1296,20 +1418,20 @@ test("Confirmed batches reach the screen once and resume from the current cursor
     deliver(first.batch, consume);
     deliver(second.batch, consume);
     assert.deepEqual(delivered, [first.batch, second.batch]);
-    assert.equal(first.batch.sequence, 1);
-    assert.equal(second.batch.sequence, 2);
-    assert.equal(anotherGame.getEventCursor(), 1);
+    assert.equal(first.batch.sequence, initialCursor + 1);
+    assert.equal(second.batch.sequence, initialCursor + 2);
+    assert.equal(anotherGame.getEventCursor(), foreignCursor + 1);
 
     const resumedObservation = controller.getObservation();
     const resumeCursor = controller.getEventCursor();
     assert.deepEqual(controller.getObservation(), resumedObservation);
-    assert.equal(resumeCursor, 2);
+    assert.equal(resumeCursor, initialCursor + 2);
     const resumedDelivery = createGameEventDelivery(controller.sessionId, resumeCursor);
     resumedDelivery(second.batch, consume);
     assert.equal(delivered.length, 2);
 
     const third = runAutomaticAction(controller, "play");
-    assert.equal(third.batch.sequence, 3);
+    assert.equal(third.batch.sequence, resumeCursor + 1);
     resumedDelivery(third.batch);
     resumedDelivery(third.batch, consume);
     assert.equal(delivered.length, 2);
@@ -1329,13 +1451,14 @@ test("Confirmed batches reach the screen once and resume from the current cursor
         : runAutomaticAction(controller, "play");
     resumedDelivery(fifth.batch, consume);
     assert.deepEqual(delivered, [first.batch, second.batch, fifth.batch]);
-    assert.equal(fifth.batch.sequence, 5);
+    assert.equal(fifth.batch.sequence, resumeCursor + 3);
 });
 
 test("A rejected asynchronous effect cannot replay a batch or block the next one", async () => {
     const controller = createPlayingController();
     controller.reviewResignation(false);
-    const deliver = createGameEventDelivery(controller.sessionId, controller.getEventCursor());
+    const cursor = controller.getEventCursor();
+    const deliver = createGameEventDelivery(controller.sessionId, cursor);
     const first = controller.play(controller.getObservation().actions.legalMoves[0]);
     const delivered = [];
     deliver(first.batch, async batch => {
@@ -1346,7 +1469,7 @@ test("A rejected asynchronous effect cannot replay a batch or block the next one
     const second = runAutomaticAction(controller, "play");
     deliver(second.batch, batch => delivered.push(batch.sequence));
     await new Promise(resolve => setImmediate(resolve));
-    assert.deepEqual(delivered, [1, 2]);
+    assert.deepEqual(delivered, [cursor + 1, cursor + 2]);
 });
 
 test("A talon redeal reports a new deal attempt in the same round", () => {
@@ -1355,16 +1478,62 @@ test("A talon redeal reports a new deal attempt in the same round", () => {
     controller.take(0);
     const before = controller.getObservation();
     assert.equal(getCardsPoints(before.visibleTalon), 3);
+    const cursor = controller.getEventCursor();
 
     const { batch, observation } = controller.redealTalon();
     assert.equal(batch.sessionId, controller.sessionId);
-    assert.equal(batch.sequence, 1);
+    assert.equal(batch.sequence, cursor + 1);
     assert.equal(batch.roundNumber, before.roundNumber);
     assert.equal(batch.dealAttempt, before.dealAttempt + 1);
     assert.equal(observation.phase, GAME_PHASES.CUTTING);
     assert.deepEqual(observation.visibleTalon, []);
-    assert.deepEqual(batch.events, [{ kind: "dealAttemptStarted", previousDealAttempt: before.dealAttempt, dealAttempt: observation.dealAttempt }]);
+    assert.deepEqual(batch.events, [
+        { kind: "dealAttemptStarted", previousDealAttempt: before.dealAttempt, dealAttempt: observation.dealAttempt },
+        { kind: "deckShuffled", dealerId: observation.dealerId, count: 24 }
+    ]);
 });
+
+test("A computer talon redeal publishes the replacement shuffle", () => {
+    const samples = [0, ...Array(23).fill(.99), .99, .5, .99];
+    const strategy = (observation, profile, stage) => stage === "turn" && observation.actions.canRequestTalonRedeal
+        ? { kind: "requestTalonRedeal" }
+        : exchangeStrategy(observation, profile, stage);
+    const controller = createExchangeController(2, strategy, { allowRedeal: true }, () => samples.shift() ?? .99);
+    assert.equal(runAutomaticAction(controller, "exchange"), undefined);
+    const before = controller.getObservation();
+    const { batch, observation } = runAutomaticAction(controller, "exchange");
+    assert.deepEqual(batch.events, [
+        { kind: "dealAttemptStarted", previousDealAttempt: before.dealAttempt, dealAttempt: observation.dealAttempt },
+        { kind: "deckShuffled", dealerId: observation.dealerId, count: 24 }
+    ]);
+});
+
+for (const playerId of [0, 1]) {
+    test(`A hand redeal by player ${playerId} publishes the replacement shuffle`, () => {
+        const game = randomForOpeningHand(Object.values(SUITS).map(suit => ({ suit, rank: RANKS.NINE })), playerId);
+        const strategy = (observation, profile, stage) => stage === "handReview"
+            ? { kind: "requestRedeal" }
+            : exchangeStrategy(observation, profile, stage);
+        const controller = createGameController({ playerCount: 2, opponents: ["aries"], rules: { allowRedeal: true } }, { game, bots: () => .5 }, strategy);
+        controller.start();
+        if (playerId === 0)
+            controller.cut(1);
+        else
+            runAutomaticAction(controller, "cut");
+        controller.deal();
+        if (playerId === 1)
+            controller.reviewHand(false);
+
+        const before = controller.getObservation();
+        assert.equal(before.handReviewPlayerId, playerId);
+        const { batch, observation } = playerId === 0 ? controller.reviewHand(true) : runAutomaticAction(controller, "handReview");
+        assert.equal(observation.phase, GAME_PHASES.CUTTING);
+        assert.deepEqual(batch.events, [
+            { kind: "dealAttemptStarted", previousDealAttempt: before.dealAttempt, dealAttempt: observation.dealAttempt },
+            { kind: "deckShuffled", dealerId: observation.dealerId, count: 24 }
+        ]);
+    });
+}
 
 test("Trick initiative transfers from the contractor to the trick winner", () => {
     const controller = createPlayingController(2, { enablePenalties: true, enableDangerZone: false });
@@ -1458,7 +1627,8 @@ test("DangerZone penalizes an illegal card play", () => {
     assert.equal(batch.roundNumber, before.roundNumber);
     assert.deepEqual(batch.events, [
         { kind: "dangerZonePenalty", dealAttempt: before.dealAttempt, playerId: 0, points: 100 },
-        { kind: "dealAttemptStarted", previousDealAttempt: before.dealAttempt, dealAttempt: after.dealAttempt }
+        { kind: "dealAttemptStarted", previousDealAttempt: before.dealAttempt, dealAttempt: after.dealAttempt },
+        { kind: "deckShuffled", dealerId: after.dealerId, count: 24 }
     ]);
     assert.ok(getTablePlayers(after, controller.getBotId).every(player => !player.hasInitiative));
     assert.ok(after.players.every(player => player.handSize === 0));
@@ -1865,13 +2035,17 @@ test("Next round preserves the accumulated score", () => {
 
     const before = controller.getObservation();
 
-    controller.start();
+    const { batch } = controller.start();
 
     const after = controller.getObservation();
 
     assert.equal(after.phase, GAME_PHASES.CUTTING);
     assert.equal(after.roundNumber, before.roundNumber + 1);
     assert.equal(after.dealerId, (before.dealerId + 1) % before.players.length);
+    assert.deepEqual(batch.events, [
+        { kind: "dealAttemptStarted", previousDealAttempt: before.dealAttempt, dealAttempt: after.dealAttempt },
+        { kind: "deckShuffled", dealerId: after.dealerId, count: 24 }
+    ]);
 
     assert.equal(after.roundResult, null);
     assert.equal(after.contract, null);

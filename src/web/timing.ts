@@ -13,6 +13,9 @@ export const CARD_REVIEW_UNITS = 2;
 export const CARD_COLLECTION_UNITS = 1;
 export const MARRIAGE_ANIMATION_UNITS = 2;
 export const TRUMP_ANIMATION_UNITS = 1;
+export const DECK_SHUFFLE_UNITS = 3;
+export const DECK_CUT_UNITS = 2;
+export const DECK_REVIEW_UNITS = 2;
 
 export function scaleDuration(milliseconds: number, speed: BotSpeed): number {
     return Math.round(milliseconds / SPEED_MULTIPLIERS[speed]);
@@ -25,4 +28,8 @@ export function getAnimationDuration(units: number, speed: BotSpeed = "normal"):
 export function getTrickAnimationUnits(hasRemainingTalon: boolean): number {
     const reviewAndCollect = CARD_REVIEW_UNITS + CARD_COLLECTION_UNITS;
     return CARD_PLAY_UNITS + reviewAndCollect * (hasRemainingTalon ? 2 : 1);
+}
+
+export function getDeckReviewDuration(dealerChanged: boolean, speed: BotSpeed): number {
+    return Math.max(getAnimationDuration(DECK_REVIEW_UNITS, speed), dealerChanged ? 2400 : 1400);
 }

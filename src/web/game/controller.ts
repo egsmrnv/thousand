@@ -5,7 +5,7 @@ import { createBotSession, createPlayerObservation } from "../../bots/index.ts";
 import type { BotStrategy } from "../../bots/index.ts";
 
 import type { GameConfiguration, GameRandomSources, GameController, TableObservation, GameUpdate, BidChallengeResult, CompletedRound } from "./types.ts";
-import type { GameEvent } from "./events.ts";
+import type { DeckCutEvent, GameEvent } from "./events.ts";
 
 // ##############
 // Random source.
@@ -207,6 +207,15 @@ export function createGameController(configuration: GameConfiguration, random: G
         return { kind: "dealAttemptStarted", previousDealAttempt, dealAttempt: game.dealAttempt };
     }
 
+    function completeShuffle(previousDealAttempt: number, preceding: readonly GameEvent[] = []): GameUpdate {
+        const events = [...preceding];
+        if (previousDealAttempt !== game.dealAttempt)
+            events.push(dealAttemptStarted(previousDealAttempt));
+
+        events.push({ kind: "deckShuffled", dealerId: game.dealerId, count: game.deck.length });
+        return completeWithEvents(events);
+    }
+
     function resetTrickState(): void {
         lastTrick = null;
         lastMarriage = null;
@@ -216,15 +225,31 @@ export function createGameController(configuration: GameConfiguration, random: G
     function copyCutOutcome({ outcome, dealerChange }: Omit<CutResult, "revealedCard">): Omit<CutResult, "revealedCard"> {
         return dealerChange === undefined ? { outcome } : {
             outcome,
-            dealerChange: { ...dealerChange, penalty: dealerChange.penalty === null ? null : { ...dealerChange.penalty } }
+            dealerChange: {
+                jackCount: dealerChange.jackCount,
+                nineCount: dealerChange.nineCount,
+                penalty: dealerChange.penalty === null ? null : { playerId: dealerChange.penalty.playerId, points: dealerChange.penalty.points }
+            }
         };
     }
 
-    function recordCut(result: CutResult): CutResult {
+    function recordCut(result: CutResult, playerId: number, cutCount: number, previousDealAttempt: number): CutResult & GameUpdate {
         lastCut = copyCutOutcome(result);
         lastChallenge = null;
         resetTrickState();
-        return result;
+
+        const { dealerChange } = copyCutOutcome(result);
+        const event: DeckCutEvent = {
+            kind: "deckCut",
+            playerId,
+            count: game.deck.length,
+            cutCount,
+            revealedCard: copyCard(result.revealedCard),
+            outcome: result.outcome,
+            ...(dealerChange === undefined ? {} : { dealerChange: { ...dealerChange, dealerId: game.dealerId } })
+        };
+        const update = result.outcome === 0 ? completeWithEvents([event]) : completeShuffle(previousDealAttempt, [event]);
+        return { ...copyCutOutcome(result), revealedCard: copyCard(result.revealedCard), ...update };
     }
 
     // ##############
@@ -232,14 +257,16 @@ export function createGameController(configuration: GameConfiguration, random: G
     // Начало раздачи.
     // ##############
 
-    function start(): void {
+    function start(): GameUpdate {
         if (lastTrick !== null)
             throw new Error("Completed trick is pending.");
 
+        const previousDealAttempt = game.dealAttempt;
         startRound(game);
 
         lastCut = null;
         resetTrickState();
+        return completeShuffle(previousDealAttempt);
     }
 
     // ##############
@@ -247,11 +274,12 @@ export function createGameController(configuration: GameConfiguration, random: G
     // Снятие колоды человеком.
     // ##############
 
-    function cut(count: number): CutResult {
+    function cut(count: number): CutResult & GameUpdate {
         if (game.phase !== GAME_PHASES.CUTTING || game.currentPlayerId !== humanPlayerId)
             throw new Error("Human player cannot cut.");
 
-        return recordCut(cutDeck(game, count));
+        const previousDealAttempt = game.dealAttempt;
+        return recordCut(cutDeck(game, count), humanPlayerId, count, previousDealAttempt);
     }
 
     // ##############
@@ -259,19 +287,23 @@ export function createGameController(configuration: GameConfiguration, random: G
     // Снятие колоды компьютером.
     // ##############
 
-    function cutBot(): CutResult {
+    function cutBot(): CutResult & GameUpdate {
         const playerId = game.currentPlayerId;
 
         if (game.phase !== GAME_PHASES.CUTTING || playerId === null || botSession.getBotId(playerId) === undefined)
             throw new Error("Computer player cannot cut.");
 
         const decision = botSession.decide(playerId, "turn");
+        if (decision.kind !== "cut")
+            throw new Error("Invalid bot cut decision.");
+
+        const previousDealAttempt = game.dealAttempt;
         const result = botSession.apply(playerId, decision, "turn");
 
         if (result.kind !== "cut")
             throw new Error("Invalid bot cut result.");
 
-        return recordCut(result.result);
+        return recordCut(result.result, playerId, decision.count, previousDealAttempt);
     }
 
     // ##############
@@ -317,7 +349,7 @@ export function createGameController(configuration: GameConfiguration, random: G
         {
             const previousDealAttempt = game.dealAttempt;
             requestRedeal(game, humanPlayerId);
-            return completeWithEvents([dealAttemptStarted(previousDealAttempt)]);
+            return completeShuffle(previousDealAttempt);
         }
 
         completeHandReview(humanPlayerId);
@@ -335,7 +367,7 @@ export function createGameController(configuration: GameConfiguration, random: G
         {
             const previousDealAttempt = game.dealAttempt;
             botSession.apply(playerId, decision, "handReview");
-            return completeWithEvents([dealAttemptStarted(previousDealAttempt)]);
+            return completeShuffle(previousDealAttempt);
         }
 
         if (decision.kind !== "skip")
@@ -403,7 +435,7 @@ export function createGameController(configuration: GameConfiguration, random: G
     // Операции оспаривания ставок.
     // ##############
 
-    function resolveChallenge(playerId: number, check: () => boolean): void {
+    function resolveChallenge(playerId: number, check: () => boolean): GameUpdate | void {
         const bidding = game.bidding;
 
         if (bidding === null || getChallengePlayerId() !== playerId)
@@ -412,6 +444,7 @@ export function createGameController(configuration: GameConfiguration, random: G
         const bidderId = bidding.highestBidderId;
         const amount = bidding.currentBid;
 
+        const previousDealAttempt = game.dealAttempt;
         const confirmed = check();
 
         // (!) Save only the public challenge result.
@@ -424,9 +457,11 @@ export function createGameController(configuration: GameConfiguration, random: G
         };
 
         challengeReviews.clear();
+        if (confirmed)
+            return completeShuffle(previousDealAttempt);
     }
 
-    function challenge(check: boolean): void {
+    function challenge(check: boolean): GameUpdate | void {
         if (typeof check !== "boolean")
             throw new TypeError("Invalid challenge option.");
 
@@ -439,10 +474,10 @@ export function createGameController(configuration: GameConfiguration, random: G
             return;
         }
 
-        resolveChallenge(humanPlayerId, () => challengeBid(game, humanPlayerId));
+        return resolveChallenge(humanPlayerId, () => challengeBid(game, humanPlayerId));
     }
 
-    function challengeBot(): void {
+    function challengeBot(): GameUpdate | void {
         const playerId = getChallengePlayerId();
 
         if (playerId === null || botSession.getBotId(playerId) === undefined)
@@ -459,7 +494,7 @@ export function createGameController(configuration: GameConfiguration, random: G
         if (decision.kind !== "challengeBid")
             throw new Error("Invalid computer challenge decision.");
 
-        resolveChallenge(playerId, () => {
+        return resolveChallenge(playerId, () => {
             const result = botSession.apply(playerId, decision, "challenge");
 
             if (result.kind !== "challenge")
@@ -484,7 +519,7 @@ export function createGameController(configuration: GameConfiguration, random: G
     function redealTalon(): GameUpdate {
         const previousDealAttempt = game.dealAttempt;
         requestTalonRedeal(game, humanPlayerId);
-        return completeWithEvents([dealAttemptStarted(previousDealAttempt)]);
+        return completeShuffle(previousDealAttempt);
     }
 
     function exchange(transfers: readonly CardTransfer[]): void {
@@ -505,7 +540,7 @@ export function createGameController(configuration: GameConfiguration, random: G
         const previousDealAttempt = game.dealAttempt;
         botSession.apply(playerId, decision, "turn");
         if (decision.kind === "requestTalonRedeal")
-            return completeWithEvents([dealAttemptStarted(previousDealAttempt)]);
+            return completeShuffle(previousDealAttempt);
     }
 
     // ##############
@@ -589,9 +624,8 @@ export function createGameController(configuration: GameConfiguration, random: G
         lastPlayPenalized = result.outcome === 1;
 
         if (result.outcome === 1)
-            return completeWithEvents([
-                { kind: "dangerZonePenalty", dealAttempt: previousDealAttempt, playerId: result.penalty.playerId, points: result.penalty.points },
-                dealAttemptStarted(previousDealAttempt)
+            return completeShuffle(previousDealAttempt, [
+                { kind: "dangerZonePenalty", dealAttempt: previousDealAttempt, playerId: result.penalty.playerId, points: result.penalty.points }
             ]);
 
         const { playerId, card } = result.played;

@@ -1011,6 +1011,16 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     width: clamp(20px, min(15vw, 13dvh, 42cqb), 105px);
 }
 
+.card-play-effects {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+}
+
+.card-play-effect { position: absolute; transform-origin: top left; }
+.trick-cards [data-card-play-hidden] { opacity: 0; }
+
 /* ############## */
 /* Compact table layout. */
 /* Компактная раскладка стола. */
@@ -1276,7 +1286,7 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 /* Завершённая взятка. */
 /* ############## */
 
-.trick-card[data-winner="true"] .playing-card {
+:is(.trick-card, .card-play-effect)[data-winner="true"] .playing-card {
     outline: 2px solid var(--highlight);
     outline-offset: 3px;
 

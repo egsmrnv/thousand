@@ -5,6 +5,7 @@ import { GAME_PHASES, MIN_TALON_POINTS, getCardId, getCardsPoints, getHandRedeal
 import type { Card, CardTransfer } from "thousand-game";
 
 import { GameTable } from "../GameTable.tsx";
+import { useCardPlayAnimation } from "../animations/useCardPlayAnimation.ts";
 import { useGame } from "../game/useGame.ts";
 import { getAutomaticPlayerId } from "../game/automation.ts";
 
@@ -63,12 +64,14 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     const { preferences: { gameplay, accessibility } } = usePreferences();
     const [historyOpen, setHistoryOpen] = useState(false);
     const [preferencesOpen, setPreferencesOpen] = useState(false);
-    const game = useGame(controller, gameplay.botSpeed, historyOpen || preferencesOpen);
+    const tableRef = useRef<HTMLElement>(null);
+    const paused = historyOpen || preferencesOpen;
+    const { capturePlay, showPlay, cancelPlay } = useCardPlayAnimation(tableRef, controller.sessionId, controller.humanPlayerId, paused);
+    const game = useGame(controller, gameplay.botSpeed, paused, capturePlay);
     const { observation, error, automaticAction } = game;
     const [cutCount, setCutCount] = useState(12);
     const [selection, setSelection] = useState<CardSelection | null>(null);
     const [exchangeDraft, setExchangeDraft] = useState(EMPTY_TRANSFERS);
-    const tableRef = useRef<HTMLElement>(null);
     const resultsRef = useRef<HTMLHeadingElement>(null);
 
     const handInteraction = getHandInteraction(observation);
@@ -125,6 +128,13 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
             ?? table?.querySelector<HTMLElement>(".center-actions button:not(:disabled), .next-round-button");
         (action ?? table)?.focus({ preventScroll: true });
     }, [observation, handInteraction.canPlay, isExchanging, exchangeDraft, historyOpen, preferencesOpen]);
+
+    useLayoutEffect(() => {
+        if (error === null)
+            showPlay(observation.dealAttempt);
+        else
+            cancelPlay();
+    }, [observation, error, showPlay, cancelPlay]);
 
     // ##############
     // Automatic action presentation.

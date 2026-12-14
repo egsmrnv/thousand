@@ -347,7 +347,7 @@ async function checkGameGuide() {
 }
 
 async function openSession({count, width, height, language, touch = false, danger, bluff = false, penalties = true, bananas, style, theme, speed}) {
-    const ctx = await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch});
+    const ctx = await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,reducedMotion:"no-preference"});
     await ctx.addInitScript(({language, style, theme, speed, count}) => {
         if (localStorage.getItem("thousand.table.design") === null)
             localStorage.setItem("thousand.table.design",JSON.stringify({language,style,theme,botSpeed:speed}));
@@ -355,6 +355,22 @@ async function openSession({count, width, height, language, touch = false, dange
         const next = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0);
         Math.random = () => next() / 2 ** 32;
         Object.defineProperty(Crypto.prototype, "getRandomValues", { value(array) { for(let i=0;i<array.length;i++) array[i]=next(); return array; } });
+        const animate = Element.prototype.animate;
+        const cardPlay = { plays: [], holdHuman: false };
+        window.cardPlayCheck = cardPlay;
+        Element.prototype.animate = function (...args) {
+            const animation = animate.apply(this, args);
+            if (this.classList.contains("card-play-effect")) {
+                const playerId = this.dataset.playerId;
+                cardPlay.plays.push({ playerId, completed: document.querySelector('.trick-card[data-winner="true"]') !== null });
+                if (cardPlay.holdHuman && playerId === "0") {
+                    cardPlay.holdHuman = false;
+                    animation.pause();
+                    animation.currentTime = 0;
+                }
+            }
+            return animation;
+        };
     }, {language, style, theme, speed, count});
     const page = await ctx.newPage();
     const errors = [];
@@ -573,6 +589,8 @@ async function run(config) {
         let checkedExchange = false;
         let checkedMarriage = false;
         let observedCardAction = false;
+        let checkedReducedPlay = false;
+        const humanEffects = () => page.evaluate(() => window.cardPlayCheck.plays.filter(play => play.playerId === "0").length);
         let preferencesVerified = false;
         let checkedPause = false;
         let checkedMarriageHighlight = false;
@@ -727,6 +745,7 @@ async function run(config) {
                     checkedTrickCard = true;
                 }
                 if (!observedCardAction) {
+                    const effectsBefore = await humanEffects();
                     assert.equal(await page.locator(".hand-slot:focus").count(),0);
                     await page.locator(".round-history-trigger").focus();
                     await page.keyboard.press("ArrowUp");
@@ -760,6 +779,9 @@ async function run(config) {
                     await page.screenshot({path:`${root}/play-${count}-${width}.png`});
                     await page.keyboard.press("Escape");
                     assert.equal(await button.count(),0);
+                    assert.equal(await humanEffects(), effectsBefore);
+                    if (mode === "full" && count === 2)
+                        await page.evaluate(() => { window.cardPlayCheck.holdHuman = true; });
                     if (touch) {
                         await focusCard.tap();
                         assert(await button.isVisible());
@@ -777,12 +799,30 @@ async function run(config) {
                         await page.keyboard.up("Enter");
                     }
                     assert.equal(await page.locator(".hand-slot[aria-pressed=true]").count(),0);
+                    if (!config.danger || config.penalties === false)
+                        assert.equal(await humanEffects(), effectsBefore + 1);
+                    if (mode === "full" && count === 2) {
+                        await confirmKeyboardExit(page,true);
+                        assert.equal(await page.locator(".card-play-effect, [data-card-play-hidden]").count(),0);
+                        await press(page.getByRole("button",{name:/^(Продолжить партию|Continue game)$/}));
+                        assert.equal(await humanEffects(),effectsBefore + 1);
+                        assert.equal(await page.locator('.card-play-effect[data-player-id="0"], .trick-card[data-player-id="0"] [data-card-play-hidden]').count(),0);
+                    }
                     observedCardAction=true;
                 } else {
+                    const checkReduced = !checkedReducedPlay && (!config.danger || config.penalties === false);
+                    const effectsBefore = checkReduced ? await humanEffects() : 0;
+                    if (checkReduced) await page.emulateMedia({reducedMotion:"reduce"});
                     await press(focusCard,"ArrowUp");
                     const marriage=page.getByRole("button",{name:/^(Declare marriage|Объявить марьяж)$/});
                     if (await marriage.count()) assert.equal(await marriage.locator("kbd").textContent(),"(M)");
                     await page.keyboard.press(await marriage.count() ? "m" : "Enter");
+                    if (checkReduced) {
+                        assert.equal(await humanEffects(),effectsBefore);
+                        assert.equal(await page.locator(".card-play-effect, [data-card-play-hidden]").count(),0);
+                        await page.emulateMedia({reducedMotion:"no-preference"});
+                        checkedReducedPlay = true;
+                    }
                 }
                 actions++;
                 continue;
@@ -1019,6 +1059,10 @@ async function run(config) {
         assert(preferencesVerified);
         assert(checkedPause);
         if (mode === "full") {
+            const plays = await page.evaluate(() => window.cardPlayCheck.plays);
+            assert(plays.some(play => play.playerId !== "0"));
+            assert(plays.some(play => play.completed));
+            assert(checkedReducedPlay);
             if (allowMarriageHighlights) assert(checkedMarriageHighlight);
             assert(finished);
             assert(checkedTrickCard);

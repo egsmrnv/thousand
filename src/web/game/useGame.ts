@@ -73,6 +73,10 @@ export function useGame(controller: GameController, botSpeed: BotSpeed = "normal
         {
             const next = update?.observation ?? controller.getObservation();
             observationRef.current = next;
+            // (!) Capture presentation origins before React can replace the old DOM.
+            // (!) Считываем исходные позиции до того, как React обновит DOM.
+            if (update !== undefined)
+                deliverEvents(update.batch, consumer.current);
             setObservation(next);
             setError(failure);
         }
@@ -81,9 +85,6 @@ export function useGame(controller: GameController, botSpeed: BotSpeed = "normal
             setError(cause instanceof Error ? cause.message : String(cause));
             return;
         }
-
-        if (update !== undefined)
-            deliverEvents(update.batch, consumer.current);
     }, [controller, deliverEvents]);
 
     // ##############

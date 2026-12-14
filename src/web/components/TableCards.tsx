@@ -70,7 +70,7 @@ export function TableCards({ observation, players, style, compact }: TableCardsP
                 {displayedTrick.length > 0 && (
                     <section className="trick-cards" aria-label={lastTrick === null ? t("currentTrick") : t("completedTrick")}>
                         {displayedTrick.map(play => (
-                            <div className="trick-card" key={getCardId(play.card)} data-winner={lastTrick?.winnerId === play.playerId}>
+                            <div className="trick-card" key={getCardId(play.card)} data-player-id={play.playerId} data-card-id={getCardId(play.card)} data-winner={lastTrick?.winnerId === play.playerId}>
                                 <PlayingCard {...toCardFace(play.card, language)} style={style} compact={compact}/>
                                 <span className="card-group-label">{players.find(player => player.playerId === play.playerId)?.name}</span>
                             </div>

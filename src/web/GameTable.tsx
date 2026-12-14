@@ -99,6 +99,7 @@ export function GameTable({ observation, players, tableRef, handInteraction, act
                     {exchange?.guide}
                 </div>
                 <PlayerHand cards={observation.hand} style={appearance.style} compact={cardLayout === "compact"} highlightMarriages={gameplay.highlightMarriages && handInteraction.allowMarriageHighlights} actionCardId={actionCardId} legalCardIds={handInteraction.legalCardIds} canPlay={handInteraction.canPlay} assignedRecipients={assignedRecipients} talonCardIds={talonCardIds} onSelect={onSelectCard} onSelectAssigned={exchange?.onSelectAssigned} onConfirm={onConfirmCard} onTransfer={exchange?.onRandom}>{cardActions}</PlayerHand>
+                <div className="card-play-effects" aria-hidden="true"/>
             </div>)}
             {decision !== null && (
                 <ModalDialog key={decision.kind} id="game-decision" className="decision-modal" title={decision.title} allowTablePreview={decision.allowTablePreview} open>

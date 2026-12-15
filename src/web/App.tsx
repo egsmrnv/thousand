@@ -98,8 +98,26 @@ export function App(): ReactElement {
     // ##############
 
     useEffect(() => {
+        const title = translate(language, "pageTitle");
+        const description = translate(language, "pageDescription");
+        const imageAlt = translate(language, "pageImageAlt");
+        const [locale, alternateLocale] = language === "ru" ? ["ru_RU", "en_US"] : ["en_US", "ru_RU"];
+        const metadata = {
+            "meta[name='description']": description,
+            "meta[property='og:title']": title,
+            "meta[property='og:description']": description,
+            "meta[property='og:image:alt']": imageAlt,
+            "meta[property='og:locale']": locale,
+            "meta[property='og:locale:alternate']": alternateLocale,
+            "meta[name='twitter:title']": title,
+            "meta[name='twitter:description']": description,
+            "meta[name='twitter:image:alt']": imageAlt
+        };
+
         document.documentElement.lang = language;
-        document.title = translate(language, "pageTitle");
+        document.title = title;
+        for (const [selector, content] of Object.entries(metadata))
+            document.head.querySelector(selector)?.setAttribute("content", content);
     }, [language]);
 
     useLayoutEffect(() => {

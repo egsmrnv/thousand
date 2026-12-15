@@ -351,6 +351,62 @@ async function checkPreferences() {
     console.log("Preferences, keyboard guide and storage fallback OK");
 }
 
+async function checkDocumentMetadata(page, language) {
+    const ru = language === "ru";
+    const title = ru ? "Thousand — Карточная игра «Тысяча»" : "Thousand — Classic Card Game";
+    const description = ru
+        ? "Играйте в Тысячу онлайн с компьютерными соперниками. Настраивайте правила, изучайте стратегии и играйте в классическую карточную игру прямо в браузере."
+        : "Play Thousand against computer opponents, customize game rules, explore strategies and enjoy the classic card game in your browser.";
+    const imageAlt = ru ? "Три игральные карты внахлёст" : "Three overlapping playing cards";
+    const metadata = {
+        "meta[name='description']": description,
+        "meta[property='og:title']": title,
+        "meta[property='og:description']": description,
+        "meta[property='og:image:alt']": imageAlt,
+        "meta[property='og:locale']": ru ? "ru_RU" : "en_US",
+        "meta[property='og:locale:alternate']": ru ? "en_US" : "ru_RU",
+        "meta[name='twitter:title']": title,
+        "meta[name='twitter:description']": description,
+        "meta[name='twitter:image:alt']": imageAlt
+    };
+
+    await page.locator(`html[lang="${language}"]`).waitFor({ state: "attached" });
+    assert.equal(await page.title(), title);
+    for (const [selector, content] of Object.entries(metadata))
+        assert.equal(await page.locator(selector).getAttribute("content"), content, selector);
+}
+
+async function checkStaticMetadata() {
+    const page = await browser.newPage({ javaScriptEnabled: false });
+    try {
+        await page.goto(base);
+        await checkDocumentMetadata(page, "en");
+        assert.equal(await page.locator("meta[name='author']").getAttribute("content"), "Egor Smirnov (egsmrnv)");
+        assert.equal(await page.locator("meta[name='theme-color']").getAttribute("content"), "#155f50");
+        assert.equal(await page.locator("meta[property='og:type']").getAttribute("content"), "website");
+        assert.equal(await page.locator("meta[property='og:site_name']").getAttribute("content"), "Thousand");
+        assert.equal(await page.locator("meta[name='twitter:card']").getAttribute("content"), "summary");
+
+        const image = await page.locator("meta[property='og:image']").getAttribute("content");
+        const imageUrl = new URL(image, page.url()).href;
+        for (const rel of ["icon", "apple-touch-icon"]) {
+            const href = await page.locator(`link[rel="${rel}"]`).getAttribute("href");
+            assert.equal(new URL(href, page.url()).href, imageUrl);
+        }
+        const twitterImage = await page.locator("meta[name='twitter:image']").getAttribute("content");
+        assert.equal(new URL(twitterImage, page.url()).href, imageUrl);
+        const response = await page.request.get(imageUrl);
+        assert(response.ok());
+        assert.match(response.headers()["content-type"], /^image\/png/);
+        const png = await response.body();
+        assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+        assert.equal(await page.locator("meta[property='og:image:width']").getAttribute("content"), String(png.readUInt32BE(16)));
+        assert.equal(await page.locator("meta[property='og:image:height']").getAttribute("content"), String(png.readUInt32BE(20)));
+    } finally {
+        await page.close();
+    }
+}
+
 async function checkGameGuide() {
     const page = await browser.newPage({ viewport: { width: 320, height: 680 }, hasTouch: true });
     const guide = page.locator(".game-guide");
@@ -381,6 +437,7 @@ async function checkGameGuide() {
             const previous = footer.getByRole("button", { name: ru ? "Предыдущая глава" : "Previous chapter" });
             const next = footer.getByRole("button", { name: ru ? "Следующая глава" : "Next chapter" });
             await page.locator(".menu-language select").selectOption(language);
+            await checkDocumentMetadata(page, language);
             await press(page.getByRole("button", { name: ru ? "Правила игры" : "Game rules", exact: true }));
             await guide.waitFor();
             assert.equal(await guide.locator("h2").count(), 16);
@@ -1766,6 +1823,7 @@ try {
         for (const table of tables)
             await run({ ...table, reducedMotion: mode === "motion" ? (table.count === 3 ? "all" : "game") : "off" });
     } else {
+        await checkStaticMetadata();
         await checkPreferences();
         await checkGameGuide();
         await run({count:4,width:320,height:600,language:"ru",speed:"slow",theme:"light",style:"mixed",layout:"compact-table",danger:true,bananas:true,touch:true});

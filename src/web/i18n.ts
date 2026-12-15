@@ -44,7 +44,12 @@ export const MESSAGES = {
     contractTargetReached: { ru: "✓ Набрано", en: "✓ Target reached" },
     result: { ru: "Результат", en: "Result" },
     gameTable: { ru: "Игровой стол", en: "Game table" },
-    pageTitle: { ru: "Игровой стол · Thousand", en: "Game table · Thousand" },
+    pageTitle: { ru: "Thousand — Карточная игра «Тысяча»", en: "Thousand — Classic Card Game" },
+    pageDescription: {
+        ru: "Играйте в Тысячу онлайн с компьютерными соперниками. Настраивайте правила, изучайте стратегии и играйте в классическую карточную игру прямо в браузере.",
+        en: "Play Thousand against computer opponents, customize game rules, explore strategies and enjoy the classic card game in your browser."
+    },
+    pageImageAlt: { ru: "Три игральные карты внахлёст", en: "Three overlapping playing cards" },
 
     // Menu. / Меню.
 

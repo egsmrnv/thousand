@@ -491,6 +491,7 @@ async function checkGameGuide() {
             assert(await guide.locator("#guide-barrel:focus").isVisible());
             assert.equal(await chapterCount.textContent(), "15 / 16");
             const exchange = guide.locator("section:has(> #guide-exchange)");
+            await checkGameIcon(exchange.locator("#guide-exchange .icon"), "gameDealer");
             assert.equal(await exchange.locator("#guide-exchange .guide-gold").textContent(), ru ? "Прикуп" : "talon");
             assert.equal(await exchange.locator(":scope > p .guide-gold").textContent(), ru ? "прикуп" : "talon");
             const bananas = guide.locator(".guide-rule").filter({ hasText: ru ? "Бананы 🍌" : "Bananas 🍌" });
@@ -1579,7 +1580,7 @@ async function run(config) {
                             return bounds.top >= area.top - 1 && bounds.bottom <= area.bottom + 1 && bounds.right <= area.right + 1;
                         });
                     })));
-                    assert.match(await talon.locator(".hand-talon .icon use").first().getAttribute("href"), /\/assets\/tabler\.svg#outline-cards$/);
+                    await checkGameIcon(talon.locator(".hand-talon .icon").first(), "gameDealer");
                     assert.deepEqual(added,marked);
                     assert.equal(await exchange.locator(".talon-cards .playing-card, [data-selected-talon]").count(),0);
                     if (await redeal.count()) {

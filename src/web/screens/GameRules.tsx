@@ -335,7 +335,7 @@ export function GameRules({ onBack }: { readonly onBack: () => void }): ReactEle
                 <p>{t("guideLimit", { bonus: hearts, limit: 120 + hearts })}</p>
                 <RuleNote rule="allowBidBluff">{t("guideBluff")}</RuleNote>
             </Chapter>
-            <Chapter id="exchange" icon="cards">
+            <Chapter id="exchange" icon="gameDealer">
                 <p>{renderGuideText(t(count === 2 ? "guidePassTwo" : "guidePassThree"))}</p>
                 <Exchange count={count}/>
                 <RuleNote rule="alwaysRevealTalon">{t("guideReveal")}</RuleNote>

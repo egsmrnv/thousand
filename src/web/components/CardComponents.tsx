@@ -215,7 +215,7 @@ export function PlayerHand({ cards, style, compact, highlightMarriages, actionCa
                                 {recipient !== undefined ? (<span className="hand-assignment" aria-hidden="true">{recipient.symbol} {recipient.name}</span>) : (isTalon || isMarriage) && (
                                     <span className="hand-card-indicators" aria-hidden="true">
                                         {isMarriage && (<MarriageBadge label={t("marriage")}/>)}
-                                        {isTalon && (<span className="hand-talon"><Icon name="cards"/><span>{t("talon")}</span></span>)}
+                                        {isTalon && (<span className="hand-talon"><Icon name="gameDealer"/><span>{t("talon")}</span></span>)}
                                     </span>
                                 )}
                             </button>

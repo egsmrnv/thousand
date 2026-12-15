@@ -92,8 +92,6 @@ export function PlayerSeat({ player, activity, awaitingCard, onReceiveCard, onUn
                         {!player.isActive && (<span>{t("inactivePlayer")}</span>)}
                         {player.isCurrent && (<span>{t("turn")}</span>)}
                         {player.isWinner && (<span>{t("winner")}</span>)}
-                        {player.isHighestBidder && (<span>{t("leadingBidder")}</span>)}
-                        {player.hasPassed && (<span>{t("pass")}</span>)}
                     </div>
                     {onReceiveCard && (<button type="button" className="seat-transfer-target" aria-label={t("transferCardTo", { name: player.name })} onClick={onReceiveCard}/>)}
                     <SeatBid player={player}/>

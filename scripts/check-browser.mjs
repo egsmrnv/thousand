@@ -1043,20 +1043,38 @@ async function run(config) {
                     currentBid: document.querySelector('.bidding-controls[data-compact="true"] .bidding-summary strong')?.textContent,
                     bids: overlays.map(overlay => {
                         const seat = overlay.closest(".player-seat");
+                        const status = seat.querySelector(".seat-status");
+                        const opacity = selector => Number(getComputedStyle(seat.querySelector(selector)).opacity);
                         return {
                             value: overlay.textContent,
                             tone: overlay.firstElementChild.dataset.tone,
                             active: seat.dataset.active === "true",
                             passed: seat.dataset.passed === "true",
-                            pointerEvents: getComputedStyle(overlay).pointerEvents
+                            pointerEvents: getComputedStyle(overlay).pointerEvents,
+                            overlayBackground: getComputedStyle(overlay).backgroundColor,
+                            identityOpacity: [opacity(".seat-avatar"), opacity(".seat-details > strong")],
+                            scoreOpacity: opacity(".seat-score"),
+                            roundOpacity: opacity(".seat-round"),
+                            status: status.textContent.trim(),
+                            statusDisplay: getComputedStyle(status).display,
+                            headingRow: getComputedStyle(seat.querySelector(".seat-heading")).gridRowStart
                         };
                     })
                 }));
                 assert.equal(bids.length, count === 4 ? 3 : count);
                 assert.deepEqual(bids.filter(bid => bid.tone === "leader").map(bid => bid.value), [currentBid]);
-                for (const { value, active, passed, pointerEvents } of bids) {
+                for (const { value, active, passed, pointerEvents, overlayBackground, identityOpacity, scoreOpacity, roundOpacity, status, statusDisplay, headingRow } of bids) {
                     assert(active);
                     assert.equal(pointerEvents, "none");
+                    assert.equal(overlayBackground, "rgba(0, 0, 0, 0)");
+                    assert.deepEqual(identityOpacity, [1, 1]);
+                    assert(scoreOpacity < 1 && roundOpacity < .85);
+                    assert(!status.includes(ru ? "Лидер торгов" : "Leading bidder"));
+                    assert(!status.includes(ru ? "Пас" : "Pass"));
+                    if (status === "") {
+                        assert.equal(statusDisplay, "none");
+                        assert.equal(headingRow, "auto");
+                    }
                     if (passed) assert.equal(value, ru ? "Пас" : "Pass");
                     else assert.match(value, /^(?:—|\d{3})$/);
                 }

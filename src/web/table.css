@@ -728,8 +728,6 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     display: grid;
     place-items: center;
     padding: 2px;
-    border-radius: inherit;
-    background: color-mix(in srgb, var(--felt-edge) 78%, transparent);
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -737,6 +735,9 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 }
 
 .seat-bid-overlay[data-visible="true"] { opacity: 1; visibility: visible; }
+.seat-info:has(> .seat-bid-overlay[data-visible="true"]) :is(.seat-score, .seat-round) { opacity: .36; }
+.seat-info:has(> .seat-bid-overlay[data-visible="true"]) :is(.seat-avatar, .seat-details > strong, .seat-status) { z-index: 2; }
+.seat-info:has(> .seat-bid-overlay[data-visible="true"]):not(:has(> .seat-status:not(:empty))) > .seat-heading { grid-row: auto; }
 :root[data-reduced-motion="game"] .seat-bid-overlay { transition: none; }
 
 .seat-bid-value {
@@ -1216,10 +1217,6 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     padding: 10px;
     border: 1px solid var(--accent);
     border-radius: 10px;
-}
-
-.player-seat[data-passed="true"] .seat-avatar {
-    opacity: .5;
 }
 
 .player-seat[data-bidder="true"] .seat-score {

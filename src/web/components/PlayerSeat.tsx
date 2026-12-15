@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 import type { TablePlayer } from "../game/table-model.ts";
 import { Icon } from "../PlayingCard.tsx";
 import { ScoreValue } from "./ScoreValue.tsx";
+import { ThinkingIndicator } from "./ThinkingIndicator.tsx";
 import { getContractStatus } from "../i18n.ts";
 import { useTranslation } from "../locale-context.ts";
 
@@ -49,13 +50,11 @@ export function PlayerSeat({ player, activity, awaitingCard, onReceiveCard, onUn
     const progress = player.contractProgress;
 
     return (
-        <section className={`player-seat seat-${player.seat}`} data-player-id={player.playerId} data-current={player.isCurrent} data-active={player.isActive} data-human={player.isHuman} data-winner={player.isWinner} aria-label={player.name} data-passed={player.hasPassed} data-bidder={player.isHighestBidder} data-contractor={progress !== null} data-initiative={player.hasInitiative} data-awaiting-card={awaitingCard || undefined}>
-            {!player.isHuman && (
-                <div className="seat-activity">
-                    <div className="seat-activity-status" role="status" aria-label={player.name}>{activity}</div>
-                    {onUndoTransfer && (<button type="button" className="seat-transfer-undo" aria-label={t("undoCardTransfer", { name: player.name })} onClick={onUndoTransfer}><span aria-hidden="true">✓</span> {t("exchangeUndo")}</button>)}
-                </div>
-            )}
+        <section className={`player-seat seat-${player.seat}`} data-player-id={player.playerId} data-current={player.isCurrent} data-active={player.isActive} data-human={player.isHuman} data-winner={player.isWinner} aria-label={player.name} aria-current={player.isCurrent || undefined} data-passed={player.hasPassed} data-bidder={player.isHighestBidder} data-contractor={progress !== null} data-initiative={player.hasInitiative} data-awaiting-card={awaitingCard || undefined}>
+            <div className="seat-activity">
+                <div className="seat-activity-status" role="status" aria-label={player.name}>{player.isCurrent && (activity ?? <ThinkingIndicator label={t("turn")}/>)}</div>
+                {!player.isHuman && onUndoTransfer && (<button type="button" className="seat-transfer-undo" aria-label={t("undoCardTransfer", { name: player.name })} onClick={onUndoTransfer}><span aria-hidden="true">✓</span> {t("exchangeUndo")}</button>)}
+            </div>
             <div className="seat-body">
                 <div className="seat-info">
                     <div className="seat-heading">
@@ -90,7 +89,6 @@ export function PlayerSeat({ player, activity, awaitingCard, onReceiveCard, onUn
                     </div>
                     <div className="seat-status">
                         {!player.isActive && (<span>{t("inactivePlayer")}</span>)}
-                        {player.isCurrent && (<span>{t("turn")}</span>)}
                         {player.isWinner && (<span>{t("winner")}</span>)}
                     </div>
                     {onReceiveCard && (<button type="button" className="seat-transfer-target" aria-label={t("transferCardTo", { name: player.name })} onClick={onReceiveCard}/>)}

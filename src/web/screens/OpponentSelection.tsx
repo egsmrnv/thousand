@@ -21,6 +21,7 @@ import { ScreenFrame } from "./ScreenFrame.tsx";
 const DIFFICULTY_LABELS = ["difficultyEasy", "difficultyNormal", "difficultyHard"] as const satisfies readonly MessageKey[];
 const RISK_LABELS = ["riskLow", "riskMedium", "riskHigh"] as const satisfies readonly MessageKey[];
 const BLUFF_LABELS = ["bluffNever", "bluffOccasional", "bluffFrequent"] as const satisfies readonly MessageKey[];
+const OPPONENT_PROFILES = BOT_IDS.map(botId => ({ botId, profile: getBotProfile(botId) })).sort((left, right) => right.profile.difficulty - left.profile.difficulty);
 
 // ##############
 // Opponent selection properties.
@@ -102,8 +103,7 @@ export function OpponentSelection({ setup, onContinue, onBack }: OpponentSelecti
     return (
         <ScreenFrame title={t("opponents")} subtitle={t("selectOpponents")} onBack={onBack} wide={false} footerNavigation={selectionControls} primaryAction={createButton}>
             <div className="opponent-grid">
-                {BOT_IDS.map(botId => {
-                    const profile = getBotProfile(botId);
+                {OPPONENT_PROFILES.map(({ botId, profile }) => {
                     const isSelected = selected.includes(botId);
 
                     return (

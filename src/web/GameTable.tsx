@@ -42,6 +42,7 @@ type GameTableProps = {
     readonly historyDialog: ReactNode;
     readonly onPreferencesOpenChange: (open: boolean) => void;
     readonly playerActivity: { readonly playerId: number; readonly status: ReactNode } | null;
+    readonly activityPaused: boolean;
     readonly centerStatus: ReactNode;
     readonly centerActions: ReactNode;
     readonly secondaryActions: ReactNode;
@@ -63,7 +64,7 @@ type GameTableProps = {
 // Игровой стол.
 // ##############
 
-export function GameTable({ observation, players, tableRef, handInteraction, dealing, showTakenTalon, actionCardId, canDeclareSelected, onSelectCard, onConfirmCard, onKeyDown, toolbar, tableStatus, decision, historyDialog, onPreferencesOpenChange, playerActivity, centerStatus, centerActions, secondaryActions, cardActions, exchange, roundResults }: GameTableProps): ReactElement {
+export function GameTable({ observation, players, tableRef, handInteraction, dealing, showTakenTalon, actionCardId, canDeclareSelected, onSelectCard, onConfirmCard, onKeyDown, toolbar, tableStatus, decision, historyDialog, onPreferencesOpenChange, playerActivity, activityPaused, centerStatus, centerActions, secondaryActions, cardActions, exchange, roundResults }: GameTableProps): ReactElement {
     const { t } = useTranslation();
     const { preferences: { appearance, gameplay, accessibility: { cardLayout, showCardDecorations } } } = usePreferences();
     const highlightMarriages = gameplay.highlightMarriages && handInteraction.allowMarriageHighlights;
@@ -83,7 +84,7 @@ export function GameTable({ observation, players, tableRef, handInteraction, dea
                 {tableStatus}
                 <div className="table-tools"><PreferencesPanel showKeyboardButton allowMarriageHighlights={handInteraction.allowMarriageHighlights} onOpenChange={onPreferencesOpenChange}/></div>
             </header>
-            {roundResults || (<div className="layout table-layout" data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-player-count={players.length} data-card-decorations={showCardDecorations} data-card-back-pattern={appearance.showCardBackPattern} data-exchanging={exchange !== null}>
+            {roundResults || (<div className="layout table-layout" data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-player-count={players.length} data-card-decorations={showCardDecorations} data-card-back-pattern={appearance.showCardBackPattern} data-exchanging={exchange !== null} data-activity-paused={activityPaused || undefined}>
                 {players.map(player => {
                     const { playerId } = player;
                     const remaining = exchange?.remainingRecipientIds.includes(playerId) ?? false;

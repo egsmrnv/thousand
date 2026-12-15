@@ -2,6 +2,7 @@
 :root {
     --text-scale: 1;
     --motion-duration: 160ms;
+    --panel-entry-duration: 220ms;
     --card-lift: translateY(-11%) scale(1.055);
     --thinking-animation: thinking-pulse 1.2s ease-in-out infinite;
 }
@@ -492,6 +493,7 @@ button { cursor: pointer; }
 
 :root[data-reduced-motion="all"] {
     --motion-duration: 0ms;
+    --panel-entry-duration: 0ms;
     --card-lift: none;
     --thinking-animation: none;
 }
@@ -499,6 +501,7 @@ button { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
     :root {
         --motion-duration: 0ms;
+        --panel-entry-duration: 0ms;
         --card-lift: none;
         --thinking-animation: none;
     }
@@ -534,10 +537,11 @@ button { cursor: pointer; }
 }
 .modal-overlay[open] { display: grid; place-items: center; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .modal-overlay::backdrop { background: #070e1157; transition: background var(--motion-duration, 160ms) ease-out; }
+.modal-overlay[open]::backdrop { animation: panel-backdrop-enter var(--panel-entry-duration, 220ms) ease-out; }
 .modal-overlay[data-auxiliary]::backdrop { background: rgb(7 14 17 / 65%); }
-[data-reduced-motion="all"] .modal-overlay::backdrop { transition: none; }
+:root[data-reduced-motion="all"] .modal-overlay[open]::backdrop { animation: none; transition: none; }
 @media (prefers-reduced-motion: reduce) {
-    .modal-overlay::backdrop { transition: none; }
+    .modal-overlay[open]::backdrop { animation: none; transition: none; }
 }
 .modal-overlay[data-preview="true"]::backdrop { background: #070e1124; }
 .modal-frame { display: flex; flex-direction: column; gap: 6px; width: min(100%, 440px); max-block-size: 100%; }
@@ -551,6 +555,18 @@ button { cursor: pointer; }
     text-align: start;
     box-shadow: 0 12px 36px #081e1945;
 }
+
+.modal-overlay[open] > .modal-frame > .modal-surface,
+.screen-frame > .screen-frame-panel { animation: panel-enter var(--panel-entry-duration) ease-out; }
+
+@keyframes panel-enter {
+    from { opacity: 0; transform: translateY(6px) scale(.97); }
+}
+
+@keyframes panel-backdrop-enter {
+    from { background-color: transparent; }
+}
+
 .modal-overlay[data-preview="true"] > .modal-frame > .modal-surface {
     opacity: .25;
     overflow: hidden;
@@ -699,11 +715,14 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 .seat-right { grid-area: 2 / 3; justify-self: start; }
 .seat-bottom { grid-area: 4 / 1 / 5 / -1; width: auto; }
 .seat-body { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; min-width: 0; }
-.seat-activity { display: grid; align-items: end; width: 100%; min-block-size: calc(3lh + 4px); font-size: calc(11px * var(--text-scale)); line-height: 1.15; }
+.seat-activity { display: grid; grid-template-rows: minmax(0, 1fr); align-items: end; width: 100%; block-size: calc(3lh + 4px); font-size: calc(11px * var(--text-scale)); line-height: 1.15; }
 .seat-activity > * { grid-area: 1 / 1; }
+.seat-bottom .seat-activity { block-size: 8px; }
 .seat-activity .automatic-status { padding: 2px 4px; gap: 4px; font-size: inherit; text-align: center; overflow-wrap: anywhere; }
 .seat-activity .thinking-indicator { gap: 2px; }
 .seat-activity .thinking-indicator i { width: 4px; height: 4px; }
+.seat-activity-status > .thinking-indicator { display: flex; justify-content: center; }
+.seat-activity-status > .thinking-indicator i { background: var(--highlight); }
 
 /* Player identity. */
 /* Информация об игроке. */
@@ -719,6 +738,7 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     background: color-mix(in srgb, var(--table-text) 8%, transparent);
     border: 1px solid color-mix(in srgb, var(--table-text) 15%, transparent);
     border-radius: 12px;
+    transition: box-shadow var(--motion-duration) ease-out;
 }
 
 .seat-bid-overlay {
@@ -737,7 +757,6 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 .seat-bid-overlay[data-visible="true"] { opacity: 1; visibility: visible; }
 .seat-info:has(> .seat-bid-overlay[data-visible="true"]) :is(.seat-score, .seat-round) { opacity: .36; }
 .seat-info:has(> .seat-bid-overlay[data-visible="true"]) :is(.seat-avatar, .seat-details > strong, .seat-status) { z-index: 2; }
-.seat-info:has(> .seat-bid-overlay[data-visible="true"]):not(:has(> .seat-status:not(:empty))) > .seat-heading { grid-row: auto; }
 :root[data-reduced-motion="game"] .seat-bid-overlay { transition: none; }
 
 .seat-bid-value {
@@ -887,7 +906,7 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 .seat-status:empty { display: none; }
 .seat-status span { padding: 2px 4px; background: #0002; border-radius: 4px; }
 .seat-bottom .seat-info { grid-template-columns: auto auto; align-items: center; gap: 4px 12px; }
-.seat-bottom .seat-heading { grid-row: span 2; }
+.seat-bottom .seat-info:has(> .seat-status:not(:empty)) > .seat-heading { grid-row: span 2; }
 
 /* Current and inactive players. */
 /* Текущий и неактивный игроки. */
@@ -896,7 +915,12 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     border-color: color-mix(in srgb, var(--highlight) 75%, transparent);
 }
 
-:where(.table-layout:not([data-exchanging="true"])) .player-seat[data-current="true"] .seat-info,
+.player-seat[data-current="true"] .seat-info {
+    box-shadow: 0 0 clamp(24px, 5vmin, 42px) 4px color-mix(in srgb, var(--highlight) 38%, transparent);
+}
+
+:root[data-reduced-motion="game"] .seat-info { transition: none; }
+
 .player-seat .seat-info:has(.seat-transfer-target) {
     border-color: var(--highlight);
     box-shadow: 0 0 14px
@@ -949,12 +973,12 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 
 @media (max-height: 500px) and (orientation: landscape) {
     .table-layout { row-gap: 4px; }
-    .seat-activity { min-block-size: calc(2lh + 4px); }
+    .seat-activity { block-size: calc(2lh + 4px); }
     .player-seat:not(.seat-bottom) { gap: 2px; width: min(100%, 208px); }
     .player-seat:not(.seat-bottom) .seat-body { flex-direction: row; gap: 2px; }
     .player-seat .hidden-hand { width: 12px; flex: none; }
     .seat-info { padding-block: 3px; gap: 2px 6px; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
-    .seat-heading { grid-row: span 2; }
+    .seat-info:has(> .seat-status:not(:empty)) > .seat-heading { grid-row: span 2; }
     .seat-avatar { width: 20px; height: 20px; font-size: 13px; }
     .seat-score { font-size: calc(16px * var(--text-scale)); }
     .seat-status span { padding-block: 0; }
@@ -1466,6 +1490,7 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 
 .thinking-indicator i:nth-child(2) { animation-delay: .15s; }
 .thinking-indicator i:nth-child(3) { animation-delay: .3s; }
+[data-activity-paused="true"] .thinking-indicator i { animation: none; }
 
 @keyframes thinking-pulse {
     0%, 80%, 100% { opacity: .35; transform: scale(.8); }

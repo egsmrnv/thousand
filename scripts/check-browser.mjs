@@ -3,6 +3,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { BOT_IDS, getBotProfile } from "../src/bots/index.ts";
 
 const playwrightPath = process.env.THOUSAND_PLAYWRIGHT;
 const { chromium } = await import(playwrightPath === undefined ? "playwright" : pathToFileURL(playwrightPath).href);
@@ -41,7 +42,19 @@ async function checkWindowScroll(panel, required = true) {
     assert.equal(scroll.page,0);
 }
 
+async function checkPanelOpening(surface) {
+    const { name, duration, reduced } = await surface.evaluate(async element => {
+        const { animationName, animationDuration } = getComputedStyle(element);
+        const reduced = document.documentElement.dataset.reducedMotion === "all" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+        await Promise.allSettled(element.getAnimations().map(animation => animation.finished));
+        return { name: animationName, duration: animationDuration, reduced };
+    });
+    assert.equal(name,"panel-enter");
+    assert.equal(duration,reduced ? "0s" : "0.22s");
+}
+
 async function checkFramePlacement(page, stage, shortContent = false) {
+    await checkPanelOpening(page.locator(".screen-frame-panel"));
     const layout = await page.locator(".screen-frame").evaluate(frame => {
         const style = getComputedStyle(frame);
         const bounds = frame.getBoundingClientRect();
@@ -465,6 +478,7 @@ async function checkGameGuide() {
             const expanded = await frameEdges();
             await content.evaluate(area => { area.scrollTop = 96; });
             await waitForTitleSize(20);
+            assert.equal(await panel.evaluate(element => element.getAnimations().some(animation => animation.animationName === "panel-enter")),false);
             const compact = await frameEdges();
             assert(compact.headerHeight < expanded.headerHeight);
             assert(Math.abs(compact.top - expanded.top) < 1 && Math.abs(compact.bottom - expanded.bottom) < 1);
@@ -805,6 +819,9 @@ async function openSession({count, width, height, language, touch = false, dange
     assert.equal(await random.locator("kbd").textContent(),"(R)");
     const traitColors = await page.locator(".opponent-traits [data-level]").evaluateAll(traits=>new Set(traits.map(el=>getComputedStyle(el).color)).size);
     assert.equal(traitColors,3);
+    const profiles = BOT_IDS.map(getBotProfile);
+    const orderedNames = [2,1,0].flatMap(level => profiles.filter(profile => profile.difficulty === level).map(profile => profile.name[language]));
+    assert.deepEqual(await page.locator(".opponent-card .opponent-name").allTextContents(),orderedNames);
     await page.keyboard.press("q");
     assert(await next.isVisible());
     await page.keyboard.press("Enter");
@@ -820,6 +837,7 @@ async function openSession({count, width, height, language, touch = false, dange
     assert(await start.evaluate(el=>el.closest(".table-middle")!==null));
     assert.equal(await page.locator(".player-seat").count(),count);
     assert.equal(await page.locator(".seat-bottom").count(),1);
+    assert.equal(await page.locator(".seat-activity .thinking-indicator").count(),0);
     await checkTableComposition(page,width,height,count);
     assert.equal(await page.locator(".danger-zone-label").count(),danger && penalties ? 1 : 0);
     await fit(page,"table waiting",width);
@@ -841,6 +859,9 @@ async function openSession({count, width, height, language, touch = false, dange
     await page.getByRole("button",{name:ru?"История раздач":"Round history",exact:true}).click();
     const history = page.locator("#round-history[open]");
     await history.getByRole("heading",{name:ru?"История раздач":"Round history",exact:true}).waitFor();
+    await checkPanelOpening(history.locator(".modal-surface"));
+    const backdrop = await history.evaluate(dialog => getComputedStyle(dialog,"::backdrop").animationName);
+    assert.equal(backdrop, await page.locator('html[data-reduced-motion="all"]').count() ? "none" : "panel-backdrop-enter");
     assert.equal(await page.locator(".player-seat").count(),count);
     await page.keyboard.press("q");
     assert.equal(await history.count(),0);
@@ -1023,6 +1044,23 @@ async function run(config) {
             assert.equal(await page.locator(".game-error").count(), 0);
             const phase = await page.locator(".table-phase").evaluateAll(phases=>phases[0]?.textContent ?? null);
             if (phase === null) continue;
+            const turns = await page.locator(".table-layout").evaluateAll(tables => tables.map(table => ({
+                completed: table.querySelector("[data-completed-trick]") !== null,
+                seats: [...table.querySelectorAll(".player-seat")].map(seat => ({
+                    current: seat.dataset.current === "true",
+                    accessible: seat.getAttribute("aria-current"),
+                    dots: seat.querySelectorAll(".seat-activity .thinking-indicator > i").length,
+                    status: seat.querySelector(".seat-status").textContent.trim()
+                }))
+            })));
+            for (const { completed, seats } of turns) {
+                if (completed) assert(seats.every(seat => !seat.current));
+                for (const { current, accessible, dots, status } of seats) {
+                    assert.equal(accessible,current ? "true" : null);
+                    assert.equal(dots,current ? 3 : 0);
+                    assert.notEqual(status,ru ? "Ход" : "Turn");
+                }
+            }
             const reviewedTalon = await page.locator("[data-selected-talon]").evaluateAll(piles => piles.map(pile => ({
                 faces: pile.querySelectorAll(".playing-card").length,
                 backs: pile.querySelectorAll(".card-back").length,
@@ -1117,6 +1155,8 @@ async function run(config) {
                 const history = page.locator("#round-history[open]");
                 assert(await history.isVisible());
                 const table = page.locator(".table-layout");
+                assert.equal(await table.getAttribute("data-activity-paused"),"true");
+                assert(await table.locator(".thinking-indicator > i").evaluateAll(dots => dots.every(dot => getComputedStyle(dot).animationName === "none")));
                 const before = await table.innerText();
                 await page.clock.runFor(6000);
                 assert.equal(await table.innerText(),before);
@@ -1151,10 +1191,13 @@ async function run(config) {
                 }
             }
             if (!checkedPreview && await preview.count()) {
+                const surface = decision.locator(".modal-surface");
+                await checkPanelOpening(surface);
                 await press(preview);
                 assert.equal(await preview.getAttribute("aria-checked"),"true");
                 assert.equal(await decision.getAttribute("data-preview"),"true");
                 assert.equal(await decision.locator(".modal-surface [inert]").count(),1);
+                assert.equal(await surface.evaluate(element => element.getAnimations().some(animation => animation.animationName === "panel-enter")),false);
                 for (const key of ["q","s","h"]) await page.keyboard.press(key);
                 assert.equal(await page.locator("dialog[open][data-auxiliary]").count(),0);
                 assert(await decision.isVisible());
@@ -1284,6 +1327,10 @@ async function run(config) {
                     await checkGameIcon(initiative.locator(".initiative-indicator .icon"), "gameContractor");
                     const current = page.locator('.player-seat[data-current="true"] .seat-info');
                     assert.notEqual(await current.evaluate(el => getComputedStyle(el).boxShadow), "none");
+                    const waiting = page.locator('.seat-bottom[data-current="true"] .seat-activity');
+                    assert.equal(await waiting.locator(".thinking-indicator > i").count(),3);
+                    assert.equal(await waiting.locator(".automatic-status").count(),0);
+                    assert.equal(await waiting.locator(".thinking-indicator").getAttribute("aria-label"),ru ? "Ход" : "Turn");
                     const points = Number(await progress.locator('[data-score="round"] .score-actual').textContent());
                     const amount = Number(await progress.locator("progress").getAttribute("max"));
                     assert.equal(await progress.locator("progress").getAttribute("value"), String(Math.min(points, amount)));

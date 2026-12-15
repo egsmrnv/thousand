@@ -21,6 +21,7 @@ import { ExchangeControls } from "../components/ExchangeControls.tsx";
 import { ContractControls } from "../components/ContractControls.tsx";
 import { ScoringControls } from "../components/ScoringControls.tsx";
 import { ModalDialog } from "../components/ModalDialog.tsx";
+import { ThinkingIndicator } from "../components/ThinkingIndicator.tsx";
 
 import { GameResults } from "./GameResults.tsx";
 import { CurrentRoundHistory } from "./HistoryScreens.tsx";
@@ -349,7 +350,7 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     const automaticPlayerId = getAutomaticPlayerId(automaticAction, observation);
     const status = automaticStatus === null ? null : (
         <div className="automatic-status" role={automaticPlayerId === null ? "status" : undefined}>
-            <span className="thinking-indicator" aria-hidden="true"><i/><i/><i/></span>
+            <ThinkingIndicator/>
             <span>{automaticStatus}</span>
         </div>
     );
@@ -490,5 +491,5 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
         </div>
     );
 
-    return (<GameTable observation={observation} players={players} tableRef={tableRef} handInteraction={handInteraction} dealing={dealing} showTakenTalon={showTakenTalon} actionCardId={actionCardId} canDeclareSelected={canDeclareSelected} onSelectCard={selectCard} onConfirmCard={confirmCard} onKeyDown={handleTableKey} toolbar={toolbar} tableStatus={tableStatus} decision={decision === null ? null : { ...decision, content: <>{errorMessage}{decision.content}</> }} historyDialog={historyDialog} onPreferencesOpenChange={setPreferencesOpen} playerActivity={playerActivity} centerStatus={centerStatus} centerActions={centerActions} secondaryActions={secondaryActions} cardActions={cardActions} exchange={exchange} roundResults={roundResults}/>);
+    return (<GameTable observation={observation} players={players} tableRef={tableRef} handInteraction={handInteraction} dealing={dealing} showTakenTalon={showTakenTalon} actionCardId={actionCardId} canDeclareSelected={canDeclareSelected} onSelectCard={selectCard} onConfirmCard={confirmCard} onKeyDown={handleTableKey} toolbar={toolbar} tableStatus={tableStatus} decision={decision === null ? null : { ...decision, content: <>{errorMessage}{decision.content}</> }} historyDialog={historyDialog} onPreferencesOpenChange={setPreferencesOpen} playerActivity={playerActivity} activityPaused={paused || presenting || error !== null} centerStatus={centerStatus} centerActions={centerActions} secondaryActions={secondaryActions} cardActions={cardActions} exchange={exchange} roundResults={roundResults}/>);
 }

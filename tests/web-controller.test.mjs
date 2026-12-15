@@ -1502,6 +1502,7 @@ for (const [firstSuit, newSuit] of [[SUITS.HEARTS, SUITS.DIAMONDS], [SUITS.DIAMO
 
         assert.deepEqual(controller.getObservation().trump, { playerId: 0, suit: firstSuit });
         const card = { suit: newSuit, rank: RANKS.KING };
+        assert(getHandInteraction(controller.getObservation()).marriageCardIds.has(getCardId(card)));
         const { batch, observation } = controller.play(card, true);
         const points = getMarriagePoints(newSuit);
         assert.deepEqual(batch.events, [
@@ -1555,6 +1556,7 @@ test("An ace marriage emits its bonus and preserves an existing trump", () => {
     const before = controller.getObservation();
     assert.deepEqual(before.trump, { playerId: 0, suit: SUITS.HEARTS });
     const card = { suit: SUITS.DIAMONDS, rank: RANKS.ACE };
+    assert(getHandInteraction(before).marriageCardIds.has(getCardId(card)));
     const { batch, observation } = controller.play(card, true);
     assert.deepEqual(batch.events, [
         { kind: "cardPlayed", playerId: 0, card },

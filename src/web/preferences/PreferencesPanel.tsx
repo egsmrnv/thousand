@@ -67,8 +67,8 @@ const KEYBOARD_GROUPS = [
         ["Shift+← / Shift+→", "keyboardHandEdges"],
         ["↓ / Esc", "keyboardClearSelection"],
         ["Enter", "keyboardPlayOrTransfer"],
-        ["↑ / Enter", "keyboardUndoTransfer"],
-        ["M", "keyboardMarriage"]
+        ["P", "keyboardPlayOnly"],
+        ["↑ / Enter", "keyboardUndoTransfer"]
     ]],
     ["keyboardAdditional", [
         ["Q", "keyboardBack"],

@@ -60,10 +60,6 @@ function handleShortcut(event: KeyboardEvent): void {
         case "KeyR": shortcut = "R"; break;
         case "KeyS": shortcut = "S"; break;
         case "KeyH": shortcut = "H"; break;
-        case "KeyM":
-            if (!target?.closest(".card-actions")) return;
-            shortcut = "M";
-            break;
         default:
             if (event.key !== "Enter" || target?.closest("button, a[href], summary")) return;
             shortcut = "Enter";

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, MouseEvent, ReactElement } from "react";
 
-import { GAME_PHASES, MIN_TALON_POINTS, getCardId, getCardsPoints, getHandRedealReasons } from "thousand-game";
+import { GAME_PHASES, MIN_TALON_POINTS, MARRIAGE_ACE_POINTS, RANKS, getCardId, getCardsPoints, getHandRedealReasons, getMarriagePoints } from "thousand-game";
 import type { Card, CardTransfer } from "thousand-game";
 
 import { GameTable } from "../GameTable.tsx";
@@ -96,7 +96,8 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     const selectedCard = observation.hand.find(card => getCardId(card) === selectedCardId) ?? null;
     const canTransferSelected = canExchange && selectedCardId !== null && selectedCard !== null && !assignedCardIds.has(selectedCardId);
     const canPlaySelected = handInteraction.canPlay && selectedCard !== null && (handInteraction.legalCardIds?.has(getCardId(selectedCard)) ?? true);
-    const canDeclareSelected = canPlaySelected && selectedCardId !== null && handInteraction.marriageCardIds?.has(selectedCardId);
+    const canDeclareSelected = canPlaySelected && selectedCardId !== null && handInteraction.marriageCardIds?.has(selectedCardId) === true;
+    const marriageBonus = canDeclareSelected ? (selectedCard.rank === RANKS.ACE ? MARRIAGE_ACE_POINTS : getMarriagePoints(selectedCard.suit)) : null;
 
     const phaseName = getPhaseName(observation.phase, language);
     const maxCutCount = observation.actions.maxCutCount;
@@ -475,8 +476,11 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
         </div>
     ) : canPlaySelected && (
         <div className="card-actions">
-            <button type="button" className="primary-table-action" aria-keyshortcuts="Enter" onClick={() => confirmCard(false)}>{t("playCard")}<KeyHint keyName="Enter" stacked/></button>
-            {canDeclareSelected && (<button type="button" aria-keyshortcuts={accessibility.enableLetterShortcuts ? "M" : undefined} onClick={() => confirmCard(true)}>{t("declareMarriage")}<KeyHint keyName="M"/></button>)}
+            <button type="button" className="primary-table-action" aria-keyshortcuts="Enter" onClick={() => confirmCard(canDeclareSelected)}>
+                {marriageBonus === null ? t("playCard") : <>{t("playAndDeclareMarriage")} <span className="marriage-action-bonus">(+{marriageBonus})</span></>}
+                <KeyHint keyName="Enter" stacked/>
+            </button>
+            {canDeclareSelected && (<button type="button" aria-keyshortcuts={accessibility.enableLetterShortcuts ? "P" : undefined} onClick={() => confirmCard(false)}>{t("playCardOnly")}<KeyHint keyName="P"/></button>)}
         </div>
     );
 
@@ -486,5 +490,5 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
         </div>
     );
 
-    return (<GameTable observation={observation} players={players} tableRef={tableRef} handInteraction={handInteraction} dealing={dealing} showTakenTalon={showTakenTalon} actionCardId={actionCardId} onSelectCard={selectCard} onConfirmCard={confirmCard} onKeyDown={handleTableKey} toolbar={toolbar} tableStatus={tableStatus} decision={decision === null ? null : { ...decision, content: <>{errorMessage}{decision.content}</> }} historyDialog={historyDialog} onPreferencesOpenChange={setPreferencesOpen} playerActivity={playerActivity} centerStatus={centerStatus} centerActions={centerActions} secondaryActions={secondaryActions} cardActions={cardActions} exchange={exchange} roundResults={roundResults}/>);
+    return (<GameTable observation={observation} players={players} tableRef={tableRef} handInteraction={handInteraction} dealing={dealing} showTakenTalon={showTakenTalon} actionCardId={actionCardId} canDeclareSelected={canDeclareSelected} onSelectCard={selectCard} onConfirmCard={confirmCard} onKeyDown={handleTableKey} toolbar={toolbar} tableStatus={tableStatus} decision={decision === null ? null : { ...decision, content: <>{errorMessage}{decision.content}</> }} historyDialog={historyDialog} onPreferencesOpenChange={setPreferencesOpen} playerActivity={playerActivity} centerStatus={centerStatus} centerActions={centerActions} secondaryActions={secondaryActions} cardActions={cardActions} exchange={exchange} roundResults={roundResults}/>);
 }

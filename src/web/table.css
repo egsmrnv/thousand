@@ -370,6 +370,8 @@ button { cursor: pointer; }
     font-size: calc(clamp(12px, 2.4vw, 15px) * var(--text-scale));
 }
 
+.marriage-action-bonus { color: var(--table-green); white-space: nowrap; }
+
 .player-hand { display: flex; padding-block-start: 5px; }
 
 .hand-slot {

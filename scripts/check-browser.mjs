@@ -616,6 +616,7 @@ async function openSession({count, width, height, language, touch = false, dange
     const keyboardGuide = page.locator(".keyboard-guide");
     assert(await keyboardGuide.isVisible());
     assert.equal(await keyboardGuide.locator("section h3").count(),5);
+    assert.deepEqual(await keyboardGuide.locator("section").nth(3).locator("kbd").allTextContents(),["↑","← / →","Shift+← / Shift+→","↓ / Esc","Enter","P","↑ / Enter"]);
     assert.deepEqual(await keyboardGuide.locator("section").last().locator("kbd").allTextContents(),["Q","S","H","R"]);
     const keyboardCategory = page.locator(".preferences-categories").getByRole("button",{name:ru?"Клавиатура":"Keyboard",exact:true});
     await page.waitForFunction(() => document.activeElement.matches(".preferences-categories button[aria-pressed=true]"));
@@ -746,6 +747,7 @@ async function run(config) {
         let checkedRoundProgress = false;
         let handBeforeTalon = [];
         let checkedMarriage = false;
+        let checkedPlayOnly = false;
         let observedCardAction = false;
         let checkedReducedPlay = false;
         const humanEffects = () => page.evaluate(() => window.cardPlayCheck.plays.filter(play => play.playerId === "0").length);
@@ -1072,9 +1074,52 @@ async function run(config) {
                         await page.locator('html[data-reduced-motion="all"]').waitFor({state:"attached"});
                     }
                     await press(focusCard,"ArrowUp");
-                    const marriage=page.getByRole("button",{name:/^(Declare marriage|Объявить марьяж)$/});
-                    if (await marriage.count()) assert.equal(await marriage.locator("kbd").textContent(),"(M)");
-                    await page.keyboard.press(await marriage.count() ? "m" : "Enter");
+                    const primary = page.locator('.card-actions .primary-table-action[aria-keyshortcuts="Enter"]');
+                    const playOnly = page.locator(".card-actions button").filter({hasText:/Play card only|Только сыграть карту/});
+                    const bonus = primary.locator(".marriage-action-bonus");
+                    if (await bonus.count()) {
+                        assert.match(await primary.innerText(),/Play and declare marriage|Сыграть и объявить марьяж/);
+                        assert.equal(await primary.locator("kbd").textContent(),"Enter");
+                        assert.equal(await playOnly.getAttribute("aria-keyshortcuts"),"P");
+                        assert.equal(await playOnly.locator("kbd").textContent(),"(P)");
+                        assert.equal(await playOnly.evaluate(button=>button.classList.contains("primary-table-action")),false);
+                        const amount = Number((await bonus.innerText()).replace(/[^0-9]/g,""));
+                        const ace = (await focusCard.getAttribute("aria-label")).startsWith("A · ");
+                        assert(ace ? amount === 200 : [40,60,80,100].includes(amount));
+                        await page.keyboard.press("m");
+                        await focusCard.dispatchEvent("keydown",{key:"з",code:"KeyP",repeat:true});
+                        assert.equal(await focusCard.getAttribute("aria-pressed"),"true");
+
+                        if (checkedMarriage && !checkedPlayOnly) {
+                            await page.keyboard.press("s");
+                            await selectCategory(page,ru?"Доступность":"Accessibility");
+                            const letters = page.getByRole("checkbox",{name:ru?"Буквенные горячие клавиши":"Letter shortcuts",exact:true});
+                            await press(letters,"Space");
+                            await page.keyboard.press("Escape");
+                            assert.equal(await playOnly.getAttribute("aria-keyshortcuts"),null);
+                            assert.equal(await playOnly.locator("kbd").count(),0);
+                            await press(focusCard,"p");
+                            assert.equal(await focusCard.getAttribute("aria-pressed"),"true");
+                            await page.getByRole("button",{name:/^(Game settings|Настройки игры)$/}).click();
+                            await selectCategory(page,ru?"Доступность":"Accessibility");
+                            await press(letters,"Space");
+                            await page.keyboard.press("Escape");
+                            if (ru) await focusCard.dispatchEvent("keydown",{key:"з",code:"KeyP"});
+                            else await press(playOnly,"p");
+                            assert.equal(await page.locator('.marriage-result[data-player-id="0"]').count(),0);
+                            checkedPlayOnly = true;
+                        } else {
+                            await page.keyboard.press("Enter");
+                            const declaration = page.locator('.marriage-result[data-player-id="0"]');
+                            assert.equal(await declaration.getAttribute("data-marriage-kind"),ace ? "ace" : "suit");
+                            assert.equal(await declaration.locator(".marriage-bonus").getAttribute("data-points"),String(amount));
+                        }
+                    } else {
+                        assert.equal(await playOnly.count(),0);
+                        assert.match(await primary.innerText(),/Play card|Сыграть карту/);
+                        await page.keyboard.press("Enter");
+                    }
+                    assert.equal(await page.locator(".hand-slot[aria-pressed=true]").count(),0);
                     if (checkReduced) {
                         assert.equal(await humanEffects(),effectsBefore);
                         assert.equal(await page.locator(".card-motion, [data-card-play-hidden], [data-card-collection-hidden]").count(),0);

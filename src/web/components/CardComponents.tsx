@@ -84,6 +84,7 @@ type PlayerHandProps = {
     readonly actionCardId: number | null;
     readonly legalCardIds: ReadonlySet<number> | null;
     readonly canPlay: boolean;
+    readonly canDeclareSelected: boolean;
     readonly assignedRecipients: ReadonlyMap<number, Pick<TablePlayer, "name" | "symbol">>;
     readonly talonCardIds?: ReadonlySet<number>;
     readonly onSelect: (card: Card, keepSelected?: boolean) => void;
@@ -98,7 +99,7 @@ type PlayerHandProps = {
 // Рука игрока.
 // ##############
 
-export function PlayerHand({ cards, style, compact, highlightMarriages, actionCardId, legalCardIds, canPlay, assignedRecipients, talonCardIds, onSelect, onSelectAssigned, onConfirm, onTransfer, children }: PlayerHandProps): ReactElement | null {
+export function PlayerHand({ cards, style, compact, highlightMarriages, actionCardId, legalCardIds, canPlay, canDeclareSelected, assignedRecipients, talonCardIds, onSelect, onSelectAssigned, onConfirm, onTransfer, children }: PlayerHandProps): ReactElement | null {
     const { language, t } = useTranslation();
     const { preferences: { accessibility } } = usePreferences();
     const [focusedCardId, setFocusedCardId] = useState<number | null>(null);
@@ -168,20 +169,26 @@ export function PlayerHand({ cards, style, compact, highlightMarriages, actionCa
 
             if (!event.repeat) {
                 if (onTransfer !== undefined) onTransfer();
-                else if (canPlay) onConfirm(false);
+                else if (canPlay) onConfirm(canDeclareSelected);
             }
-        }
-        else if (accessibility.enableLetterShortcuts && (event.code === "KeyM" || event.key.toLowerCase() === "m") && canPlay && actionCardId !== null)
-        {
-            event.preventDefault();
-
-            if (!event.repeat)
-                onConfirm(true);
         }
     }
 
+    function handleHandKey(event: KeyboardEvent<HTMLElement>): void {
+        if (!canDeclareSelected || !accessibility.enableLetterShortcuts || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing)
+            return;
+
+        const key = event.key.toLowerCase();
+        if (event.code !== "KeyP" && key !== "p" && key !== "з")
+            return;
+
+        event.preventDefault();
+        if (!event.repeat)
+            onConfirm(false);
+    }
+
     return (
-        <section className="hand-zone" aria-label={t("yourHand")} data-playing={canPlay} data-exchanging={isExchanging}>
+        <section className="hand-zone" aria-label={t("yourHand")} data-playing={canPlay} data-exchanging={isExchanging} onKeyDown={handleHandKey}>
             <div className="hand-rail" style={{ "--card-count": cards.length, "--selected-index": Math.max(0, selectedIndex) } as CSSProperties}>
                 <div className="player-hand">
                     {cards.map(card => {

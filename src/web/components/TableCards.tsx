@@ -94,8 +94,8 @@ export function TableCards({ observation, players, style, compact, highlightMarr
                                     <div className="trick-card-face">
                                         <PlayingCard {...toCardFace(play.card, language)} style={style} compact={compact}/>
                                         {showMarriage && (<span className="hand-card-indicators" role="img" aria-label={t("marriage")}><MarriageBadge label={t("marriage")}/></span>)}
+                                        {observation.lastMarriage?.playerId === play.playerId && marriageCardId === cardId && (<span className="marriage-card-glow" aria-hidden="true"/>)}
                                     </div>
-                                    {observation.lastMarriage?.playerId === play.playerId && marriageCardId === cardId && (<span className="marriage-card-glow" aria-hidden="true"/>)}
                                     <span className="card-group-label">{players.find(player => player.playerId === play.playerId)?.name}</span>
                                 </div>
                             );

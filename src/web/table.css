@@ -398,9 +398,10 @@ button { cursor: pointer; }
     transition: transform var(--motion-duration) ease-out, box-shadow var(--motion-duration) ease-out, filter var(--motion-duration) ease-out, border-color var(--motion-duration) ease-out;
 }
 
-.hand-slot[data-marriage="true"] { --marriage-glow: color-mix(in srgb, var(--highlight) 75%, transparent); }
+:is(.hand-slot[data-marriage="true"], .trick-card-face:has(.hand-marriage)) { --marriage-glow: color-mix(in srgb, var(--highlight) 75%, transparent); }
 .hand-slot[data-talon="true"] { --talon-glow: color-mix(in srgb, var(--gold) 78%, transparent); }
-.hand-slot:is([data-marriage="true"], [data-talon="true"]):not([data-assigned="true"]) .playing-card {
+.hand-slot:is([data-marriage="true"], [data-talon="true"]):not([data-assigned="true"]) .playing-card,
+.trick-card-face:has(.hand-marriage) > .playing-card {
     background-image:
         radial-gradient(ellipse 70% clamp(7px, 1.1vw, 14px) at 15% 100%, var(--talon-glow, transparent), transparent),
         radial-gradient(ellipse 85% clamp(8px, 1.4vw, 16px) at 80% 100%, var(--marriage-glow, transparent), transparent);

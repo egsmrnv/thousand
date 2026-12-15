@@ -698,8 +698,9 @@ async function openSession({count, width, height, language, touch = false, dange
                 else {
                     const kind = talon?.getAttribute("data-card-collection-hidden") === key ? "talon" : "trick";
                     const marriageBadge = this.querySelector(".hand-marriage") !== null;
+                    const marriageGlow = getComputedStyle(this.querySelector(".playing-card")).backgroundImage.includes("radial-gradient");
                     const trickHasMarriageBadge = document.querySelector(".trick-cards[data-card-collection-hidden] .hand-marriage") !== null;
-                    cardPlay.collections.push({ kind, batch, key, playerId, duration, marriageBadge, trickHasMarriageBadge, talonHidden: talon?.hasAttribute("data-card-collection-hidden") });
+                    cardPlay.collections.push({ kind, batch, key, playerId, duration, marriageBadge, marriageGlow, trickHasMarriageBadge, talonHidden: talon?.hasAttribute("data-card-collection-hidden") });
                 }
 
                 if (play && cardPlay.holdHuman && playerId === "0") {
@@ -1136,9 +1137,11 @@ async function run(config) {
                 assert.equal(await announcedSuit.innerText(), await trump.innerText());
                 assert.equal(await announcedSuit.evaluate(el=>getComputedStyle(el).color), await trump.evaluate(el=>getComputedStyle(el).color));
                 const declarer = await page.locator(".marriage-result").getAttribute("data-player-id");
-                const indicator = page.locator(`.trick-card[data-player-id="${declarer}"] > .trick-card-face > .hand-card-indicators`);
+                const playedFace = page.locator(`.trick-card[data-player-id="${declarer}"] > .trick-card-face`);
+                const indicator = playedFace.locator(".hand-card-indicators");
                 const badge = indicator.locator(".hand-marriage");
                 assert.equal(await badge.count(), Number(allowMarriageHighlights));
+                assert.equal(await playedFace.locator(".playing-card").evaluate(card=>getComputedStyle(card).backgroundImage.includes("radial-gradient")),allowMarriageHighlights);
                 if (allowMarriageHighlights) {
                     await checkGameIcon(badge.locator(".icon"),"gameMarriage");
                     assert.equal(await indicator.getAttribute("aria-label"),ru ? "Марьяж" : "Marriage");
@@ -1760,6 +1763,7 @@ async function run(config) {
             for (const key of new Set(collections.filter(effect => effect.kind === "trick").map(effect => effect.key))) {
                 const cards = collections.filter(effect => effect.key === key);
                 assert.equal(cards.filter(effect => effect.marriageBadge).length, Number(cards[0].trickHasMarriageBadge));
+                assert(cards.every(effect => effect.marriageGlow === effect.marriageBadge));
             }
             const flight = plays.find(play => play.batch === trick.batch);
             assert(flight?.completed);

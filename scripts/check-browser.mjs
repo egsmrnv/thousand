@@ -48,7 +48,7 @@ async function checkTableComposition(page, width, height, count) {
     assert.equal(await dealer.count(), 1);
     assert.equal(await dealer.getAttribute("data-active"), String(count !== 4));
     assert.match(await dealer.locator(".dealer-indicator").getAttribute("aria-label"), /^(Dealer|Сдающий)$/);
-    await checkGameIcon(dealer.locator(".dealer-indicator .icon"), "gameDealer", "0 0 31.81 27.82");
+    await checkGameIcon(dealer.locator(".dealer-indicator .icon"), "gameDealer");
     const scoreSizes = await seats.first().evaluate(seat => [
         parseFloat(getComputedStyle(seat.querySelector(".seat-score")).fontSize),
         parseFloat(getComputedStyle(seat.querySelector(".seat-round")).fontSize)
@@ -123,7 +123,7 @@ async function checkMarriageHighlights(hand) {
     }
     const hasMarriage = cards.some(card=>card.marked);
     if (hasMarriage)
-        await checkGameIcon(hand.locator(".hand-marriage .icon").first(), "gameMarriage", "0 0 37.22 27.82");
+        await checkGameIcon(hand.locator(".hand-marriage .icon").first(), "gameMarriage");
     return hasMarriage;
 }
 
@@ -135,12 +135,12 @@ function checkSuitIcon(href, style) {
     assert.equal(rendered,expected);
 }
 
-async function checkGameIcon(icon, name, viewBox) {
+async function checkGameIcon(icon, name) {
     const href = await icon.locator("use").getAttribute("href");
     const { pathname, hash } = new URL(href, icon.page().url());
     assert.match(pathname, /\/assets\/game-icons(?:-[\w-]+)?\.svg$/);
     assert.equal(hash, `#${name}`);
-    assert.equal(await icon.getAttribute("viewBox"), viewBox);
+    assert.equal(await icon.getAttribute("viewBox"), "0 0 24 24");
     assert.equal(await icon.getAttribute("preserveAspectRatio"), "xMidYMid meet");
 }
 
@@ -343,7 +343,8 @@ async function checkGameGuide() {
             assert.equal(await guide.locator(":scope > section:last-of-type > h2").getAttribute("id"), "guide-tips");
             assert(await guide.getByRole("radio", { name: ru ? "4 игрока" : "4 players" }).isChecked());
             assert.equal(await guide.locator(".guide-table > span").count(), 4);
-            await checkGameIcon(guide.locator(".guide-dealer .icon"), "gameDealer", "0 0 31.81 27.82");
+            await checkGameIcon(guide.locator(".guide-dealer .icon"), "gameDealer");
+            await checkGameIcon(guide.locator("#guide-bidding .icon"), "gameBidLeader");
             await checkWindowScroll(panel);
 
             await guide.getByText(ru ? "3 игрока" : "3 players", { exact: true }).tap();
@@ -364,7 +365,7 @@ async function checkGameGuide() {
             assert.equal(await tip.last().locator(".guide-pile .card-back").count(), 2);
             assert.match(await tip.nth(5).locator("figcaption").textContent(), /120 \+ 100 = 220/);
             assert.equal(await tips.locator("h3").count(), await tips.locator("figure figcaption").count());
-            await checkGameIcon(tip.first().locator(".guide-tip-bonus .icon"), "gameMarriage", "0 0 37.22 27.82");
+            await checkGameIcon(tip.first().locator(".guide-tip-bonus .icon"), "gameMarriage");
             await press(guide.locator("#guide-contents"));
             await press(guide.getByRole("button", { name: ru ? "Бочка и победа" : "The barrel and victory" }));
             assert(await guide.locator("#guide-barrel:focus").isVisible());
@@ -800,7 +801,7 @@ async function run(config) {
                 const leader = page.locator('.player-seat[data-bidder="true"] .bid-leader-indicator');
                 assert.equal(await page.locator(".bid-leader-indicator").count(),1);
                 assert.equal(await leader.getAttribute("title"),await leader.getAttribute("aria-label"));
-                await checkGameIcon(leader.locator(".icon"), "gameBidLeader2", "0 0 39.75 27.82");
+                await checkGameIcon(leader.locator(".icon"), "gameBidLeader");
                 checkedBidLeader = true;
             }
             const contractFrames = await page.locator(".seat-contract[data-progress-preview]").evaluateAll(contracts => contracts.map(contract => ({
@@ -929,8 +930,8 @@ async function run(config) {
                 await checkWindowScroll(page.locator(".round-controls"),false);
                 if (mode === "smoke" && observedCardAction && preferencesVerified) break;
                 if (!checkedScore) {
-                    await checkGameIcon(page.locator(".round-controls .dealer-indicator .icon"), "gameDealer", "0 0 31.81 27.82");
-                    await checkGameIcon(page.locator(".round-controls .initiative-indicator .icon"), "gameContractor", "0 0 27.82 27.82");
+                    await checkGameIcon(page.locator(".round-controls .dealer-indicator .icon"), "gameDealer");
+                    await checkGameIcon(page.locator(".round-controls .initiative-indicator .icon"), "gameContractor");
                     const actual = page.locator(".round-controls .score-actual");
                     const exact = await actual.allTextContents();
                     assert.equal(exact.length,count);
@@ -977,7 +978,7 @@ async function run(config) {
                     assert.equal(await page.locator(".initiative-indicator").count(), 1);
                     assert.equal(await initiative.locator(".initiative-indicator").count(), 1);
                     assert.match(await initiative.locator(".initiative-indicator").getAttribute("aria-label"), /^(Trick initiative|Игровая инициатива)$/);
-                    await checkGameIcon(initiative.locator(".initiative-indicator .icon"), "gameContractor", "0 0 27.82 27.82");
+                    await checkGameIcon(initiative.locator(".initiative-indicator .icon"), "gameContractor");
                     const current = page.locator('.player-seat[data-current="true"] .seat-info');
                     assert.notEqual(await current.evaluate(el => getComputedStyle(el).boxShadow), "none");
                     const points = Number(await progress.locator('[data-score="round"] .score-actual').textContent());

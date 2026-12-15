@@ -6,15 +6,9 @@ export type CardStyle = "mixed" | "outline" | "filled";
 export type SuitIcon = "spade" | "heart" | "diamonds" | "clubs";
 type SuitStyle = Exclude<CardStyle, "mixed">;
 
-const GAME_ICON_SIZES = {
-    gameBidLeader: [22.95, 27.82],
-    gameBidLeader2: [39.75, 27.82],
-    gameContractor: [27.82, 27.82],
-    gameDealer: [31.81, 27.82],
-    gameMarriage: [37.22, 27.82]
-} as const;
+const GAME_ICON_NAMES = ["gameBidLeader", "gameBidLeader2", "gameContractor", "gameDealer", "gameMarriage"] as const;
 
-type GameIconName = keyof typeof GAME_ICON_SIZES;
+type GameIconName = (typeof GAME_ICON_NAMES)[number];
 type IconName = SuitIcon | GameIconName | "cards" | "sun" | "moon" | "plus" | "chevron-down" | "settings" | "x";
 
 export interface VisualSuit {
@@ -40,7 +34,7 @@ function isSuitIcon(name: IconName): name is SuitIcon {
 }
 
 function isGameIcon(name: IconName): name is GameIconName {
-    return Object.hasOwn(GAME_ICON_SIZES, name);
+    return GAME_ICON_NAMES.some(gameIcon => gameIcon === name);
 }
 
 function getSuitStyle(style: CardStyle, icon?: SuitIcon): SuitStyle {
@@ -57,11 +51,11 @@ function suitPath(name: SuitIcon, style: SuitStyle): string {
 export function Icon({ name, style = "mixed" }: { name: IconName; style?: CardStyle }): ReactElement {
     const gameIcon = isGameIcon(name);
     const suitIcon = isSuitIcon(name);
-    const [width, height] = gameIcon ? GAME_ICON_SIZES[name] : suitIcon ? [28, 28] : [24, 24];
+    const size = suitIcon ? 28 : 24;
     const href = gameIcon ? `${gameIconsUrl}#${name}` : suitIcon ? suitPath(name, getSuitStyle(style, name)) : `${import.meta.env.BASE_URL}assets/tabler.svg#${getSuitStyle(style)}-${name}`;
 
-    return <svg className="icon" aria-hidden="true" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet">
-        <use href={href} width={width} height={height}/>
+    return <svg className="icon" aria-hidden="true" viewBox={`0 0 ${size} ${size}`} preserveAspectRatio="xMidYMid meet">
+        <use href={href} width={size} height={size}/>
     </svg>;
 }
 

@@ -230,7 +230,7 @@ export function GameRules(): ReactElement {
                 <p>{t("guideWeakTalon")}</p>
                 <RuleNote rule="enableBananas">{t("guideBananas")}</RuleNote>
             </Chapter>
-            <Chapter id="bidding" icon="gameBidLeader2">
+            <Chapter id="bidding" icon="gameBidLeader">
                 <p>{t("guideBid")}</p>
                 <p>{t("guideLimit", { bonus: hearts, limit: 120 + hearts })}</p>
                 <RuleNote rule="allowBidBluff">{t("guideBluff")}</RuleNote>

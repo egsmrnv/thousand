@@ -10,6 +10,9 @@ import { BANANAS_COUNT, BARREL_ATTEMPTS, BARREL_PENALTY_POINTS, BARREL_SCORE, BI
 export const GUIDE_MESSAGES = {
     guideContents: { ru: "Оглавление", en: "Contents" },
     guideTop: { ru: "К оглавлению", en: "Back to contents" },
+    guideChapterNavigation: { ru: "Навигация по главам", en: "Chapter navigation" },
+    guidePreviousChapter: { ru: "Предыдущая глава", en: "Previous chapter" },
+    guideNextChapter: { ru: "Следующая глава", en: "Next chapter" },
     guideFour: { ru: "4 игрока", en: "4 players" },
     guideThree: { ru: "3 игрока", en: "3 players" },
     guideTwo: { ru: "2 игрока", en: "2 players" },

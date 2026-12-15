@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import { BARREL_SCORE, MARRIAGE_ACE_POINTS, MARRIAGE_POINTS, MIN_HAND_POINTS, MIN_HAND_POINTS_TWO_PLAYERS, POINTS, RANKS, SUITS, WIN_SCORE } from "thousand-game";
@@ -12,6 +12,7 @@ import type { MessageKey } from "../i18n.ts";
 import { useTranslation } from "../locale-context.ts";
 import { usePreferences } from "../preferences/context.ts";
 import { ExampleCard, RuleNote } from "./GuideExamples.tsx";
+import { ScreenFrame } from "./ScreenFrame.tsx";
 import { StrategyTips } from "./StrategyTips.tsx";
 import "./guide.css";
 
@@ -39,15 +40,10 @@ const CHAPTERS = {
     tips: "guideTips"
 } as const satisfies Record<string, MessageKey>;
 
+const CHAPTER_IDS = Object.keys(CHAPTERS);
 const GUIDE_INLINE = /\[\[([a-z]+)\|([^\]]+)\]\]/g;
 
-function goToSection(id: string): void {
-    const target = document.getElementById(`guide-${id}`);
-    target?.focus({ preventScroll: true });
-    target?.scrollIntoView({ block: "start" });
-}
-
-function renderGuideText(text: string): ReactNode[] {
+function renderGuideText(text: string, goToSection?: (id: string) => void): ReactNode[] {
     const parts: ReactNode[] = [];
     let start = 0;
 
@@ -60,7 +56,7 @@ function renderGuideText(text: string): ReactNode[] {
             parts.push(<strong key={index}>{label}</strong>);
         else if (kind === "gold")
             parts.push(<span key={index} className="guide-gold">{label}</span>);
-        else if (Object.hasOwn(CHAPTERS, kind))
+        else if (goToSection !== undefined && Object.hasOwn(CHAPTERS, kind))
             parts.push(<a key={index} className="guide-inline-link" href={`#guide-${kind}`} onClick={event => { event.preventDefault(); goToSection(kind); }}>{label}</a>);
         else
             parts.push(label);
@@ -202,14 +198,91 @@ function Marriages(): ReactElement {
 // Правила для выбранного состава стола.
 // ##############
 
-export function GameRules(): ReactElement {
+export function GameRules({ onBack }: { readonly onBack: () => void }): ReactElement {
     const { t } = useTranslation();
     const { preferences: { appearance, accessibility } } = usePreferences();
     const [count, setCount] = useState<PlayerCount>(DEFAULT_PLAYER_COUNT);
+    const [chapterIndex, setChapterIndex] = useState(0);
+    const contentRef = useRef<HTMLDivElement>(null);
+    const jumpScrollTop = useRef<number | null>(null);
     const { hand, dealer, active } = TABLE_DISTRIBUTION[count];
     const hearts = MARRIAGE_POINTS[SUITS.HEARTS];
 
-    return (
+    useLayoutEffect(() => {
+        const content = contentRef.current;
+        if (content === null)
+            return;
+
+        const headings = CHAPTER_IDS.map(id => content.querySelector(`#guide-${id}`));
+        const syncChapter = (): void => {
+            const { scrollTop, scrollHeight, clientHeight } = content;
+            if (scrollTop === jumpScrollTop.current)
+                return;
+
+            jumpScrollTop.current = null;
+            if (scrollTop <= 1)
+            {
+                setChapterIndex(0);
+                return;
+            }
+            if (scrollTop >= scrollHeight - clientHeight - 1)
+            {
+                setChapterIndex(CHAPTER_IDS.length - 1);
+                return;
+            }
+
+            const readingLine = content.getBoundingClientRect().top + 24;
+            let currentChapter = 0;
+            for (const [index, heading] of headings.entries())
+            {
+                if (heading !== null && heading.getBoundingClientRect().top > readingLine)
+                    break;
+
+                currentChapter = index;
+            }
+
+            setChapterIndex(currentChapter);
+        };
+
+        content.addEventListener("scroll", syncChapter, { passive: true });
+        const observer = new ResizeObserver(syncChapter);
+        observer.observe(content);
+        if (content.firstElementChild !== null)
+            observer.observe(content.firstElementChild);
+        syncChapter();
+
+        return () => {
+            content.removeEventListener("scroll", syncChapter);
+            observer.disconnect();
+        };
+    }, []);
+
+    function goToSection(id: string): void {
+        const content = contentRef.current;
+        const target = content?.querySelector<HTMLElement>(`#guide-${id}`);
+        if (content === null || !target)
+            return;
+
+        target.focus({ preventScroll: true });
+        if (id === "contents")
+            content.scrollTop = 0;
+        else
+            target.scrollIntoView({ block: "start" });
+        // Keep the chosen chapter even if the scroll position is clamped at the end.
+        // Сохраняем выбранную главу, даже если прокрутка упёрлась в конец.
+        jumpScrollTop.current = content.scrollTop;
+        setChapterIndex(Math.max(0, CHAPTER_IDS.indexOf(id)));
+    }
+
+    const chapterNavigation = (
+        <nav className="guide-chapter-nav" aria-label={t("guideChapterNavigation")}>
+            <button type="button" className="setup-button guide-previous-chapter" aria-label={t("guidePreviousChapter")} disabled={chapterIndex === 0} onClick={() => goToSection(CHAPTER_IDS[chapterIndex - 1])}><Icon name="chevron-down"/></button>
+            <span className="guide-chapter-count" aria-live="polite">{chapterIndex + 1} / {CHAPTER_IDS.length}</span>
+            <button type="button" className="setup-button" aria-label={t("guideNextChapter")} disabled={chapterIndex === CHAPTER_IDS.length - 1} onClick={() => goToSection(CHAPTER_IDS[chapterIndex + 1])}><Icon name="chevron-down"/></button>
+        </nav>
+    );
+
+    const guide = (
         <article className="game-guide" data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-card-decorations={accessibility.showCardDecorations} data-card-back-pattern={appearance.showCardBackPattern}>
             <nav aria-label={t("guideContents")}>
                 <details>
@@ -223,7 +296,7 @@ export function GameRules(): ReactElement {
                 <Players count={count} onChange={setCount}/>
             </Chapter>
             <Chapter id="goal">
-                <p>{renderGuideText(t("guideGoalText"))}</p>
+                <p>{renderGuideText(t("guideGoalText"), goToSection)}</p>
             </Chapter>
             <Chapter id="deck">
                 <p>{t("guideRanks")}</p>
@@ -317,10 +390,10 @@ export function GameRules(): ReactElement {
                     <span><strong>{BARREL_SCORE}</strong>{t("guideBarrel")}</span>
                     <span><strong>{WIN_SCORE}</strong>{t("guideVictory")}</span>
                 </div>
-                <p>{renderGuideText(t("guideEnter"))}</p>
-                <p>{renderGuideText(t("guideWin"))}</p>
-                <p>{renderGuideText(t("guideAttempts"))}</p>
-                <p>{renderGuideText(t("guideFrozen"))}</p>
+                <p>{renderGuideText(t("guideEnter"), goToSection)}</p>
+                <p>{renderGuideText(t("guideWin"), goToSection)}</p>
+                <p>{renderGuideText(t("guideAttempts"), goToSection)}</p>
+                <p>{renderGuideText(t("guideFrozen"), goToSection)}</p>
                 {dealer && <p>{t("guideDealerBarrel")}</p>}
                 <details>
                     <summary>{t("guideDisplace")}</summary>
@@ -336,4 +409,6 @@ export function GameRules(): ReactElement {
             </div>
         </article>
     );
+
+    return (<ScreenFrame title={t("gameRules")} onBack={onBack} contentRef={contentRef} footerNavigation={chapterNavigation}>{guide}</ScreenFrame>);
 }

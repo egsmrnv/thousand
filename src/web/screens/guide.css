@@ -6,6 +6,7 @@
 .game-guide {
     --guide-card: clamp(44px, 13vw, 68px);
     --guide-gold: var(--gold);
+    container: game-guide / inline-size;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
@@ -42,6 +43,18 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 14em), 1fr));
     column-gap: 18px;
 }
+
+.guide-chapter-nav {
+    display: grid;
+    grid-template-columns: 44px minmax(65px, auto) 44px;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+}
+
+.guide-chapter-nav .setup-button { display: grid; place-items: center; padding: 0; }
+.guide-chapter-count { text-align: center; font-variant-numeric: tabular-nums; }
+.guide-previous-chapter .icon { transform: rotate(180deg); }
 
 .guide-index, .guide-links, .guide-rule > div, .guide-note, .game-guide figure { font-size: .9em; }
 .guide-links, .guide-rule > div { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
@@ -144,7 +157,7 @@
 .guide-tip-bonus { display: inline-flex; align-items: center; gap: 4px; }
 .guide-tip-played .playing-card { opacity: .58; }
 
-@media (max-width: 590px) {
+@container game-guide (width <= 490px) {
     .guide-ranks { grid-template-columns: repeat(3, var(--guide-card)); }
     .guide-steps strong { font-size: 1.1em; }
     .guide-table { padding-inline: 8px; }

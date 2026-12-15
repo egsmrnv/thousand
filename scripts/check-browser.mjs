@@ -326,16 +326,32 @@ async function checkPreferences() {
 async function checkGameGuide() {
     const page = await browser.newPage({ viewport: { width: 320, height: 680 }, hasTouch: true });
     const guide = page.locator(".game-guide");
-    const panel = page.locator(".setup-panel");
+    const panel = page.locator(".screen-frame-panel");
+    const content = panel.locator(".screen-frame-content");
+    const footer = panel.locator(".screen-frame-footer");
+    const back = footer.locator('button[aria-keyshortcuts="Q"]');
+    const chapterCount = footer.locator(".guide-chapter-count");
     const goal = guide.locator("section:has(> #guide-goal)");
     const barrel = guide.locator("section:has(> #guide-barrel)");
     const tips = guide.locator("section:has(> #guide-tips)");
     const tip = tips.locator(".guide-tip");
+    const frameEdges = () => panel.evaluate(frame => {
+        const header = frame.querySelector(".screen-frame-header").getBoundingClientRect();
+        const footer = frame.querySelector(".screen-frame-footer").getBoundingClientRect();
+        return { top: header.top, headerHeight: header.height, bottom: footer.bottom };
+    });
+    const waitForTitleSize = size => page.waitForFunction(expected => {
+        const heading = document.querySelector(".screen-frame-header h1");
+        const scale = Number(getComputedStyle(document.documentElement).getPropertyValue("--text-scale"));
+        return heading?.parentElement.dataset.compact === String(expected === 20) && Math.abs(parseFloat(getComputedStyle(heading).fontSize) - expected * scale) < .1;
+    }, size);
 
     try {
         await page.goto(base);
         for (const language of ["en", "ru"]) {
             const ru = language === "ru";
+            const previous = footer.getByRole("button", { name: ru ? "Предыдущая глава" : "Previous chapter" });
+            const next = footer.getByRole("button", { name: ru ? "Следующая глава" : "Next chapter" });
             await page.locator(".menu-language select").selectOption(language);
             await press(page.getByRole("button", { name: ru ? "Правила игры" : "Game rules", exact: true }));
             await guide.waitFor();
@@ -347,12 +363,47 @@ async function checkGameGuide() {
             assert.equal(await guide.locator(".guide-table > span").count(), 4);
             await checkGameIcon(guide.locator(".guide-dealer .icon"), "gameDealer");
             await checkGameIcon(guide.locator("#guide-bidding .icon"), "gameBidLeader");
-            await checkWindowScroll(panel);
+            await checkWindowScroll(content);
+            await waitForTitleSize(28);
+            assert.equal(await chapterCount.textContent(), "1 / 16");
+            assert(await previous.isDisabled());
+            await next.tap();
+            assert(await guide.locator("#guide-goal:focus").isVisible());
+            assert.equal(await chapterCount.textContent(), "2 / 16");
+            await press(previous);
+            assert(await guide.locator("#guide-players:focus").isVisible());
+            assert(await previous.isDisabled());
+
+            await content.evaluate(area => { area.scrollTop = 0; });
+            await waitForTitleSize(28);
+            const expanded = await frameEdges();
+            await content.evaluate(area => { area.scrollTop = 96; });
+            await waitForTitleSize(20);
+            const compact = await frameEdges();
+            assert(compact.headerHeight < expanded.headerHeight);
+            assert(Math.abs(compact.top - expanded.top) < 1 && Math.abs(compact.bottom - expanded.bottom) < 1);
+            assert(await back.isVisible());
+            assert.deepEqual(await panel.evaluate(frame => [frame.scrollTop, window.scrollY]), [0, 0]);
+
+            await content.evaluate(area => {
+                const heading = area.querySelector("#guide-deal");
+                area.scrollTop += heading.getBoundingClientRect().top - area.getBoundingClientRect().top - 16;
+            });
+            await chapterCount.filter({ hasText: /^5 \/ 16$/ }).waitFor();
+            await content.evaluate(area => { area.scrollTop = area.scrollHeight; });
+            await chapterCount.filter({ hasText: /^16 \/ 16$/ }).waitFor();
+            assert(await next.isDisabled());
+            await press(previous);
+            assert(await guide.locator("#guide-barrel:focus").isVisible());
+            assert.equal(await chapterCount.textContent(), "15 / 16");
+            await content.evaluate(area => { area.scrollTop = 0; });
+            await waitForTitleSize(28);
             assert.equal(await goal.locator("strong").textContent(), ru ? "880 очков" : "880 points");
             const goalLink = goal.getByRole("link", { name: ru ? "бочку" : "barrel", exact: true });
             assert.equal(await goalLink.getAttribute("href"), "#guide-barrel");
             await press(goalLink);
             assert(await guide.locator("#guide-barrel:focus").isVisible());
+            assert.equal(await chapterCount.textContent(), "15 / 16");
             const exchange = guide.locator("section:has(> #guide-exchange)");
             assert.equal(await exchange.locator("#guide-exchange .guide-gold").textContent(), ru ? "Прикуп" : "talon");
             assert.equal(await exchange.locator(":scope > p .guide-gold").textContent(), ru ? "прикуп" : "talon");
@@ -395,17 +446,20 @@ async function checkGameGuide() {
                 const destination = guide.locator(`#guide-${chapter}:focus`);
                 assert(await destination.isVisible());
                 assert(await destination.evaluate(heading => {
-                    const panel = heading.closest(".setup-panel").getBoundingClientRect();
+                    const viewport = heading.closest(".screen-frame-content").getBoundingClientRect();
                     const bounds = heading.getBoundingClientRect();
-                    return bounds.top >= panel.top && bounds.bottom <= panel.bottom;
+                    return bounds.top >= viewport.top && bounds.bottom <= viewport.bottom;
                 }));
             }
             assert.equal(page.url(), url);
             await press(guide.locator(".guide-links button"));
             assert(await guide.locator("#guide-contents:focus").isVisible());
+            await waitForTitleSize(28);
+            assert.equal(await chapterCount.textContent(), "1 / 16");
             assert.equal(await guide.locator(".guide-links a").getAttribute("href"), "https://github.com/egsmrnv/thousand/blob/main/RULES.md");
             await press(guide.getByRole("button", { name: ru ? "Тактика и советы" : "Strategy & Tips", exact: true }));
             assert(await guide.locator("#guide-tips:focus").isVisible());
+            assert(await next.isDisabled());
 
             await page.keyboard.press("s");
             await selectCategory(page, ru ? "Доступность" : "Accessibility");
@@ -415,12 +469,21 @@ async function checkGameGuide() {
             await checkCardFace(guide.locator(".guide-ranks .playing-card").first(), ru, "mixed");
             const openingAce = tip.first().locator(".playing-card").first();
             await checkCardFace(openingAce, ru, "mixed");
-            for (const [width, height] of [[680, 320], [320, 680]]) {
+            for (const [width, height] of [[680, 320], [600, 320], [320, 680]]) {
                 await page.setViewportSize({ width, height });
                 await fit(page, "game guide", width);
                 assert(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
+                assert(await guide.evaluate(el => el.scrollWidth <= el.clientWidth));
                 assert(await tips.evaluate(el => el.scrollWidth <= el.clientWidth));
+                assert(await content.evaluate(el => el.clientHeight > 0 && el.scrollHeight > el.clientHeight));
+                const bounds = await back.boundingBox();
+                assert(bounds.y >= 0 && bounds.y + bounds.height <= height);
             }
+            await page.emulateMedia({ reducedMotion: "reduce" });
+            await content.evaluate(area => { area.scrollTop = 0; });
+            await waitForTitleSize(28);
+            assert.equal(await panel.locator(".screen-frame-header h1").evaluate(heading => getComputedStyle(heading).transitionDuration), "0s");
+            await page.emulateMedia({ reducedMotion: "no-preference" });
             await page.keyboard.press("s");
             await selectCategory(page, ru ? "Оформление" : "Appearance");
             await option(page, ru ? "Только заливка" : "Outline only");
@@ -432,6 +495,15 @@ async function checkGameGuide() {
             await page.keyboard.press("Escape");
             await page.keyboard.press("q");
             await page.locator(".main-menu").waitFor();
+            for (const name of ru ? ["История игр", "О проекте"] : ["Game history", "About"]) {
+                await press(page.getByRole("button", { name, exact: true }));
+                assert(await panel.locator("header h1").isVisible());
+                assert(await content.isVisible());
+                assert(await back.isVisible());
+                assert.equal(await footer.locator(".guide-chapter-nav").count(), 0);
+                await press(back);
+                await page.locator(".main-menu").waitFor();
+            }
         }
         await press(page.locator(".start-menu-button"));
         assert(await page.getByRole("radio", { name: "4", exact: true }).isChecked());

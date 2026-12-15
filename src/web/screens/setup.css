@@ -159,6 +159,69 @@
     cursor: not-allowed;
 }
 
+/* ############## */
+/* Secondary screen frame. */
+/* Области дополнительного экрана. */
+/* ############## */
+
+.screen-frame .screen-frame-panel {
+    --frame-gutter: clamp(18px, 4vw, 32px);
+    --frame-title-padding: clamp(10px, 2dvh, 16px);
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 0;
+    min-block-size: 0;
+    padding: 0;
+    overflow: clip;
+}
+
+.screen-frame-header {
+    padding: var(--frame-title-padding) var(--frame-gutter);
+    transition: padding-block var(--motion-duration) ease;
+}
+
+.screen-frame-header h1 {
+    line-height: 1.25;
+    transition: font-size var(--motion-duration) ease;
+}
+
+.screen-frame-header[data-compact="true"] { padding-block: 6px; }
+.screen-frame-header[data-compact="true"] h1 { font-size: calc(20px * var(--text-scale)); }
+
+.screen-frame-content {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-inline-size: 0;
+    padding: 6px var(--frame-gutter) 12px;
+    overflow-x: hidden;
+    overflow-anchor: none;
+    scrollbar-gutter: stable;
+}
+
+.screen-frame-content > * { flex: none; }
+.screen-frame-content:focus-visible { outline-offset: -2px; }
+
+.screen-frame-footer {
+    display: grid;
+    gap: 6px;
+    padding: 8px var(--frame-gutter);
+    border-block-start: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+}
+
+@media (max-height: 420px) {
+    .screen-frame { padding-block-end: max(8px, env(safe-area-inset-bottom)); }
+    .screen-frame .screen-frame-panel { --frame-title-padding: 8px; }
+    .screen-frame-footer { padding-block: 6px; gap: 4px; }
+}
+
+@media (max-height: 420px) and (orientation: landscape) {
+    .setup-screen.screen-frame {
+        padding-block-start: max(8px, env(safe-area-inset-top));
+        padding-inline-end: max(76px, calc(env(safe-area-inset-right) + 68px));
+    }
+}
+
 @media (max-width: 480px) {
     .setup-screen {
         padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));

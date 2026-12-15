@@ -1,4 +1,5 @@
-import type { ReactElement, ReactNode } from "react";
+import { useId, useState } from "react";
+import type { ReactElement, ReactNode, Ref, UIEvent } from "react";
 import { usePreferences } from "../preferences/context.ts";
 import { PreferencesPanel } from "../preferences/PreferencesPanel.tsx";
 import { KeyHint } from "../components/KeyHint.tsx";
@@ -15,19 +16,39 @@ type ScreenFrameProps = {
     readonly title: string;
     readonly onBack: () => void;
     readonly children: ReactNode;
+    readonly contentRef?: Ref<HTMLDivElement>;
+    readonly footerNavigation?: ReactNode;
 };
 
-export function ScreenFrame({ title, onBack, children }: ScreenFrameProps): ReactElement {
+export function ScreenFrame({ title, onBack, children, contentRef, footerNavigation }: ScreenFrameProps): ReactElement {
     const { t } = useTranslation();
     const { preferences: { appearance, accessibility } } = usePreferences();
+    const titleId = useId();
+    const [compactTitle, setCompactTitle] = useState(false);
+
+    function handleScroll(event: UIEvent<HTMLDivElement>): void {
+        const { scrollTop } = event.currentTarget;
+
+        // Keep the thresholds apart so the height change cannot toggle the title back.
+        // Разносим пороги, чтобы изменение высоты не переключало заголовок обратно.
+        if (scrollTop >= 48)
+            setCompactTitle(true);
+        else if (scrollTop <= 1)
+            setCompactTitle(false);
+    }
 
     return (
-        <main className="game-table setup-screen" data-table-theme={appearance.theme} data-felt={appearance.felt}>
-            <section className="setup-panel results-panel scroll-panel">
-                <header className="setup-header"><h1 tabIndex={-1}>{title}</h1></header>
-                {children}
-                <footer className="setup-actions">
-                    <button type="button" className="setup-button" aria-keyshortcuts={accessibility.enableLetterShortcuts ? "Q" : undefined} onClick={onBack}>{t("back")}<KeyHint keyName="Q"/></button>
+        <main className="game-table setup-screen screen-frame" data-table-theme={appearance.theme} data-felt={appearance.felt}>
+            <section className="setup-panel results-panel screen-frame-panel">
+                <header className="setup-header screen-frame-header" data-compact={compactTitle}><h1 id={titleId} tabIndex={-1}>{title}</h1></header>
+                <div ref={contentRef} className="screen-frame-content scroll-panel" role="region" aria-labelledby={titleId} tabIndex={0} onScroll={handleScroll}>
+                    {children}
+                </div>
+                <footer className="screen-frame-footer">
+                    {footerNavigation}
+                    <div className="setup-actions">
+                        <button type="button" className="setup-button" aria-keyshortcuts={accessibility.enableLetterShortcuts ? "Q" : undefined} onClick={onBack}>{t("back")}<KeyHint keyName="Q"/></button>
+                    </div>
                 </footer>
             </section>
             <PreferencesPanel/>

@@ -183,6 +183,7 @@ export type PlayerRoundScore = {
 
     readonly boltDelta: number;
     readonly bolts: number;
+    readonly boltAdded: boolean;
 
     readonly totalPoints: number;
     readonly barrelAttemptsUsed: number;

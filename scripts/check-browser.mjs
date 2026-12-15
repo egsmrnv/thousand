@@ -1039,6 +1039,27 @@ async function run(config) {
                 assert.equal(await page.locator(".bid-leader-indicator").count(),1);
                 assert.equal(await leader.getAttribute("title"),await leader.getAttribute("aria-label"));
                 await checkGameIcon(leader.locator(".icon"), "gameBidLeader");
+                const { bids, currentBid } = await page.locator('.seat-info > .seat-bid-overlay[data-visible="true"]').evaluateAll(overlays => ({
+                    currentBid: document.querySelector('.bidding-controls[data-compact="true"] .bidding-summary strong')?.textContent,
+                    bids: overlays.map(overlay => {
+                        const seat = overlay.closest(".player-seat");
+                        return {
+                            value: overlay.textContent,
+                            tone: overlay.firstElementChild.dataset.tone,
+                            active: seat.dataset.active === "true",
+                            passed: seat.dataset.passed === "true",
+                            pointerEvents: getComputedStyle(overlay).pointerEvents
+                        };
+                    })
+                }));
+                assert.equal(bids.length, count === 4 ? 3 : count);
+                assert.deepEqual(bids.filter(bid => bid.tone === "leader").map(bid => bid.value), [currentBid]);
+                for (const { value, active, passed, pointerEvents } of bids) {
+                    assert(active);
+                    assert.equal(pointerEvents, "none");
+                    if (passed) assert.equal(value, ru ? "Пас" : "Pass");
+                    else assert.match(value, /^(?:—|\d{3})$/);
+                }
                 checkedBidLeader = true;
             }
             const contractFrames = await page.locator(".seat-contract[data-progress-preview]").evaluateAll(contracts => contracts.map(contract => ({
@@ -1179,6 +1200,18 @@ async function run(config) {
                 completed++;
                 await fit(page,"round results",width);
                 await checkWindowScroll(page.locator(".round-controls"),false);
+                const boltResults = await page.locator(".round-controls .player-result").evaluateAll(results => results.map(result => ({
+                    added: result.querySelector(".result-bolt-added")?.textContent,
+                    counter: result.querySelector(".result-bolts")?.textContent,
+                    penalty: result.querySelector(".result-bolt-penalty")?.textContent
+                })));
+                for (const { added, counter, penalty } of boltResults) {
+                    if (added !== undefined) {
+                        assert.equal(added, "+1");
+                        assert.match(counter, penalty === undefined ? /^[12] \/ 3$/ : /^0 \/ 3$/);
+                    }
+                    if (penalty !== undefined) assert.equal(added, "+1");
+                }
                 if (mode === "smoke" && observedCardAction && preferencesVerified) break;
                 if (!checkedScore) {
                     await checkGameIcon(page.locator(".round-controls .dealer-indicator .icon"), "gameDealer");
@@ -1219,6 +1252,7 @@ async function run(config) {
                 await fit(page,"play",width);
                 if (!observedCardAction) {
                     assert.equal(await page.locator(".bid-leader-indicator").count(),0);
+                    assert.equal(await page.locator('.seat-bid-overlay[data-visible="true"]').count(),0);
                     const progress = page.locator(".player-seat .seat-contract");
                     assert.equal(await progress.count(), 1);
                     const contractor = page.locator('.player-seat[data-contractor="true"]');

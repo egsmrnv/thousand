@@ -69,10 +69,11 @@ export function createGameController(configuration: GameConfiguration, random: G
     let lastCut: TableObservation["lastCut"] = null;
 
     // ##############
-    // Bid challenge state.
-    // Состояние оспаривания ставок.
+    // Bidding and challenge state.
+    // Состояние торгов и оспаривания ставок.
     // ##############
 
+    const confirmedBids = new Map<number, number>();
     const challengeReviews = new Set<number>();
 
     let lastChallenge: BidChallengeResult | null = null;
@@ -188,6 +189,7 @@ export function createGameController(configuration: GameConfiguration, random: G
             selectedTalonIndex: game.exchange?.talonIndex ?? null,
             lastCut: lastCut === null ? null : copyCutOutcome(lastCut),
             handReviewPlayerId: getHandReviewPlayerId(),
+            confirmedBids: Object.fromEntries(confirmedBids),
             challengePlayerId: getChallengePlayerId(),
             lastChallenge: lastChallenge === null ? null : { ...lastChallenge },
             resignationPlayerId,
@@ -213,6 +215,7 @@ export function createGameController(configuration: GameConfiguration, random: G
     }
 
     function completeShuffle(previousDealAttempt: number, preceding: readonly GameEvent[] = []): GameUpdate {
+        confirmedBids.clear();
         const events = [...preceding];
         if (previousDealAttempt !== game.dealAttempt)
             events.push(dealAttemptStarted(previousDealAttempt));
@@ -348,8 +351,10 @@ export function createGameController(configuration: GameConfiguration, random: G
 
         // (!) All active players must review their hands.
         // (!) Все активные игроки должны проверить свои руки.
-        if (getHandReviewPlayerId() === null)
+        if (getHandReviewPlayerId() === null) {
             startBidding(game);
+            recordConfirmedBid();
+        }
     }
 
     function reviewHand(redeal: boolean): GameUpdate | void {
@@ -410,11 +415,21 @@ export function createGameController(configuration: GameConfiguration, random: G
         lastChallenge = null;
     }
 
+    function recordConfirmedBid(): void {
+        const bidding = game.bidding;
+
+        if (game.phase === GAME_PHASES.BIDDING && bidding !== null)
+            confirmedBids.set(bidding.highestBidderId, bidding.currentBid);
+        else
+            confirmedBids.clear();
+    }
+
     function raise(amount: number): void {
         checkBiddingTurn(humanPlayerId);
 
         raiseBid(game, humanPlayerId, amount);
 
+        recordConfirmedBid();
         resetChallengeState();
     }
 
@@ -423,6 +438,7 @@ export function createGameController(configuration: GameConfiguration, random: G
 
         passBid(game, humanPlayerId);
 
+        recordConfirmedBid();
         resetChallengeState();
     }
 
@@ -441,6 +457,7 @@ export function createGameController(configuration: GameConfiguration, random: G
 
         botSession.apply(playerId, decision, "turn");
 
+        recordConfirmedBid();
         resetChallengeState();
     }
 

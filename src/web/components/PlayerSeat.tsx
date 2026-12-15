@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import type { TablePlayer } from "../game/table-model.ts";
 import { Icon } from "../PlayingCard.tsx";
@@ -23,6 +24,25 @@ type PlayerSeatProps = {
 // Player seat.
 // Место игрока.
 // ##############
+
+function SeatBid({ player }: { readonly player: TablePlayer }): ReactElement {
+    const { t } = useTranslation();
+    const visible = player.bid !== null;
+    const label = player.bid === null ? null : player.hasPassed ? t("pass") : player.bid.amount ?? "—";
+    const tone = player.isHighestBidder ? "leader" : player.hasPassed ? "passed" : "neutral";
+    const [displayed, setDisplayed] = useState({ label, tone });
+
+    // Keep the last label while the overlay fades out.
+    // Сохраняем последнюю подпись, пока плашка плавно исчезает.
+    if (visible && (displayed.label !== label || displayed.tone !== tone))
+        setDisplayed({ label, tone });
+
+    return (
+        <div className="seat-bid-overlay" data-visible={visible} role="group" aria-label={t("seatBid")} aria-hidden={!visible}>
+            <span className="seat-bid-value" data-tone={displayed.tone}>{displayed.label === "—" ? <span role="img" aria-label={t("noSeatBid")}>—</span> : displayed.label}</span>
+        </div>
+    );
+}
 
 export function PlayerSeat({ player, activity, awaitingCard, onReceiveCard, onUndoTransfer, children }: PlayerSeatProps): ReactElement {
     const { t, language } = useTranslation();
@@ -76,6 +96,7 @@ export function PlayerSeat({ player, activity, awaitingCard, onReceiveCard, onUn
                         {player.hasPassed && (<span>{t("pass")}</span>)}
                     </div>
                     {onReceiveCard && (<button type="button" className="seat-transfer-target" aria-label={t("transferCardTo", { name: player.name })} onClick={onReceiveCard}/>)}
+                    <SeatBid player={player}/>
                 </div>
                 {children}
             </div>

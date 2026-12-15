@@ -47,6 +47,14 @@ test("The returned score is independent of the recorded round", () => {
     assert.deepEqual(game, before);
 });
 
+test("An ordinary bolt is reported separately from its counter and penalty", () => {
+    const { game, seats: [owner] } = completedDeal(100, [0, 65, 55], [0, 4, 4], { enableBolts: true });
+    const result = scoreRound(game).players.find(player => player.playerId === owner.id);
+    assert.equal(result.boltAdded, true);
+    assert.equal(result.bolts, 1);
+    assert.equal(result.boltDelta, 0);
+});
+
 test('third bolt reaches exactly -555 after the failed contract', () => {
     for (const enableScoreReset of [false, true]) {
         for (const enableBolts of [false, true]) {
@@ -55,6 +63,8 @@ test('third bolt reaches exactly -555 after the failed contract', () => {
             owner.bolts = 2;
             const result = scoreRound(game).players.find(player => player.playerId === owner.id);
             assert.equal(result.pointsAfterBase, -455);
+            assert.equal(result.boltAdded, enableBolts);
+            assert.equal(result.bolts, enableBolts ? 0 : 2);
             assert.equal(result.boltDelta, enableBolts ? -100 : 0);
             assert.equal(owner.bolts, enableBolts ? 0 : 2);
             assert.equal(owner.totalPoints, enableBolts ? (enableScoreReset ? 0 : -555) : -455);
@@ -67,7 +77,8 @@ test('a zero-point trick protects accrued bolts; the barrel freezes them even wi
     onBarrel.totalPoints = 880;
     onBarrel.bolts = 2;
     zeroTrickWinner.bolts = 2;
-    scoreRound(game);
+    const result = scoreRound(game);
+    assert.ok(result.players.every(player => !player.boltAdded));
     assert.equal(owner.totalPoints, 100);
     assert.equal(onBarrel.bolts, 2);
     assert.equal(onBarrel.barrelAttemptsUsed, 1);
@@ -125,6 +136,7 @@ test('resignation and sitting out preserve attempts and bolts on the barrel', ()
 
         resignContract(game, owner.id);
         const result = scoreRound(game);
+        assert.ok(result.players.every(player => !player.boltAdded));
         assert.deepEqual(preview, result.players.map(({ playerId, isActive, wasOnBarrel, baseDelta }) => ({ playerId, isActive, wasOnBarrel, baseDelta })));
         assert.equal(spectator.totalPoints, 880);
         assert.equal(spectator.barrelAttemptsUsed, 2);

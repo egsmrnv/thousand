@@ -520,6 +520,7 @@ test("Bidding starts after all hand reviews", () => {
     controller.reviewBot();
 
     assert.equal(controller.getObservation().phase, GAME_PHASES.DEALING);
+    assert.deepEqual(controller.getObservation().confirmedBids, {});
 
     controller.reviewBot();
 
@@ -539,8 +540,13 @@ test("Inactive dealer does not review a hand", () => {
     controller.reviewBot();
     controller.reviewBot();
 
-    assert.equal(controller.getObservation().phase, GAME_PHASES.BIDDING);
-    assert.equal(controller.getObservation().handReviewPlayerId, null);
+    const observation = controller.getObservation();
+    assert.equal(observation.phase, GAME_PHASES.BIDDING);
+    assert.equal(observation.handReviewPlayerId, null);
+    const players = getTablePlayers(observation, controller.getBotId);
+    assert.equal(players.find(player => player.isDealer).bid, null);
+    assert.equal(players.filter(player => player.bid !== null).length, 3);
+    assert.deepEqual(observation.confirmedBids, { [observation.bidding.highestBidderId]: 100 });
 });
 
 test("Hand review rejects a disabled redeal", () => {
@@ -616,6 +622,7 @@ test("The bid leader follows accepted bids independently of the turn and disappe
     const leaders = () => tablePlayers().filter(player => player.isHighestBidder);
 
     assert.equal(controller.getObservation().bidding.currentBid, 100);
+    assert.deepEqual(tablePlayers().map(player => player.bid?.amount), [100, null, null]);
     assert.deepEqual(leaders().map(player => player.playerId), [0]);
     assert.equal(leaders()[0].isCurrent, false);
 
@@ -623,22 +630,30 @@ test("The bid leader follows accepted bids independently of the turn and disappe
     const before = controller.getObservation();
     const cursor = controller.getEventCursor();
     assert.equal(before.challengePlayerId, 0);
+    assert.deepEqual(before.confirmedBids, { 0: 100, 1: 105 });
+    controller.getObservation().confirmedBids[0] = 999;
     assert.deepEqual(leaders().map(player => player.playerId), [1]);
     assert.throws(() => controller.raise(999));
     assert.deepEqual(controller.getObservation(), before);
     assert.equal(controller.getEventCursor(), cursor);
     controller.challenge(true);
     assert.deepEqual(leaders().map(player => player.playerId), [1]);
+    assert.deepEqual(controller.getObservation().confirmedBids, before.confirmedBids);
 
     controller.bidBot();
+    assert.deepEqual(tablePlayers().map(player => player.bid?.amount), [100, 105, 110]);
     assert.deepEqual(leaders().map(player => player.playerId), [2]);
     assert.equal(leaders()[0].isDealer, true);
     controller.challenge(false);
     controller.challengeBot();
     controller.pass();
+    assert.equal(tablePlayers()[0].hasPassed, true);
+    assert.equal(tablePlayers()[0].bid.amount, 100);
     assert.deepEqual(leaders().map(player => player.playerId), [2]);
     controller.bidBot();
     assert.equal(controller.getObservation().phase, GAME_PHASES.EXCHANGING);
+    assert.deepEqual(controller.getObservation().confirmedBids, {});
+    assert.ok(tablePlayers().every(player => player.bid === null));
     assert.deepEqual(leaders(), []);
 });
 
@@ -703,6 +718,7 @@ for (const computer of [false, true]) {
                 controller.raise(amount);
             else
                 controller.bidBot();
+            assert.equal(controller.getObservation().confirmedBids[beforeBid.currentPlayerId], amount);
 
             if (amount < 125)
             {
@@ -721,6 +737,7 @@ for (const computer of [false, true]) {
         const challengerId = controller.getObservation().challengePlayerId;
         const { batch, observation } = computer ? runAutomaticAction(controller, "challenge") : controller.challenge(true);
         assert.equal(observation.lastChallenge.confirmed, true);
+        assert.deepEqual(observation.confirmedBids, {});
         assert.deepEqual(batch.events, [
             { kind: "bidChallenged", bidderId: before.bidding.highestBidderId, challengerId, amount: 125, confirmed: true },
             { kind: "dealAttemptStarted", previousDealAttempt: before.dealAttempt, dealAttempt: observation.dealAttempt },

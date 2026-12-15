@@ -80,7 +80,7 @@ function PlayerScore({ score, player, observation }: PlayerScoreProps): ReactEle
 
                 {resetAfterBase !== 0 && (<><dt>{t("scoreReset")}</dt><dd>{formatDelta(resetAfterBase)}</dd></>)}
 
-                {rules.enableBolts && (<><dt>{t("bolts")}</dt><dd className="result-bolts">{score.bolts} / {BOLT_PENALTY_LIMIT}</dd></>)}
+                {rules.enableBolts && (<><dt>{t("bolts")}{score.boltAdded && (<> <strong className="result-bolt-added">+1</strong></>)}</dt><dd className="result-bolts">{score.bolts} / {BOLT_PENALTY_LIMIT}</dd></>)}
 
                 {score.boltDelta !== 0 && (<><dt>{t("boltPenalty")}</dt><dd className="result-bolt-penalty" data-delta={-1}>{formatDelta(score.boltDelta)}</dd></>)}
 

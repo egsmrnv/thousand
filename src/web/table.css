@@ -709,6 +709,8 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 /* Информация об игроке. */
 
 .seat-info {
+    position: relative;
+    isolation: isolate;
     display: grid;
     gap: 6px;
     width: 100%;
@@ -718,6 +720,40 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     border: 1px solid color-mix(in srgb, var(--table-text) 15%, transparent);
     border-radius: 12px;
 }
+
+.seat-bid-overlay {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 2px;
+    border-radius: inherit;
+    background: color-mix(in srgb, var(--felt-edge) 78%, transparent);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity var(--motion-duration) ease-out, visibility var(--motion-duration);
+}
+
+.seat-bid-overlay[data-visible="true"] { opacity: 1; visibility: visible; }
+:root[data-reduced-motion="game"] .seat-bid-overlay { transition: none; }
+
+.seat-bid-value {
+    max-inline-size: 100%;
+    padding: 2px .5em;
+    border-radius: 6px;
+    background: var(--track);
+    color: var(--ink);
+    font-size: calc(clamp(12px, 2.8vmin, 18px) * var(--text-scale));
+    font-weight: 700;
+    line-height: 1.1;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.seat-bid-value[data-tone="leader"] { background: var(--table-accent); color: var(--table-accent-ink); }
+.seat-bid-value[data-tone="passed"] { color: color-mix(in srgb, var(--ink) 72%, var(--track)); }
 
 .seat-heading {
     display: flex;
@@ -757,6 +793,7 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 }
 .dealer-indicator, .hand-talon .icon { background: var(--gold); color: #242014; }
 :is(.initiative-indicator, .bid-leader-indicator) { background: var(--highlight); color: #18241e; }
+.bid-leader-indicator { z-index: 2; }
 :is(.dealer-indicator, .initiative-indicator, .bid-leader-indicator) .icon { width: 15px; height: 15px; }
 
 /* Keep the dealer badge clear when the dealer leads the bidding or holds the initiative. */
@@ -1227,7 +1264,6 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 .exchange-guide [role="status"] { display: grid; gap: 2px; }
 .exchange-guide small { font-size: .85em; }
 
-.table-layout[data-exchanging="true"] .seat-info { position: relative; }
 .seat-transfer-target {
     position: absolute;
     inset: 0;
@@ -1543,6 +1579,8 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 }
 
 .score-breakdown dt { opacity: .75; }
+.score-breakdown dt:has(.result-bolt-added) { opacity: 1; color: color-mix(in srgb, currentColor 75%, transparent); }
+.result-bolt-added { color: var(--table-red); white-space: nowrap; }
 
 .score-breakdown dd {
     margin: 0;

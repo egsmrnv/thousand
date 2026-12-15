@@ -86,12 +86,12 @@ export function getResignationBaseScores(game: GameState, playerId: number): rea
 // ##############
 
 /**
- * Рассчитывает количество болтов и списание очков.
- * Calculates the bolt count and bolt penalty.
+ * Рассчитывает начисление болта, итоговый счётчик и списание очков.
+ * Reports the bolt award, final counter and penalty.
  *
  * (!) Does not modify the player state.
  */
-function calculateBolts(game: GameState, player: PlayerState, isActive: boolean, resigned: boolean): { bolts: number; boltDelta: number } {
+function calculateBolts(game: GameState, player: PlayerState, isActive: boolean, resigned: boolean): Pick<PlayerRoundScore, "bolts" | "boltDelta" | "boltAdded"> {
     let bolts = player.bolts;
 
     // (!) No bolts if:
@@ -103,7 +103,8 @@ function calculateBolts(game: GameState, player: PlayerState, isActive: boolean,
     if (!game.rules.enableBolts || player.totalPoints === BARREL_SCORE || !isActive || resigned || player.tricksWon > 0)
         return {
             bolts: bolts,
-            boltDelta: 0
+            boltDelta: 0,
+            boltAdded: false
         };
 
     // Add one bolt
@@ -113,12 +114,14 @@ function calculateBolts(game: GameState, player: PlayerState, isActive: boolean,
     if (bolts >= BOLT_PENALTY_LIMIT)
         return {
             bolts: 0,
-            boltDelta: -PENALTY_POINTS
+            boltDelta: -PENALTY_POINTS,
+            boltAdded: true
         };
 
     return {
         bolts: bolts,
-        boltDelta: 0
+        boltDelta: 0,
+        boltAdded: true
     };
 }
 
@@ -209,10 +212,10 @@ export function calculateRoundScores(game: GameState): RoundScoreResult {
         const pointsAfterBase = applyScoreReset(player.totalPoints + baseDelta, game.rules.enableScoreReset);
 
         // Calculate bolts and penalties.
-        const { bolts, boltDelta } = calculateBolts(game, player, isActive, contract.resigned);
+        const boltResult = calculateBolts(game, player, isActive, contract.resigned);
 
         // Check score reset again.
-        const totalPoints = applyScoreReset(pointsAfterBase + boltDelta, game.rules.enableScoreReset);
+        const totalPoints = applyScoreReset(pointsAfterBase + boltResult.boltDelta, game.rules.enableScoreReset);
 
         // Save the calculated result without modifying the player.
         players.push({
@@ -224,8 +227,7 @@ export function calculateRoundScores(game: GameState): RoundScoreResult {
             baseDelta: baseDelta,
             pointsAfterBase: pointsAfterBase,
 
-            boltDelta: boltDelta,
-            bolts: bolts,
+            ...boltResult,
 
             totalPoints: totalPoints,
             barrelAttemptsUsed: player.barrelAttemptsUsed

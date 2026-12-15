@@ -31,6 +31,7 @@ export type TablePlayer = PublicPlayerState & {
     } | null;
 
     readonly hasPassed: boolean;
+    readonly bid: { readonly amount: number | null } | null;
 };
 
 // ##############
@@ -77,6 +78,7 @@ export function getTablePlayers(observation: TableObservation, getBotId: (player
                 remaining: Math.max(0, contract.amount - player.roundPoints)
             } : null,
             hasPassed: observation.phase === GAME_PHASES.BIDDING && (observation.bidding?.passedPlayerIds.includes(player.playerId) ?? false),
+            bid: observation.phase === GAME_PHASES.BIDDING && player.isActive ? { amount: observation.confirmedBids[player.playerId] ?? null } : null
         };
     });
 }

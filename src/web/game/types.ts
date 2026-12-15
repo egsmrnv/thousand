@@ -69,6 +69,7 @@ export type TableObservation = PlayerObservation & {
 
     readonly handReviewPlayerId: number | null;
 
+    readonly confirmedBids: Readonly<Partial<Record<number, number>>>;
     readonly challengePlayerId: number | null;
     readonly lastChallenge: BidChallengeResult | null;
 

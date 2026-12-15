@@ -231,6 +231,8 @@ export const MESSAGES = {
     // Bidding. / Торговля.
 
     currentBid: { ru: "Текущая ставка", en: "Current bid" },
+    seatBid: { ru: "Ставка игрока", en: "Player bid" },
+    noSeatBid: { ru: "Ставки пока нет", en: "No bid yet" },
     justifiedBid: { ru: "Обоснованная ставка: {amount}", en: "Justified bid: {amount}" },
     bluffConfirmed: { ru: "Блеф подтверждён", en: "Bluff confirmed" },
     bidJustified: { ru: "Ставка обоснована", en: "Bid justified" },

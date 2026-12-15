@@ -1073,6 +1073,14 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     width: clamp(20px, min(15vw, 13dvh, 42cqb), 105px);
 }
 
+.trick-card-face { position: relative; width: 100%; }
+.trick-card-face > .hand-card-indicators { width: calc(100% - 2px); }
+.trick-card-face > [data-card-play-hidden] + .hand-card-indicators { visibility: hidden; }
+
+@container hand-labels (width < 6em) {
+    .trick-card-face .hand-marriage > span { display: none; }
+}
+
 .card-play-effects {
     position: absolute;
     inset: 0;

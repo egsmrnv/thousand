@@ -1,4 +1,4 @@
-import { GAME_PHASES, createGame, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards, declareContract, canResignContract, resignContract, getResignationBaseScores, playCard, copyCard, getCardsPoints, scoreRound } from "thousand-game";
+import { GAME_PHASES, createGame, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards, declareContract, canResignContract, resignContract, getResignationBaseScores, playCard, copyCard, getCardId, getCardsPoints, scoreRound } from "thousand-game";
 import type { CutResult, CardTransfer, Card, PlayedCard, MarriageDeclaration, TrickResult, PlayCardResult, RoundResult, TrumpState } from "thousand-game";
 
 import { createBotSession, createPlayerObservation } from "../../bots/index.ts";
@@ -91,6 +91,7 @@ export function createGameController(configuration: GameConfiguration, random: G
 
     let lastTrick: TrickResult | null = null;
     let lastMarriage: TableObservation["lastMarriage"] = null;
+    let trickMarriageCardId: number | null = null;
     let lastPlayPenalized = false;
 
     // ##############
@@ -193,6 +194,7 @@ export function createGameController(configuration: GameConfiguration, random: G
             resignationBaseScores: resignationPlayerId === humanPlayerId ? getResignationBaseScores(game, humanPlayerId) : null,
             lastTrick: copyLastTrick(),
             lastMarriage: lastMarriage === null ? null : { ...copyPlayedCard(lastMarriage), ...copyMarriage(lastMarriage) },
+            trickMarriageCardId,
             lastPlayPenalized,
             roundResult: game.roundResult === null ? null : copyRoundResult(game.roundResult),
             roundHistory: roundHistory.map(copyCompletedRound)
@@ -222,6 +224,7 @@ export function createGameController(configuration: GameConfiguration, random: G
     function resetTrickState(): void {
         lastTrick = null;
         lastMarriage = null;
+        trickMarriageCardId = null;
         lastPlayPenalized = false;
     }
 
@@ -654,9 +657,12 @@ export function createGameController(configuration: GameConfiguration, random: G
         lastPlayPenalized = result.outcome === 1;
 
         if (result.outcome === 1)
+        {
+            trickMarriageCardId = null;
             return completeShuffle(previousDealAttempt, [
                 { kind: "dangerZonePenalty", dealAttempt: previousDealAttempt, playerId: result.penalty.playerId, points: result.penalty.points }
             ]);
+        }
 
         const { playerId, card } = result.played;
         const events: GameEvent[] = [{ kind: "cardPlayed", playerId, card: copyCard(card) }];
@@ -664,6 +670,7 @@ export function createGameController(configuration: GameConfiguration, random: G
         if (marriage !== null)
         {
             lastMarriage = { ...copyPlayedCard(result.played), ...copyMarriage(marriage) };
+            trickMarriageCardId = getCardId(card);
             events.push({ kind: "marriageDeclared", playerId, marriage: copyMarriage(marriage) });
         }
 
@@ -738,8 +745,7 @@ export function createGameController(configuration: GameConfiguration, random: G
         if (lastTrick === null)
             throw new Error("No completed trick.");
 
-        lastTrick = null;
-        lastMarriage = null;
+        resetTrickState();
     }
 
     // ##############

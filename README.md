@@ -41,7 +41,7 @@ The table and the [card studio](./tools/card-studio) share [PlayingCard](./src/w
 
 Required decisions open over the table and block the toolbar. A flag marks the leading bidder while bidding is open. View table is available when challenging a bid or reviewing a hand eligible for a redeal. The selected talon moves to the winning bidder and clears from the center. A visible bot talon can be reviewed briefly. During exchange, cards received from the talon carry a Talon badge. Select a card and choose a recipient, or use Transfer card or Enter for a random remaining recipient. Activate an assigned card to show Undo transfer. Cards move together once all recipients have a card, then the contract dialog can open. Round history, settings and keyboard help pause local automation while open.
 
-In Game, Highlight marriages is on by default and marks king–queen pairs in your hand as soon as the cards are dealt. During exchange, the hints reflect the cards you are keeping. A game with penalties and either DangerZone or bidding bluff locks the hint off for that game.
+In Game, Highlight marriages is on by default and marks king–queen pairs in your hand as soon as the cards are dealt. During exchange, the hints reflect the cards you are keeping. On the table, a badge marks the card used to declare a marriage until the trick is collected. A game with penalties and either DangerZone or bidding bluff locks this setting off for that game.
 
 During play, the contract meter and the points left to reach the target follow the animated round score. Round results animate each score to its confirmed total and highlight the contract, bolts and barrel changes. Table penalties briefly mark the affected player's score, and the final screen highlights the winner. Reduce motion shows the exact values immediately. The next deal, game history and archive are available as soon as the result is recorded.
 
@@ -208,7 +208,7 @@ npm run cli
 
 Во время розыгрыша шкала заказа и подсказка об оставшихся очках меняются синхронно со счётом раздачи. В итогах раздачи счёт каждого игрока меняется до подтверждённого значения. Результат заказа, болты и события бочки выделяются. Штраф за столом подсвечивает счёт игрока, а итоговый экран выделяет победителя. При уменьшенном движении точные значения видны сразу. Следующая раздача, история и архив доступны сразу после записи результата.
 
-В разделе «Игра» настройка «Подсвечивать марьяжи» по умолчанию включена. Она отмечает короля и даму одной масти сразу после раздачи. При обмене подсказки учитывают карты, которые остаются у вас. Если в партии включены штрафы и действует DangerZone или блеф в торгах, подсветка отключается до конца партии.
+В разделе «Игра» настройка «Подсвечивать марьяжи» по умолчанию включена. Она отмечает короля и даму одной масти сразу после раздачи. При обмене подсказки учитывают карты, которые остаются у вас. На столе плашка отмечает карту, которой объявили марьяж, до сбора взятки. Если в партии включены штрафы и действует DangerZone или блеф в торгах, подсветка отключается до конца партии.
 
 При запущенных игровом сервере и конструкторе команда `npm run test:web:browser` проверяет раскладку, настройки, мышь и касания в Chromium. Аргумент `-- full` запускает полные партии с клавиатуры для трёх размеров стола. Для скрипта нужны отдельно установленные Playwright и Chromium. Если Playwright установлен вне проекта, укажите путь к его `index.mjs` в `THOUSAND_PLAYWRIGHT`.
 

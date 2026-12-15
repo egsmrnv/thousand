@@ -38,7 +38,8 @@ export function animateCards(layer: Element, moves: readonly CardMotion[], key: 
             effect.style.top = `${bounds.top - top}px`;
             effect.style.width = `${bounds.width}px`;
             effect.style.height = `${bounds.height}px`;
-            effect.append(face.cloneNode(true));
+            const source = collect ? face.closest(".trick-card-face") ?? face : face;
+            effect.append(source.cloneNode(true));
             effects.push(effect);
             layer.append(effect);
 

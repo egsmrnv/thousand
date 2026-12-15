@@ -467,7 +467,9 @@ async function openSession({count, width, height, language, touch = false, dange
                     cardPlay.plays.push({ playerId, batch, duration, completed: document.querySelector("[data-completed-trick]") !== null, talonHidden: talon?.hasAttribute("data-card-collection-hidden") });
                 else {
                     const kind = talon?.getAttribute("data-card-collection-hidden") === key ? "talon" : "trick";
-                    cardPlay.collections.push({ kind, batch, key, playerId, duration, talonHidden: talon?.hasAttribute("data-card-collection-hidden") });
+                    const marriageBadge = this.querySelector(".hand-marriage") !== null;
+                    const trickHasMarriageBadge = document.querySelector(".trick-cards[data-card-collection-hidden] .hand-marriage") !== null;
+                    cardPlay.collections.push({ kind, batch, key, playerId, duration, marriageBadge, trickHasMarriageBadge, talonHidden: talon?.hasAttribute("data-card-collection-hidden") });
                 }
 
                 if (play && cardPlay.holdHuman && playerId === "0") {
@@ -901,6 +903,17 @@ async function run(config) {
                 assert.equal(await announcedSuit.locator("use").getAttribute("href"), await trump.locator("use").getAttribute("href"));
                 assert.equal(await announcedSuit.innerText(), await trump.innerText());
                 assert.equal(await announcedSuit.evaluate(el=>getComputedStyle(el).color), await trump.evaluate(el=>getComputedStyle(el).color));
+                const declarer = await page.locator(".marriage-result").getAttribute("data-player-id");
+                const indicator = page.locator(`.trick-card[data-player-id="${declarer}"] > .trick-card-face > .hand-card-indicators`);
+                const badge = indicator.locator(".hand-marriage");
+                assert.equal(await badge.count(), Number(allowMarriageHighlights));
+                if (allowMarriageHighlights) {
+                    await checkGameIcon(badge.locator(".icon"),"gameMarriage");
+                    assert.equal(await indicator.getAttribute("aria-label"),ru ? "Марьяж" : "Marriage");
+                    if (!animationsEnabled) assert(await badge.isVisible());
+                    if (width <= 320)
+                        assert.equal(await badge.locator(":scope > span").evaluate(label=>getComputedStyle(label).display),"none");
+                }
                 await page.screenshot({path:`${root}/marriage-${count}-${width}.png`});
                 checkedMarriage = true;
             }
@@ -1091,6 +1104,7 @@ async function run(config) {
                         assert.equal(await focusCard.getAttribute("aria-pressed"),"true");
 
                         if (checkedMarriage && !checkedPlayOnly) {
+                            const cardId = await focusCard.getAttribute("data-card-id");
                             await page.keyboard.press("s");
                             await selectCategory(page,ru?"Доступность":"Accessibility");
                             const letters = page.getByRole("checkbox",{name:ru?"Буквенные горячие клавиши":"Letter shortcuts",exact:true});
@@ -1107,6 +1121,7 @@ async function run(config) {
                             if (ru) await focusCard.dispatchEvent("keydown",{key:"з",code:"KeyP"});
                             else await press(playOnly,"p");
                             assert.equal(await page.locator('.marriage-result[data-player-id="0"]').count(),0);
+                            assert.equal(await page.locator(`.trick-card[data-card-id="${cardId}"] .hand-marriage`).count(),0);
                             checkedPlayOnly = true;
                         } else {
                             await page.keyboard.press("Enter");
@@ -1508,6 +1523,12 @@ async function run(config) {
             const trick = collections.find(effect => effect.kind === "trick");
             assert(trick);
             assert.equal(collections.filter(effect => effect.key === trick.key).length, Math.min(count, 3));
+            if (allowMarriageHighlights)
+                assert(collections.some(effect => effect.kind === "trick" && effect.marriageBadge));
+            for (const key of new Set(collections.filter(effect => effect.kind === "trick").map(effect => effect.key))) {
+                const cards = collections.filter(effect => effect.key === key);
+                assert.equal(cards.filter(effect => effect.marriageBadge).length, Number(cards[0].trickHasMarriageBadge));
+            }
             const flight = plays.find(play => play.batch === trick.batch);
             assert(flight?.completed);
             assert.equal(flight.duration, trick.duration);

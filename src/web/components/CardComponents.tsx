@@ -23,6 +23,15 @@ export function CardBack({ style }: { readonly style?: CSSProperties; }): ReactE
 }
 
 // ##############
+// Marriage badge.
+// Плашка марьяжа.
+// ##############
+
+export function MarriageBadge({ label }: { readonly label: string }): ReactElement {
+    return (<span className="hand-marriage"><Icon name="gameMarriage"/><span>{label}</span></span>);
+}
+
+// ##############
 // Hidden hand.
 // Закрытая рука.
 // ##############
@@ -205,7 +214,7 @@ export function PlayerHand({ cards, style, compact, highlightMarriages, actionCa
                                 <PlayingCard {...face} style={style} compact={compact}/>
                                 {recipient !== undefined ? (<span className="hand-assignment" aria-hidden="true">{recipient.symbol} {recipient.name}</span>) : (isTalon || isMarriage) && (
                                     <span className="hand-card-indicators" aria-hidden="true">
-                                        {isMarriage && (<span className="hand-marriage"><Icon name="gameMarriage"/><span>{t("marriage")}</span></span>)}
+                                        {isMarriage && (<MarriageBadge label={t("marriage")}/>)}
                                         {isTalon && (<span className="hand-talon"><Icon name="cards"/><span>{t("talon")}</span></span>)}
                                     </span>
                                 )}

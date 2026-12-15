@@ -77,6 +77,7 @@ export type TableObservation = PlayerObservation & {
 
     readonly lastTrick: TrickResult | null;
     readonly lastMarriage: (PlayedCard & MarriageDeclaration) | null;
+    readonly trickMarriageCardId: number | null;
     readonly lastPlayPenalized: boolean;
 
     readonly roundResult: RoundResult | null;

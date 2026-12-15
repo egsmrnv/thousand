@@ -5,7 +5,7 @@ import { CUT_PENALTY_LIMIT, GAME_PHASES, getCardId } from "thousand-game";
 import { PlayingCard } from "../PlayingCard.tsx";
 import type { CardStyle } from "../PlayingCard.tsx";
 
-import { DeckPile, TalonPile } from "./CardComponents.tsx";
+import { DeckPile, MarriageBadge, TalonPile } from "./CardComponents.tsx";
 import { TrickControls } from "./TrickControls.tsx";
 
 import type { TableObservation } from "../game/types.ts";
@@ -25,10 +25,11 @@ type TableCardsProps = {
     readonly players: readonly TablePlayer[];
     readonly style: CardStyle;
     readonly compact: boolean;
+    readonly highlightMarriages: boolean;
     readonly showTakenTalon: boolean;
 };
 
-export function TableCards({ observation, players, style, compact, showTakenTalon }: TableCardsProps): ReactElement | null {
+export function TableCards({ observation, players, style, compact, highlightMarriages, showTakenTalon }: TableCardsProps): ReactElement | null {
     const { language, t } = useTranslation();
 
     const isCutting = observation.phase === GAME_PHASES.CUTTING || (observation.phase === GAME_PHASES.DEALING && observation.deckCount > 0);
@@ -84,13 +85,21 @@ export function TableCards({ observation, players, style, compact, showTakenTalo
                 <TrickControls observation={observation} players={players} style={style}/>
                 {displayedTrick.length > 0 && (
                     <section className="trick-cards" aria-label={lastTrick === null ? t("currentTrick") : t("completedTrick")} data-completed-trick={lastTrick !== null || undefined}>
-                        {displayedTrick.map(play => (
-                            <div className="trick-card" key={getCardId(play.card)} data-player-id={play.playerId} data-card-id={getCardId(play.card)} data-winner={lastTrick?.winnerId === play.playerId}>
-                                <PlayingCard {...toCardFace(play.card, language)} style={style} compact={compact}/>
-                                {observation.lastMarriage?.playerId === play.playerId && marriageCardId === getCardId(play.card) && (<span className="marriage-card-glow" aria-hidden="true"/>)}
-                                <span className="card-group-label">{players.find(player => player.playerId === play.playerId)?.name}</span>
-                            </div>
-                        ))}
+                        {displayedTrick.map(play => {
+                            const cardId = getCardId(play.card);
+                            const showMarriage = highlightMarriages && observation.trickMarriageCardId === cardId;
+
+                            return (
+                                <div className="trick-card" key={cardId} data-player-id={play.playerId} data-card-id={cardId} data-winner={lastTrick?.winnerId === play.playerId}>
+                                    <div className="trick-card-face">
+                                        <PlayingCard {...toCardFace(play.card, language)} style={style} compact={compact}/>
+                                        {showMarriage && (<span className="hand-card-indicators" role="img" aria-label={t("marriage")}><MarriageBadge label={t("marriage")}/></span>)}
+                                    </div>
+                                    {observation.lastMarriage?.playerId === play.playerId && marriageCardId === cardId && (<span className="marriage-card-glow" aria-hidden="true"/>)}
+                                    <span className="card-group-label">{players.find(player => player.playerId === play.playerId)?.name}</span>
+                                </div>
+                            );
+                        })}
                     </section>
                 )}
             </div>)}

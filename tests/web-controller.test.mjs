@@ -1433,6 +1433,7 @@ test("Browser declares a marriage and exposes the new trump", () => {
 
     const input = { ...marriageCard, privateData: { text: "not public" } };
     const beforeMarriage = controller.getObservation();
+    assert.equal(beforeMarriage.trickMarriageCardId, null);
     const { batch, observation } = controller.play(input, true);
 
     const after = controller.getObservation();
@@ -1443,6 +1444,7 @@ test("Browser declares a marriage and exposes the new trump", () => {
     assert.equal(after.players[0].roundPoints, 100);
     assert.deepEqual(getRoundPointChanges(beforeMarriage, after), [{ playerId: 0, previous: 0, roundPoints: 100 }]);
     assert.deepEqual(after.lastMarriage, { playerId: 0, card: marriageCard, kind: "suit", suit: SUITS.HEARTS, points: 100 });
+    assert.equal(after.trickMarriageCardId, getCardId(marriageCard));
     assert.deepEqual(batch.events, [
         { kind: "cardPlayed", playerId: 0, card: marriageCard },
         { kind: "marriageDeclared", playerId: 0, marriage: { kind: "suit", suit: SUITS.HEARTS, points: 100 } },
@@ -1456,6 +1458,13 @@ test("Browser declares a marriage and exposes the new trump", () => {
     assert.deepEqual(observation.lastMarriage.card, marriageCard);
     observation.lastMarriage.card.rank = RANKS.ACE;
     assert.deepEqual(controller.getObservation(), after);
+
+    const completed = controller.playBot().observation;
+    assert.equal(completed.lastMarriage, null);
+    assert.ok(completed.lastTrick.cards.some(play => getCardId(play.card) === completed.trickMarriageCardId));
+    assert.equal(completed.trickMarriageCardId, getCardId(marriageCard));
+    controller.continueTrick();
+    assert.equal(controller.getObservation().trickMarriageCardId, null);
 });
 
 function randomForOpeningHand(requiredCards, playerId = 0) {
@@ -1485,6 +1494,22 @@ function randomForOpeningHand(requiredCards, playerId = 0) {
 
     return () => samples.shift() ?? 0.99;
 }
+
+test("Playing a marriage card without declaring leaves no trick marker", () => {
+    const card = { suit: SUITS.HEARTS, rank: RANKS.KING };
+    const random = randomForOpeningHand([card, { suit: SUITS.HEARTS, rank: RANKS.QUEEN }]);
+    const controller = createExchangeController(2, trickStrategy, { requireTrickBeforeMarriage: false }, random);
+    controller.take(0);
+    const transfer = controller.getObservation().hand.find(card => card.suit !== SUITS.HEARTS);
+    assert.ok(transfer);
+    controller.exchange([{ recipientId: 1, card: transfer }]);
+    controller.order(controller.getObservation().actions.minContract);
+    controller.reviewResignation(false);
+
+    assert(getHandInteraction(controller.getObservation()).marriageCardIds.has(getCardId(card)));
+    const { observation } = controller.play(card, false);
+    assert.equal(observation.trickMarriageCardId, null);
+});
 
 for (const [firstSuit, newSuit] of [[SUITS.HEARTS, SUITS.DIAMONDS], [SUITS.DIAMONDS, SUITS.CLUBS], [SUITS.CLUBS, SUITS.SPADES], [SUITS.SPADES, SUITS.HEARTS]]) {
     test(`A suit marriage changes an existing trump to suit ${newSuit}`, () => {
@@ -1537,6 +1562,7 @@ test("A bot marriage publishes the same confirmed presentation facts", () => {
     ]);
     assert.equal(observation.currentPlayerId, 0);
     assert.equal(getAutomaticAction(observation), null);
+    assert.equal(observation.trickMarriageCardId, getCardId(card));
 });
 
 test("An ace marriage emits its bonus and preserves an existing trump", () => {
@@ -1563,6 +1589,7 @@ test("An ace marriage emits its bonus and preserves an existing trump", () => {
         { kind: "marriageDeclared", playerId: 0, marriage: { kind: "ace", points: MARRIAGE_ACE_POINTS } }
     ]);
     assert.deepEqual(observation.lastMarriage, { playerId: 0, card, kind: "ace", points: MARRIAGE_ACE_POINTS });
+    assert.equal(observation.trickMarriageCardId, getCardId(card));
     assert.deepEqual(observation.trump, before.trump);
     assert.equal(observation.players[0].roundPoints, before.players[0].roundPoints + MARRIAGE_ACE_POINTS);
     assert.deepEqual(getRoundPointChanges(before, observation), [{ playerId: 0, previous: before.players[0].roundPoints, roundPoints: observation.players[0].roundPoints }]);
@@ -1831,6 +1858,7 @@ test("DangerZone penalizes an illegal card play", () => {
     assert.equal(after.lastPlayPenalized, true);
     assert.equal(after.lastTrick, null);
     assert.equal(after.lastMarriage, null);
+    assert.equal(after.trickMarriageCardId, null);
     assert.deepEqual(observation, after);
     assert.equal(batch.dealAttempt, before.dealAttempt + 1);
     assert.equal(batch.roundNumber, before.roundNumber);

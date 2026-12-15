@@ -66,6 +66,7 @@ type GameTableProps = {
 export function GameTable({ observation, players, tableRef, handInteraction, dealing, showTakenTalon, actionCardId, canDeclareSelected, onSelectCard, onConfirmCard, onKeyDown, toolbar, tableStatus, decision, historyDialog, onPreferencesOpenChange, playerActivity, centerStatus, centerActions, secondaryActions, cardActions, exchange, roundResults }: GameTableProps): ReactElement {
     const { t } = useTranslation();
     const { preferences: { appearance, gameplay, accessibility: { cardLayout, showCardDecorations } } } = usePreferences();
+    const highlightMarriages = gameplay.highlightMarriages && handInteraction.allowMarriageHighlights;
     const talonCardIds = exchange === null ? undefined : new Set(observation.visibleTalon.map(getCardId));
     const assignedRecipients = new Map<number, TablePlayer>();
     for (const { recipientId, card } of exchange?.transfers ?? [])
@@ -93,7 +94,7 @@ export function GameTable({ observation, players, tableRef, handInteraction, dea
                 <div className="table-middle">
                     <div className="table-display">
                         {centerStatus}
-                        <TableCards observation={observation} players={players} style={appearance.style} compact={cardLayout !== "full"} showTakenTalon={showTakenTalon}/>
+                        <TableCards observation={observation} players={players} style={appearance.style} compact={cardLayout !== "full"} highlightMarriages={highlightMarriages} showTakenTalon={showTakenTalon}/>
                         {secondaryActions}
                     </div>
                     <div className="table-actions scroll-panel">
@@ -101,7 +102,7 @@ export function GameTable({ observation, players, tableRef, handInteraction, dea
                     </div>
                     {exchange?.guide}
                 </div>
-                <PlayerHand cards={observation.hand} style={appearance.style} compact={cardLayout === "compact"} highlightMarriages={!dealing && gameplay.highlightMarriages && handInteraction.allowMarriageHighlights} actionCardId={actionCardId} legalCardIds={handInteraction.legalCardIds} canPlay={handInteraction.canPlay} canDeclareSelected={canDeclareSelected} assignedRecipients={assignedRecipients} talonCardIds={talonCardIds} onSelect={onSelectCard} onSelectAssigned={exchange?.onSelectAssigned} onConfirm={onConfirmCard} onTransfer={exchange?.onRandom}>{cardActions}</PlayerHand>
+                <PlayerHand cards={observation.hand} style={appearance.style} compact={cardLayout === "compact"} highlightMarriages={!dealing && highlightMarriages} actionCardId={actionCardId} legalCardIds={handInteraction.legalCardIds} canPlay={handInteraction.canPlay} canDeclareSelected={canDeclareSelected} assignedRecipients={assignedRecipients} talonCardIds={talonCardIds} onSelect={onSelectCard} onSelectAssigned={exchange?.onSelectAssigned} onConfirm={onConfirmCard} onTransfer={exchange?.onRandom}>{cardActions}</PlayerHand>
                 <div className="card-play-effects" aria-hidden="true"/>
             </div>)}
             {decision !== null && (

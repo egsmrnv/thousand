@@ -267,11 +267,11 @@ export const MESSAGES = {
     winningBid: { ru: "Выигранная ставка: {amount}", en: "Winning bid: {amount}" },
     startPlaying: { ru: "Начать розыгрыш", en: "Start playing" },
     resign: { ru: "Расписаться", en: "Resign contract" },
-    resignationDeduction: { ru: "Базовое списание", en: "Base deduction" },
-    resignationPoints: { ru: "очков", en: "points" },
-    resignationPayout: { ru: "Активным соперникам вне бочки — половина заказа с округлением до ближайшего кратного пяти (при равенстве — вниз).", en: "Active opponents off the barrel get half the contract, rounded to the nearest five with ties rounded down." },
-    resignationDealer: { ru: "Неиграющий сдающий вне бочки получает очки прикупа.", en: "The non-playing dealer receives the talon points if off the barrel." },
-    resignationEnd: { ru: "Раздача завершится без взяток и болтов.", en: "The round ends without tricks or bolts." },
+    resignationIntro: { ru: "Вы можете отказаться от розыгрыша, если не уверены, что сможете выполнить заказ.", en: "You can resign if you’re unsure you can fulfill the contract." },
+    resignationBaseScores: { ru: "Базовые изменения счёта", en: "Base score changes" },
+    resignationDealer: { ru: "очки прикупа сдающего", en: "dealer’s talon points" },
+    resignationScoreNote: { ru: "Самосвал и правила бочки могут изменить итоговый счёт.", en: "Score resets and barrel rules may change the final score." },
+    resignationEnd: { ru: "Раздача завершится без розыгрыша и начисления болтов.", en: "The round will end without play or any bolts being awarded." },
     contractResigned: { ru: "Заказчик расписался. Раздача завершена.", en: "The contract was resigned. Round completed." },
 
     // Trick play. / Розыгрыш взяток.

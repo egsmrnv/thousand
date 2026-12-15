@@ -862,9 +862,10 @@ async function run(config) {
                 const resignation = decision.locator(".resignation-summary");
                 if (await resignation.count()) {
                     const summary = await resignation.innerText();
-                    assert.match(summary,/\d+ (points|очков)/);
-                    assert.equal(/сдающий|non-playing dealer/.test(summary),count === 4);
-                    assert.match(await resignation.locator("strong").innerText(),/^−\d+$/);
+                    assert.match(summary,/Базовые изменения счёта|Base score changes/);
+                    if (count !== 4) assert.doesNotMatch(summary,/очки прикупа сдающего|dealer’s talon points/);
+                    assert.match(await resignation.locator('[data-delta="-1"]').innerText(),/^−\d+$/);
+                    for (const amount of await resignation.locator('[data-delta="1"]').allInnerTexts()) assert.match(amount,/^\+\d+$/);
                     assert.equal(await decision.locator(".contract-actions .primary-table-action").count(),1);
                 }
                 if (/^(Review your hand|Проверьте свою руку)$/.test(title)) {

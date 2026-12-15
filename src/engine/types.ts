@@ -188,6 +188,8 @@ export type PlayerRoundScore = {
     readonly barrelAttemptsUsed: number;
 };
 
+export type ResignationBaseScore = Pick<PlayerRoundScore, "playerId" | "isActive" | "wasOnBarrel" | "baseDelta">;
+
 /**
  * Очки всех игроков.
  * Scores of all players.

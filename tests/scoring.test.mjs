@@ -3,7 +3,7 @@ import test from 'node:test';
 import {
     GAME_PHASES,
     declareContract, resignContract,
-    calculateRoundScores, scoreRound
+    getResignationBaseScores, calculateRoundScores, scoreRound
 } from 'thousand-game';
 import { expectUnchanged, finishExchange, takeWinningTalon } from './fixtures.mjs';
 
@@ -115,8 +115,17 @@ test('resignation and sitting out preserve attempts and bolts on the barrel', ()
         spectator.barrelAttemptsUsed = 2;
         spectator.bolts = 2;
         declareContract(game, owner.id, 100);
+        const before = structuredClone(game);
+        const preview = getResignationBaseScores(game, owner.id);
+        assert.deepEqual(game, before);
+        assert.equal(getResignationBaseScores(game, spectator.id), null);
+        assert.deepEqual(preview.find(score => score.playerId === spectator.id), {
+            playerId: spectator.id, isActive: count !== 4, wasOnBarrel: true, baseDelta: 0
+        });
+
         resignContract(game, owner.id);
-        scoreRound(game);
+        const result = scoreRound(game);
+        assert.deepEqual(preview, result.players.map(({ playerId, isActive, wasOnBarrel, baseDelta }) => ({ playerId, isActive, wasOnBarrel, baseDelta })));
         assert.equal(spectator.totalPoints, 880);
         assert.equal(spectator.barrelAttemptsUsed, 2);
         assert.equal(spectator.bolts, 2);

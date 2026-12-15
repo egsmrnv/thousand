@@ -1,7 +1,8 @@
 import { GAME_PHASES, MIN_BID, BID_STEP, BARREL_SCORE, WIN_SCORE, BOLT_PENALTY_LIMIT, PENALTY_POINTS } from "./constants.ts";
 import { getActivePlayers, applyScoreReset } from "./state.ts";
-import type { GameState, PlayerState, ContractState, PlayerRoundScore, RoundScoreResult, RoundResult } from "./types.ts";
+import type { GameState, PlayerState, ContractState, PlayerRoundScore, ResignationBaseScore, RoundScoreResult, RoundResult } from "./types.ts";
 import { resolveBarrel } from "./barrel.ts";
+import { canResignContract } from "./contract.ts";
 
 // ##############
 // Round scoring and contract results.
@@ -52,6 +53,31 @@ function calculateBaseDelta(player: PlayerState, contract: ContractState, contra
 
     // Regular opponent's earned points
     return roundPoints(player.roundPoints);
+}
+
+/**
+ * Previews base score changes before score reset and barrel resolution.
+ * Показывает базовые изменения счёта до применения самосвала и правил бочки.
+ */
+export function getResignationBaseScores(game: GameState, playerId: number): readonly ResignationBaseScore[] | null {
+    const { contract, exchange } = game;
+
+    if (contract === null || exchange === null || !canResignContract(game, playerId))
+        return null;
+
+    const resignedContract = { ...contract, resigned: true };
+    const activePlayerIds = new Set(getActivePlayers(game).map(player => player.id));
+
+    return game.players.map(player => {
+        const isActive = activePlayerIds.has(player.id);
+
+        return {
+            playerId: player.id,
+            isActive,
+            wasOnBarrel: player.totalPoints === BARREL_SCORE,
+            baseDelta: calculateBaseDelta(player, resignedContract, false, isActive, exchange.dealerTalonPoints)
+        };
+    });
 }
 
 // ##############

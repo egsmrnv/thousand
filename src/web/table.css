@@ -1254,7 +1254,12 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 .contract-captions { display: grid; gap: 4px; }
 .resignation-summary { display: grid; gap: 6px; font-size: calc(13px * var(--text-scale)); line-height: 1.35; }
 .resignation-summary p { margin: 0; }
-.resignation-summary strong { color: var(--table-red); }
+.resignation-scores { display: grid; gap: 4px; margin: 0; padding-block: 6px; border-block: 1px solid var(--seam); }
+.resignation-scores > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: baseline; }
+.resignation-scores dt { overflow-wrap: anywhere; }
+.resignation-scores dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.resignation-scores [data-delta="-1"] { color: var(--table-red); }
+.resignation-scores [data-delta="1"] { color: var(--table-green); }
 .contract-actions .resign-action { color: var(--table-red); border-color: color-mix(in srgb, var(--table-red) 45%, transparent); }
 
 .contract-stepper strong {

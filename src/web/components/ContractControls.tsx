@@ -78,7 +78,7 @@ function ContractAmount({ winningBid, min, max, onOrder }: { readonly winningBid
 
 export function ContractControls({ observation, players, interactive = false, onOrder, onResignation }: ContractControlsProps): ReactElement | null {
     const { t } = useTranslation();
-    const { bidding, contract, actions, resignationPlayerId } = observation;
+    const { bidding, contract, actions, resignationPlayerId, resignationBaseScores } = observation;
 
     if (bidding === null)
         return null;
@@ -121,7 +121,27 @@ export function ContractControls({ observation, players, interactive = false, on
             {interactive && resignationPlayerId === observation.playerId && (
                 <>
                     <div className="resignation-summary" id="resignation-summary">
-                        <p>{t("resignationDeduction")} <strong>−{contract.amount}</strong> {t("resignationPoints")}. {t("resignationPayout")}{observation.players.length === 4 && <> {t("resignationDealer")}</>}</p>
+                        <p>{t("resignationIntro")}</p>
+                        {resignationBaseScores !== null && (
+                            <>
+                                <p><strong>{t("resignationBaseScores")}</strong></p>
+                                <dl className="resignation-scores" aria-label={t("resignationBaseScores")}>
+                                    {resignationBaseScores.filter(score => !score.wasOnBarrel).map(({ playerId, isActive, baseDelta }) => {
+                                        const player = players.find(player => player.playerId === playerId);
+                                        const role = playerId === contract.playerId ? t("contractor") : !isActive ? t("resignationDealer") : null;
+                                        const amount = baseDelta < 0 ? `−${Math.abs(baseDelta)}` : baseDelta > 0 ? `+${baseDelta}` : "0";
+
+                                        return (
+                                            <div key={playerId}>
+                                                <dt>{player?.name ?? t("player", { number: playerId + 1 })}{role !== null && ` · ${role}`}</dt>
+                                                <dd data-delta={Math.sign(baseDelta)}>{amount}</dd>
+                                            </div>
+                                        );
+                                    })}
+                                </dl>
+                                <p>{t("resignationScoreNote")}</p>
+                            </>
+                        )}
                         <p>{t("resignationEnd")}</p>
                     </div>
                     <div className="contract-actions">

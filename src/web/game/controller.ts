@@ -1,4 +1,4 @@
-import { GAME_PHASES, createGame, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards, declareContract, canResignContract, resignContract, playCard, copyCard, getCardsPoints, scoreRound } from "thousand-game";
+import { GAME_PHASES, createGame, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards, declareContract, canResignContract, resignContract, getResignationBaseScores, playCard, copyCard, getCardsPoints, scoreRound } from "thousand-game";
 import type { CutResult, CardTransfer, Card, PlayedCard, MarriageDeclaration, TrickResult, PlayCardResult, RoundResult, TrumpState } from "thousand-game";
 
 import { createBotSession, createPlayerObservation } from "../../bots/index.ts";
@@ -177,6 +177,8 @@ export function createGameController(configuration: GameConfiguration, random: G
     }
 
     function getObservation(): TableObservation {
+        const resignationPlayerId = getResignationPlayerId();
+
         return {
             ...createPlayerObservation(game, humanPlayerId),
             dealAttempt: game.dealAttempt,
@@ -187,7 +189,8 @@ export function createGameController(configuration: GameConfiguration, random: G
             handReviewPlayerId: getHandReviewPlayerId(),
             challengePlayerId: getChallengePlayerId(),
             lastChallenge: lastChallenge === null ? null : { ...lastChallenge },
-            resignationPlayerId: getResignationPlayerId(),
+            resignationPlayerId,
+            resignationBaseScores: resignationPlayerId === humanPlayerId ? getResignationBaseScores(game, humanPlayerId) : null,
             lastTrick: copyLastTrick(),
             lastMarriage: lastMarriage === null ? null : { ...copyPlayedCard(lastMarriage), ...copyMarriage(lastMarriage) },
             lastPlayPenalized,

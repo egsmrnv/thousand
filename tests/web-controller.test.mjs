@@ -1077,10 +1077,13 @@ test("Human can decline resignation only once", () => {
     completeExchange(controller);
 
     controller.order(controller.getObservation().actions.minContract);
+    const preview = controller.getObservation().resignationBaseScores;
+    assert.deepEqual(preview.map(score => score.baseDelta), [-100, 50, 50]);
     controller.reviewResignation(false);
 
     assert.equal(controller.getObservation().phase, GAME_PHASES.PLAYING);
     assert.equal(controller.getObservation().resignationPlayerId, null);
+    assert.equal(controller.getObservation().resignationBaseScores, null);
     assert.throws(() => controller.reviewResignation(false));
     assert.throws(() => controller.reviewResignation(true));
 });
@@ -1132,6 +1135,7 @@ test("Computer declares a contract and declines resignation", () => {
 
     assert.equal(controller.getObservation().phase, GAME_PHASES.PLAYING);
     assert.equal(controller.getObservation().resignationPlayerId, 1);
+    assert.equal(controller.getObservation().resignationBaseScores, null);
 
     controller.reviewBotResignation();
 

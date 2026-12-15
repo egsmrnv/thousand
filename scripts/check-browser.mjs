@@ -41,6 +41,34 @@ async function checkWindowScroll(panel, required = true) {
     assert.equal(scroll.page,0);
 }
 
+async function checkFramePlacement(page, stage, shortContent = false) {
+    const layout = await page.locator(".screen-frame").evaluate(frame => {
+        const style = getComputedStyle(frame);
+        const bounds = frame.getBoundingClientRect();
+        const panel = frame.querySelector(".screen-frame-panel");
+        const box = panel.getBoundingClientRect();
+        const header = panel.querySelector(".screen-frame-header").getBoundingClientRect();
+        const content = panel.querySelector(".screen-frame-content").getBoundingClientRect();
+        const footer = panel.querySelector(".screen-frame-footer").getBoundingClientRect();
+        const top = bounds.top + parseFloat(style.paddingTop);
+        const bottom = bounds.bottom - parseFloat(style.paddingBottom);
+        const left = bounds.left + parseFloat(style.paddingLeft);
+        const right = bounds.right - parseFloat(style.paddingRight);
+
+        return {
+            fits: box.top >= top - 1 && box.bottom <= bottom + 1 && box.left >= left - 1 && box.right <= right + 1,
+            centered: Math.abs(box.left + box.right - left - right) < 2 && Math.abs(box.top + box.bottom - top - bottom) < 2,
+            sectionsFit: header.bottom <= content.top + 1 && content.height > 0 && content.bottom <= footer.top + 1 && footer.bottom <= box.bottom,
+            scroll: [window.scrollY, frame.scrollTop, panel.scrollTop],
+            unusedHeight: bottom - top - box.height
+        };
+    });
+
+    assert(layout.fits && layout.centered && layout.sectionsFit, `${stage}: ${JSON.stringify(layout)}`);
+    assert.deepEqual(layout.scroll, [0, 0, 0]);
+    if (shortContent) assert(layout.unusedHeight > 1, `${stage} should fit its content`);
+}
+
 async function checkTableComposition(page, width, height, count) {
     const seats = page.locator(".player-seat");
     assert.equal(await seats.locator(".seat-info .seat-round").count(),count);
@@ -364,6 +392,7 @@ async function checkGameGuide() {
             await checkGameIcon(guide.locator(".guide-dealer .icon"), "gameDealer");
             await checkGameIcon(guide.locator("#guide-bidding .icon"), "gameBidLeader");
             await checkWindowScroll(content);
+            await checkFramePlacement(page, "rules");
             await waitForTitleSize(28);
             assert.equal(await chapterCount.textContent(), "1 / 16");
             assert(await previous.isDisabled());
@@ -472,6 +501,7 @@ async function checkGameGuide() {
             for (const [width, height] of [[680, 320], [600, 320], [320, 680]]) {
                 await page.setViewportSize({ width, height });
                 await fit(page, "game guide", width);
+                await checkFramePlacement(page, "rules after resize");
                 assert(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
                 assert(await guide.evaluate(el => el.scrollWidth <= el.clientWidth));
                 assert(await tips.evaluate(el => el.scrollWidth <= el.clientWidth));
@@ -501,12 +531,50 @@ async function checkGameGuide() {
                 assert(await content.isVisible());
                 assert(await back.isVisible());
                 assert.equal(await footer.locator(".guide-chapter-nav").count(), 0);
+                await checkFramePlacement(page, name, true);
                 await press(back);
                 await page.locator(".main-menu").waitFor();
             }
         }
         await press(page.locator(".start-menu-button"));
         assert(await page.getByRole("radio", { name: "4", exact: true }).isChecked());
+        assert.equal(await page.locator("html").getAttribute("data-text-size"), "130");
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        const checkSetupFrame = async stage => {
+            await page.setViewportSize({ width: 320, height: 680 });
+            await waitForTitleSize(28);
+            await checkFramePlacement(page, stage);
+            assert(await panel.evaluate(frame => frame.getBoundingClientRect().width <= 580));
+            const before = await frameEdges();
+            await content.evaluate(area => { area.scrollTop = area.scrollHeight; });
+            await waitForTitleSize(20);
+            const after = await frameEdges();
+            assert(Math.abs(before.top - after.top) < 1 && Math.abs(before.bottom - after.bottom) < 1);
+            await page.setViewportSize({ width: 600, height: 320 });
+            await checkFramePlacement(page, `${stage} in landscape`);
+            await checkWindowScroll(content);
+            assert(await back.isVisible());
+        };
+
+        await checkSetupFrame("new game at 130%");
+        const reset = footer.getByRole("button", { name: "Сбросить правила", exact: true });
+        const nextStep = footer.getByRole("button", { name: "Далее", exact: true });
+        const dangerRule = content.locator(".rule-option[data-warning=true] input");
+        const defaultDanger = await dangerRule.isChecked();
+        await press(dangerRule, "Space");
+        await press(reset);
+        assert.equal(await dangerRule.isChecked(), defaultDanger);
+        await press(nextStep);
+
+        await checkSetupFrame("opponents at 130%");
+        const random = footer.getByRole("button", { name: "Случайно", exact: true });
+        const create = footer.getByRole("button", { name: "Создать партию", exact: true });
+        assert(await create.isDisabled());
+        await press(random);
+        assert.match(await footer.locator(".opponent-selection-header [aria-live]").textContent(), /3 \/ 3/);
+        assert(await create.isEnabled());
+        await press(back);
+        assert(await nextStep.isVisible());
     } finally {
         await page.close();
     }
@@ -668,24 +736,26 @@ async function openSession({count, width, height, language, touch = false, dange
     }
     if (bananas) await press(page.getByRole("checkbox",{name:/Бананы|Bananas/}),"Space");
     await fit(page,"setup",width);
-    await checkWindowScroll(page.locator(".setup-panel"));
+    await checkWindowScroll(page.locator(".screen-frame-content"));
+    await checkFramePlacement(page,"setup");
     if (mode === "smoke" && count === 4 && width===320) await page.screenshot({path:`${root}/setup-mobile.png`});
-    const next = page.getByRole("button",{name:ru?"Далее":"Next",exact:true});
+    const next = page.locator(".screen-frame-footer").getByRole("button",{name:ru?"Далее":"Next",exact:true});
     assert.equal(await next.locator("kbd").textContent(),"(Enter)");
     await page.keyboard.press("Enter");
-    const random = page.getByRole("button",{name:ru?"Случайно":"Random",exact:true});
+    const random = page.locator(".screen-frame-footer").getByRole("button",{name:ru?"Случайно":"Random",exact:true});
     assert.equal(await random.locator("kbd").textContent(),"(R)");
     const traitColors = await page.locator(".opponent-traits [data-level]").evaluateAll(traits=>new Set(traits.map(el=>getComputedStyle(el).color)).size);
     assert.equal(traitColors,3);
     await page.keyboard.press("q");
     assert(await next.isVisible());
     await page.keyboard.press("Enter");
-    const create = page.getByRole("button",{name:ru?"Создать партию":"Create game",exact:true});
+    const create = page.locator(".screen-frame-footer").getByRole("button",{name:ru?"Создать партию":"Create game",exact:true});
     assert.equal(await create.isEnabled(),false);
     await page.keyboard.press("r");
     assert(await create.isEnabled());
     await fit(page,"opponents",width);
-    if (width <= 400 || height < 500) await checkWindowScroll(page.locator(".setup-panel"));
+    await checkFramePlacement(page,"opponents");
+    if (width <= 400 || height < 500) await checkWindowScroll(page.locator(".screen-frame-content"));
     await page.keyboard.press("Enter");
     const start = page.getByRole("button",{name:ru?"Начать партию":"Start game",exact:true});
     assert(await start.evaluate(el=>el.closest(".table-middle")!==null));

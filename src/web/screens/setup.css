@@ -164,11 +164,17 @@
 /* Области дополнительного экрана. */
 /* ############## */
 
+.setup-screen.screen-frame {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: safe center;
+}
+
 .screen-frame .screen-frame-panel {
     --frame-gutter: clamp(18px, 4vw, 32px);
     --frame-title-padding: clamp(10px, 2dvh, 16px);
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    flex: 0 1 auto;
     gap: 0;
     min-block-size: 0;
     padding: 0;
@@ -188,8 +194,9 @@
 .screen-frame-header[data-compact="true"] { padding-block: 6px; }
 .screen-frame-header[data-compact="true"] h1 { font-size: calc(20px * var(--text-scale)); }
 
-.screen-frame-content {
+.screen-frame-panel > .screen-frame-content {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
     gap: 20px;
     min-inline-size: 0;
@@ -208,6 +215,13 @@
     padding: 8px var(--frame-gutter);
     border-block-start: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
 }
+
+.screen-frame-footer .setup-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr));
+}
+
+.screen-frame-footer .setup-button { overflow-wrap: anywhere; }
 
 @media (max-height: 420px) {
     .screen-frame { padding-block-end: max(8px, env(safe-area-inset-bottom)); }

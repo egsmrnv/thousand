@@ -327,6 +327,8 @@ async function checkGameGuide() {
     const page = await browser.newPage({ viewport: { width: 320, height: 680 }, hasTouch: true });
     const guide = page.locator(".game-guide");
     const panel = page.locator(".setup-panel");
+    const goal = guide.locator("section:has(> #guide-goal)");
+    const barrel = guide.locator("section:has(> #guide-barrel)");
     const tips = guide.locator("section:has(> #guide-tips)");
     const tip = tips.locator(".guide-tip");
 
@@ -346,6 +348,16 @@ async function checkGameGuide() {
             await checkGameIcon(guide.locator(".guide-dealer .icon"), "gameDealer");
             await checkGameIcon(guide.locator("#guide-bidding .icon"), "gameBidLeader");
             await checkWindowScroll(panel);
+            assert.equal(await goal.locator("strong").textContent(), ru ? "880 очков" : "880 points");
+            const goalLink = goal.getByRole("link", { name: ru ? "бочку" : "barrel", exact: true });
+            assert.equal(await goalLink.getAttribute("href"), "#guide-barrel");
+            await press(goalLink);
+            assert(await guide.locator("#guide-barrel:focus").isVisible());
+            const exchange = guide.locator("section:has(> #guide-exchange)");
+            assert.equal(await exchange.locator("#guide-exchange .guide-gold").textContent(), ru ? "Прикуп" : "talon");
+            assert.equal(await exchange.locator(":scope > p .guide-gold").textContent(), ru ? "прикуп" : "talon");
+            const bananas = guide.locator(".guide-rule").filter({ hasText: ru ? "Бананы 🍌" : "Bananas 🍌" });
+            assert.equal(await bananas.locator("p strong").textContent(), ru ? "3 банана" : "3 bananas");
 
             await guide.getByText(ru ? "3 игрока" : "3 players", { exact: true }).tap();
             assert.equal(await guide.locator(".guide-table > span").count(), 3);
@@ -359,6 +371,7 @@ async function checkGameGuide() {
             assert.equal(await guide.locator(".guide-table > span").count(), 2);
             assert.equal(await guide.locator(".guide-deal .guide-pile").count(), 3);
             assert.equal(await guide.locator(".guide-transfers .playing-card").count(), 1);
+            assert.equal(await exchange.locator(":scope > p .guide-gold").textContent(), ru ? "прикупов" : "talon");
             assert.equal(await tip.count(), 8);
             assert.equal(await tip.nth(1).locator(".playing-card").count(), 4);
             assert.equal(await tip.nth(4).locator(".playing-card").count(), 3);
@@ -369,9 +382,28 @@ async function checkGameGuide() {
             await press(guide.locator("#guide-contents"));
             await press(guide.getByRole("button", { name: ru ? "Бочка и победа" : "The barrel and victory" }));
             assert(await guide.locator("#guide-barrel:focus").isVisible());
+            const chapters = ["deal", "bidding", "contract", "resignation", "tricks", "marriages", "exchange"];
+            assert.deepEqual(await barrel.getByRole("link").evaluateAll(links => links.map(link => link.getAttribute("href"))), chapters.map(chapter => `#guide-${chapter}`));
+            const url = page.url();
+            for (const chapter of chapters) {
+                const link = barrel.locator(`a[href="#guide-${chapter}"]`);
+                assert(await link.evaluate(element => {
+                    const style = getComputedStyle(element);
+                    return style.display === "inline" && style.paddingBlockStart === "0px" && style.paddingBlockEnd === "0px" && style.textDecorationLine === "underline" && style.fontWeight === "700";
+                }));
+                await press(link);
+                const destination = guide.locator(`#guide-${chapter}:focus`);
+                assert(await destination.isVisible());
+                assert(await destination.evaluate(heading => {
+                    const panel = heading.closest(".setup-panel").getBoundingClientRect();
+                    const bounds = heading.getBoundingClientRect();
+                    return bounds.top >= panel.top && bounds.bottom <= panel.bottom;
+                }));
+            }
+            assert.equal(page.url(), url);
             await press(guide.locator(".guide-links button"));
             assert(await guide.locator("#guide-contents:focus").isVisible());
-            assert.equal(await guide.locator("a").getAttribute("href"), "https://github.com/egsmrnv/thousand/blob/main/RULES.md");
+            assert.equal(await guide.locator(".guide-links a").getAttribute("href"), "https://github.com/egsmrnv/thousand/blob/main/RULES.md");
             await press(guide.getByRole("button", { name: ru ? "Тактика и советы" : "Strategy & Tips", exact: true }));
             assert(await guide.locator("#guide-tips:focus").isVisible());
 

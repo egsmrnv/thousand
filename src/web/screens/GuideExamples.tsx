@@ -9,14 +9,14 @@ import { RULE_OPTIONS } from "../i18n.ts";
 import { useTranslation } from "../locale-context.ts";
 import { usePreferences } from "../preferences/context.ts";
 
-export function RuleNote({ rule, children }: { readonly rule: keyof typeof RULE_OPTIONS; readonly children?: ReactNode }): ReactElement {
+export function RuleNote({ rule, labelSuffix, children }: { readonly rule: keyof typeof RULE_OPTIONS; readonly labelSuffix?: string; readonly children?: ReactNode }): ReactElement {
     const { language, t } = useTranslation();
 
     return (
         <div className="guide-rule">
             <div>
                 <Icon name="settings"/>
-                <strong>{RULE_OPTIONS[rule].label[language]}</strong>
+                <strong>{RULE_OPTIONS[rule].label[language]}{labelSuffix}</strong>
                 <small>{t(DEFAULT_GAME_RULES[rule] ? "guideOn" : "guideOff")}</small>
             </div>
             {children && <p>{children}</p>}

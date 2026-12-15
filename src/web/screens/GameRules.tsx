@@ -39,15 +39,42 @@ const CHAPTERS = {
     tips: "guideTips"
 } as const satisfies Record<string, MessageKey>;
 
+const GUIDE_INLINE = /\[\[([a-z]+)\|([^\]]+)\]\]/g;
+
 function goToSection(id: string): void {
     const target = document.getElementById(`guide-${id}`);
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: "start" });
 }
 
+function renderGuideText(text: string): ReactNode[] {
+    const parts: ReactNode[] = [];
+    let start = 0;
+
+    for (const match of text.matchAll(GUIDE_INLINE)) {
+        const [token, kind, label] = match;
+        const { index } = match;
+
+        parts.push(text.slice(start, index));
+        if (kind === "strong")
+            parts.push(<strong key={index}>{label}</strong>);
+        else if (kind === "gold")
+            parts.push(<span key={index} className="guide-gold">{label}</span>);
+        else if (Object.hasOwn(CHAPTERS, kind))
+            parts.push(<a key={index} className="guide-inline-link" href={`#guide-${kind}`} onClick={event => { event.preventDefault(); goToSection(kind); }}>{label}</a>);
+        else
+            parts.push(label);
+
+        start = index + token.length;
+    }
+
+    parts.push(text.slice(start));
+    return parts;
+}
+
 function Chapter({ id, icon, children }: { readonly id: keyof typeof CHAPTERS; readonly icon?: ComponentProps<typeof Icon>["name"]; readonly children: ReactNode }): ReactElement {
     const { t } = useTranslation();
-    const title = t(CHAPTERS[id]);
+    const title = renderGuideText(t(CHAPTERS[id]));
 
     return (
         <section>
@@ -188,7 +215,7 @@ export function GameRules(): ReactElement {
                 <details>
                     <summary id="guide-contents">{t("guideContents")}</summary>
                     <div className="guide-index">
-                        {Object.entries(CHAPTERS).map(([id, title]) => <button key={id} type="button" onClick={() => goToSection(id)}>{t(title)}</button>)}
+                        {Object.entries(CHAPTERS).map(([id, title]) => <button key={id} type="button" onClick={() => goToSection(id)}>{t(title).replace(GUIDE_INLINE, "$2")}</button>)}
                     </div>
                 </details>
             </nav>
@@ -196,7 +223,7 @@ export function GameRules(): ReactElement {
                 <Players count={count} onChange={setCount}/>
             </Chapter>
             <Chapter id="goal">
-                <p>{t("guideGoalText")}</p>
+                <p>{renderGuideText(t("guideGoalText"))}</p>
             </Chapter>
             <Chapter id="deck">
                 <p>{t("guideRanks")}</p>
@@ -228,7 +255,7 @@ export function GameRules(): ReactElement {
                 <p className="guide-note"><Icon name="settings"/>{t("guideSettings")}</p>
                 <RuleNote rule="allowRedeal">{t("guideWeak", { min: count === 2 ? MIN_HAND_POINTS_TWO_PLAYERS : MIN_HAND_POINTS })}</RuleNote>
                 <p>{t("guideWeakTalon")}</p>
-                <RuleNote rule="enableBananas">{t("guideBananas")}</RuleNote>
+                <RuleNote rule="enableBananas" labelSuffix=" 🍌">{renderGuideText(t("guideBananas"))}</RuleNote>
             </Chapter>
             <Chapter id="bidding" icon="gameBidLeader">
                 <p>{t("guideBid")}</p>
@@ -236,7 +263,7 @@ export function GameRules(): ReactElement {
                 <RuleNote rule="allowBidBluff">{t("guideBluff")}</RuleNote>
             </Chapter>
             <Chapter id="exchange" icon="cards">
-                <p>{t(count === 2 ? "guidePassTwo" : "guidePassThree")}</p>
+                <p>{renderGuideText(t(count === 2 ? "guidePassTwo" : "guidePassThree"))}</p>
                 <Exchange count={count}/>
                 <RuleNote rule="alwaysRevealTalon">{t("guideReveal")}</RuleNote>
             </Chapter>
@@ -290,10 +317,10 @@ export function GameRules(): ReactElement {
                     <span><strong>{BARREL_SCORE}</strong>{t("guideBarrel")}</span>
                     <span><strong>{WIN_SCORE}</strong>{t("guideVictory")}</span>
                 </div>
-                <p>{t("guideEnter")}</p>
-                <p>{t("guideWin")}</p>
-                <p>{t("guideAttempts")}</p>
-                <p>{t("guideFrozen")}</p>
+                <p>{renderGuideText(t("guideEnter"))}</p>
+                <p>{renderGuideText(t("guideWin"))}</p>
+                <p>{renderGuideText(t("guideAttempts"))}</p>
+                <p>{renderGuideText(t("guideFrozen"))}</p>
                 {dealer && <p>{t("guideDealerBarrel")}</p>}
                 <details>
                     <summary>{t("guideDisplace")}</summary>

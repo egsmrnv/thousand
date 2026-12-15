@@ -5,6 +5,8 @@ import { BANANAS_COUNT, BARREL_ATTEMPTS, BARREL_PENALTY_POINTS, BARREL_SCORE, BI
 // Иллюстрированное руководство по игре.
 // ##############
 
+// [[strong|text]] and [[gold|text]] style the label. [[chapter|text]] links to that chapter.
+// [[strong|текст]] и [[gold|текст]] оформляют подпись. [[глава|текст]] ведёт к указанной главе.
 export const GUIDE_MESSAGES = {
     guideContents: { ru: "Оглавление", en: "Contents" },
     guideTop: { ru: "К оглавлению", en: "Back to contents" },
@@ -20,8 +22,8 @@ export const GUIDE_MESSAGES = {
     guideOff: { ru: "По умолчанию выключено", en: "Off by default" },
     guideGoal: { ru: "Цель игры", en: "How to win" },
     guideGoalText: {
-        ru: `Наберите ${BARREL_SCORE} очков, чтобы попасть на бочку — последний этап перед победой. На бочке нужно выиграть торги и выполнить заказ. Это ваше обещание набрать за одну раздачу определённое число очков.`,
-        en: `Reach ${BARREL_SCORE} points to get onto the barrel, the final stage of the game. Once there, win the bidding and fulfil your contract. A contract is the number of points you promise to earn in a single round.`
+        ru: `Наберите [[strong|${BARREL_SCORE} очков]], чтобы попасть на [[barrel|бочку]] — последний этап перед победой. На бочке нужно выиграть торги и выполнить заказ. Это ваше обещание набрать за одну раздачу определённое число очков.`,
+        en: `Reach [[strong|${BARREL_SCORE} points]] to get onto the [[barrel|barrel]], the final stage of the game. Once there, win the bidding and fulfil your contract. A contract is the number of points you promise to earn in a single round.`
     },
     guideDeck: { ru: "Колода и очки", en: "The deck and card values" },
     guideRanks: { ru: "В колоде 24 карты четырёх мастей общей стоимостью 120 очков. От старшей к младшей идут туз, десятка, король, дама, валет и девятка. Десятка сильнее короля.", en: "The 24 cards in four suits are worth 120 points in total. From high to low the ranks are ace, ten, king, queen, jack and nine. The ten outranks the king." },
@@ -48,8 +50,8 @@ export const GUIDE_MESSAGES = {
         en: `The winning bidder may also ask before passing any cards if the talon they took is worth fewer than ${MIN_TALON_POINTS} points. Exactly ${MIN_TALON_POINTS} does not qualify. The same dealer deals again.`
     },
     guideBananas: {
-        ru: `При включённом правиле каждый получает ${BANANAS_COUNT} банана на всю партию. Каждая пересдача стоит один банан, будь то по руке или по прикупу.`,
-        en: `With bananas on, each player starts with ${BANANAS_COUNT} bananas for the whole game. A redeal costs one banana whether you request it for your hand or the talon.`
+        ru: `При включённом правиле каждый получает [[strong|${BANANAS_COUNT} банана]] 🍌 на всю партию. Каждая пересдача стоит один банан, будь то по руке или по прикупу.`,
+        en: `With bananas on, each player starts with [[strong|${BANANAS_COUNT} bananas]] 🍌 for the whole game. A redeal costs one banana whether you request it for your hand or the talon.`
     },
     guideBid: {
         ru: `На торгах вы называете, сколько очков готовы набрать за раздачу. Снимающий открывает торги обязательной ставкой ${MIN_BID}. Дальше по часовой стрелке можно поднять ставку ровно на ${BID_STEP} или спасовать. После паса вернуться в эти торги нельзя. Последний оставшийся игрок забирает прикуп.`,
@@ -60,9 +62,9 @@ export const GUIDE_MESSAGES = {
         ru: `Блеф позволяет превысить предел руки и поднять ставку до ${MAX_BLUFF_BID} очков. Для этого нужны штрафы. До следующего повышения или паса любой играющий соперник, даже спасовавший, может оспорить последнее повышение. Подтверждённый блеф означает штраф, отмену раздачи и смену сдающего. Неоспоренная ставка сохраняется.`,
         en: `With penalties and bluffing enabled, you may bid above your hand’s limit up to ${MAX_BLUFF_BID}. Before the next raise or pass, any opponent in the round can challenge the latest raise, even after passing. A proven bluff costs a penalty, cancels the round and passes the deal on. An unchallenged bid stands.`
     },
-    guideExchange: { ru: "Прикуп и обмен", en: "Taking the talon and passing cards" },
-    guidePassTwo: { ru: "Выберите один из двух прикупов вслепую. Возьмите обе карты и передайте сопернику любую одну карту с руки. Невыбранный прикуп пока закрыт.", en: "Choose one talon face down. Take both cards, then pass any one card from your hand to your opponent. The other talon stays face down." },
-    guidePassThree: { ru: "Заберите весь прикуп. Выберите из руки две карты и отдайте по одной каждому играющему сопернику.", en: "Pick up the whole talon. Choose two cards from your hand and pass one to each opponent in play." },
+    guideExchange: { ru: "[[gold|Прикуп]] и обмен", en: "Taking the [[gold|talon]] and passing cards" },
+    guidePassTwo: { ru: "Выберите один из двух [[gold|прикупов]] вслепую. Возьмите обе карты и передайте сопернику любую одну карту с руки. Невыбранный прикуп пока закрыт.", en: "Choose one [[gold|talon]] face down. Take both cards, then pass any one card from your hand to your opponent. The other talon stays face down." },
+    guidePassThree: { ru: "Заберите весь [[gold|прикуп]]. Выберите из руки две карты и отдайте по одной каждому играющему сопернику.", en: "Pick up the whole [[gold|talon]]. Choose two cards from your hand and pass one to each opponent in play." },
     guideFlow: { ru: "Сколько карт у победителя торгов на каждом этапе", en: "Cards in the winning bidder’s hand at each stage" },
     guidePairs: { ru: "Бонус за объявление короля и дамы одной масти", en: "Bonus for declaring the king and queen of each suit" },
     guideBefore: { ru: "В руке", en: "Dealt" },
@@ -124,18 +126,21 @@ export const GUIDE_MESSAGES = {
     guideBarrel: { ru: "Бочка", en: "Barrel" },
     guideVictory: { ru: "Победа", en: "Victory" },
     guideEnter: {
-        ru: `Как только вы достигаете или превышаете ${BARREL_SCORE}, счёт фиксируется на ${BARREL_SCORE}. Излишек сгорает. У вас есть ${BARREL_ATTEMPTS} попытки для победы. Раздача, в которой вы попали на бочку, в них не входит.`,
-        en: `When you reach or pass ${BARREL_SCORE}, your score stops at ${BARREL_SCORE}. Extra points do not carry over. You get ${BARREL_ATTEMPTS} attempts. The round that put you on the barrel does not count as one.`
+        ru: `Как только вы достигаете или превышаете ${BARREL_SCORE}, счёт фиксируется на ${BARREL_SCORE}. Излишек сгорает. У вас есть ${BARREL_ATTEMPTS} попытки для победы. [[deal|Раздача]], в которой вы попали на бочку, в них не входит.`,
+        en: `When you reach or pass ${BARREL_SCORE}, your score stops at ${BARREL_SCORE}. Extra points do not carry over. You get ${BARREL_ATTEMPTS} attempts. The [[deal|round]] that put you on the barrel does not count as one.`
     },
     guideWin: {
-        ru: `Выиграйте торги и выполните весь заказ за одну раздачу. Даже если вы выиграли торги на ${MIN_BID}, заказать нужно хотя бы ${WIN_SCORE - BARREL_SCORE}. При успехе у вас ${WIN_SCORE} очков и победа.`,
-        en: `Win the bidding and fulfil the entire contract in one round. Even if you win the bidding at ${MIN_BID}, you must declare at least ${WIN_SCORE - BARREL_SCORE}. Success gives you ${WIN_SCORE} points and wins the game.`
+        ru: `Выиграйте [[bidding|торги]] и выполните весь [[contract|заказ]] за одну раздачу. Даже если вы выиграли торги на ${MIN_BID}, заказать нужно хотя бы ${WIN_SCORE - BARREL_SCORE}. При успехе у вас ${WIN_SCORE} очков и победа.`,
+        en: `Win the [[bidding|bidding]] and fulfil the entire [[contract|contract]] in one round. Even if you win the bidding at ${MIN_BID}, you must declare at least ${WIN_SCORE - BARREL_SCORE}. Success gives you ${WIN_SCORE} points and wins the game.`
     },
     guideAttempts: {
-        ru: `Каждая сыгранная вами раздача без победы расходует попытку, даже если вы проиграли торги. После последней неудачи счёт падает до ${BARREL_SCORE - BARREL_PENALTY_POINTS}. При пересдаче, отмене или росписи соперника попытка сохраняется.`,
-        en: `Each round you play out without winning the game costs one attempt, even if you lost the bidding. After the last failed attempt you fall to ${BARREL_SCORE - BARREL_PENALTY_POINTS}. Redeals, cancellations and an opponent’s resignation do not use an attempt.`
+        ru: `Каждая сыгранная вами раздача без победы расходует попытку, даже если вы проиграли торги. После последней неудачи счёт падает до ${BARREL_SCORE - BARREL_PENALTY_POINTS}. При пересдаче, отмене или [[resignation|росписи]] соперника попытка сохраняется.`,
+        en: `Each round you play out without winning the game costs one attempt, even if you lost the bidding. After the last failed attempt you fall to ${BARREL_SCORE - BARREL_PENALTY_POINTS}. Redeals, cancellations and an opponent’s [[resignation|resignation]] do not use an attempt.`
     },
-    guideFrozen: { ru: "Пока вы на бочке, очки за отдельные взятки и марьяжи помогают выполнить заказ. К общему счёту они не прибавляются. При росписи соперника вы не получаете половину заказа.", en: "On the barrel, tricks and marriages count towards your contract but do not increase your game total. You get no share of an opponent’s resigned contract." },
+    guideFrozen: {
+        ru: "Пока вы на бочке, очки за [[tricks|взятки]] и [[marriages|марьяжи]] помогают выполнить заказ. Карты из [[exchange|прикупа]] во взятках тоже учитываются. К общему счёту эти очки не прибавляются. При росписи соперника вы не получаете половину заказа.",
+        en: "On the barrel, [[tricks|tricks]] and [[marriages|marriages]] count towards your contract, including points for [[exchange|talon]] cards won in tricks. These points do not increase your game total. You get no share of an opponent’s resigned contract."
+    },
     guideDealerBarrel: { ru: "Сдающий на бочке пропускает раздачу без очков за прикуп и сохраняет попытку.", en: "A dealer on the barrel sits out without scoring the talon or using an attempt." },
     guideDisplace: { ru: "Если на бочку претендуют несколько игроков", en: "What if several players reach the barrel?" },
     guideTie: {

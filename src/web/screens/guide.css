@@ -5,6 +5,7 @@
 
 .game-guide {
     --guide-card: clamp(44px, 13vw, 68px);
+    --guide-gold: var(--gold);
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
@@ -14,18 +15,24 @@
     font-variant-numeric: tabular-nums;
 }
 
+.game-table[data-table-theme="light"] .game-guide { --guide-gold: color-mix(in srgb, var(--gold) 40%, var(--ink)); }
+.guide-gold, #guide-exchange > .icon { color: var(--guide-gold); }
+#guide-resignation { color: var(--table-red); }
+
 .game-guide :is(h2, p, figure) { margin: 0; }
 .game-guide section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .game-guide section + section { padding-top: 20px; border-top: 1px solid var(--seam); }
 .game-guide h2 { font-size: 1.2em; line-height: 1.25; scroll-margin-top: 20px; }
 .guide-heading-with-icon { display: flex; align-items: center; gap: 8px; }
 .guide-heading-with-icon > span { min-width: 0; }
-.game-guide :is(summary, button, a) { min-height: 44px; padding: 10px 0; color: inherit; }
+.game-guide :is(summary, button, .guide-links a) { min-height: 44px; padding: 10px 0; }
+.game-guide :is(summary, button, a) { color: inherit; }
 .game-guide summary { cursor: pointer; font-weight: 600; }
 .game-guide details p { padding-bottom: 10px; }
 .game-guide button { border: 0; background: transparent; text-align: left; }
 .game-guide :is(button, a) { text-decoration: underline; text-underline-offset: .2em; text-decoration-color: var(--accent); }
 .game-guide :is(button, a):hover { text-decoration-thickness: 2px; }
+.guide-inline-link { font-weight: 700; }
 .game-guide :is(summary, h2, a):focus-visible,
 .game-guide .segments input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 .game-guide .segments span { display: flex; align-items: center; justify-content: center; padding-inline: 5px; line-height: 1.2; }

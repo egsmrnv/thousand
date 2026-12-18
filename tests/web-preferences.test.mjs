@@ -187,3 +187,14 @@ test("Writing preferences tolerates exhausted storage", () => {
     };
     assert.doesNotThrow(() => storePreferences(DEFAULT_PREFERENCES, storage));
 });
+
+test("Training defaults to off, rejects non-booleans and persists independently", () => {
+    const storage = makeStorage([[key, JSON.stringify({ version: 2, preferences: { gameplay: { training: "yes", botSpeed: "fast" } } })]]);
+    const initial = readPreferences(storage);
+    assert.equal(initial.gameplay.training, false);
+    for (const training of [true, false]) {
+        const preferences = { ...initial, gameplay: { ...initial.gameplay, training } };
+        storePreferences(preferences, storage);
+        assert.deepEqual(readPreferences(storage), preferences);
+    }
+});

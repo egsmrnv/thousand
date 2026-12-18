@@ -4,6 +4,8 @@ import type { ArchiveEntry, HistoryPlayer, HistoryRound } from "../game/archive.
 import { getHistoryPlayers, getHistoryRounds } from "../game/archive.ts";
 import { useTranslation } from "../locale-context.ts";
 import { ScreenFrame } from "./ScreenFrame.tsx";
+import type { GameNotice } from "../game/events.ts";
+import { NoticeLine } from "../components/GameNotices.tsx";
 import "./results.css";
 import "./history.css";
 
@@ -56,8 +58,27 @@ function RoundHistoryTable({ players, rounds, humanPlayerId, finished = false }:
     );
 }
 
+export function NoticeHistory({ notices, players }: { readonly notices: readonly GameNotice[]; readonly players: readonly HistoryPlayer[] }): ReactElement | null {
+    const { language, t } = useTranslation();
+    if (!notices.length)
+        return null;
+
+    return (
+        <section className="notice-history">
+            <h3>{t("noticeHistory")}</h3>
+            {[...notices].sort((a, b) => b.dealAttempt - a.dealAttempt).map((item, index) => (
+                <div key={index}>
+                    <small>{t("noticeAttempt", { round: item.roundNumber, attempt: item.dealAttempt })}</small>
+                    <NoticeLine item={item} name={players.find(player => player.playerId === item.playerId)?.name[language] ?? ""}/>
+                </div>
+            ))}
+        </section>
+    );
+}
+
 export function CurrentRoundHistory({ observation, getBotId }: { readonly observation: TableObservation; readonly getBotId: GameController["getBotId"] }): ReactElement {
-    return (<RoundHistoryTable players={getHistoryPlayers(observation, getBotId)} rounds={getHistoryRounds(observation.roundHistory)} humanPlayerId={observation.playerId}/>);
+    const players = getHistoryPlayers(observation, getBotId);
+    return (<><RoundHistoryTable players={players} rounds={getHistoryRounds(observation.roundHistory)} humanPlayerId={observation.playerId}/><NoticeHistory notices={observation.notices} players={players}/></>);
 }
 
 // ##############
@@ -80,6 +101,7 @@ export function GameHistoryScreen({ archive, onBack }: { readonly archive: reado
                             {game.players.map(player => (<article className="standing-player" key={player.playerId} data-winner={player.playerId === game.winnerId}><span aria-hidden="true">{player.symbol}</span><div className="standing-name">{player.name[language]}</div><strong>{player.points}</strong></article>))}
                         </div>
                         <RoundHistoryTable players={game.players} rounds={game.rounds} finished/>
+                        <NoticeHistory notices={game.notices} players={game.players}/>
                     </details>
                 );
             })}

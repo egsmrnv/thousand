@@ -12,7 +12,9 @@ test("a new raise reopens an invitation for a bot which declined a previous chal
     const id = game.currentPlayerId;
     passBid(game, id);
     const session = createBotSession(game, [{ playerId: id, botId: "leo" }], () => 0, () => ({ kind: "skip" }));
-    for (const bid of [105, 110]) {
+    for (let amount = 105; amount <= 120; amount += 5)
+        raiseBid(game, game.currentPlayerId, amount);
+    for (const bid of [125, 130]) {
         raiseBid(game, game.currentPlayerId, bid);
         const before = structuredClone(game);
         assert.equal(session.decide(id, "challenge").kind, "skip");

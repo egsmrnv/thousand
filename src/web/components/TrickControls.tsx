@@ -29,7 +29,7 @@ type TrickControlsProps = {
 // Управление розыгрышем.
 // ##############
 
-function SuitLabel({ suit, style }: { suit: Suit; style: CardStyle }): ReactElement {
+export function SuitLabel({ suit, style }: { suit: Suit; style: CardStyle }): ReactElement {
     const { language } = useTranslation();
     const visualSuit = toVisualSuit(suit, language);
 

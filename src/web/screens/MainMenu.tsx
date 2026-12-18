@@ -19,6 +19,7 @@ import "./menu.css";
 type MainMenuProps = {
     readonly activeGame: { readonly playerCount: number; readonly roundNumber: number; readonly score: number } | null;
     readonly onContinue: () => void;
+    readonly onTraining: () => void;
     readonly onNewGame: () => void;
     readonly onHistory: () => void;
     readonly onRules: () => void;
@@ -30,7 +31,7 @@ type MainMenuProps = {
 // Главное меню.
 // ##############
 
-export function MainMenu({ activeGame, onContinue, onNewGame, onHistory, onRules, onAbout }: MainMenuProps): ReactElement {
+export function MainMenu({ activeGame, onContinue, onTraining, onNewGame, onHistory, onRules, onAbout }: MainMenuProps): ReactElement {
     const { t } = useTranslation();
     const { preferences, onChange } = usePreferences();
     const { appearance, general, accessibility: { showCardDecorations } } = preferences;
@@ -81,6 +82,7 @@ export function MainMenu({ activeGame, onContinue, onNewGame, onHistory, onRules
                         {activeGame !== null && (<small id="menu-session-summary" className="menu-session-summary">{t("menuGameSummary", { count: activeGame.playerCount, number: activeGame.roundNumber })}<span className="menu-session-score">{t("menuGameScore", { score: activeGame.score })}</span></small>)}
                     </button>
                     {activeGame !== null && (<button type="button" className="menu-button menu-secondary" onClick={onNewGame}><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>{t("newGame")}</button>)}
+                    <button type="button" className="menu-button menu-secondary" onClick={onTraining}><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="m2 9 10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v7"/></svg>{t("startTraining")}</button>
                     <button type="button" className="menu-button menu-secondary" onClick={onHistory}><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11a9 9 0 1 1 2.6 7.4M3 5v6h6M12 7v5l3 2"/></svg>{t("gameHistory")}</button>
                     <PreferencesPanel showLabel/>
                     <button type="button" className="menu-button menu-secondary" onClick={onRules}><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1v14"/></svg>{t("gameRules")}</button>

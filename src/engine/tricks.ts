@@ -15,21 +15,7 @@ export function beats(challenger: Card, currentWinner: Card, trump: Suit | null)
     return (challenger.suit === currentWinner.suit && challenger.rank < currentWinner.rank) || (trump !== null && challenger.suit === trump && currentWinner.suit !== trump);
 }
 
-/**
- * Определяет, какими картами игрок может ходить.
- * Учитывает масть первого хода, козырь и настройки игры.
- *
- * Finds all cards the player is allowed to play.
- * Takes into account the leading suit, trump and game rules.
- *
- * @param hand - Cards in the player's hand. / Карты в руке игрока.
- * @param leadingSuit - Suit of the first card in the trick. / Масть первой карты во взятке.
- * @param winningCard - Current winning card in the trick. / Текущая выигрывающая карта во взятке.
- * @param trump - Current trump suit (null if no trump). / Текущая масть козыря (null если нет козыря).
- * @param isTrumpOwner - Whether the player declared the current trump. / Является ли игрок владельцем текущего козыря.
- * @returns Array of legal moves. / Массив допустимых ходов.
-*/
-export function getLegalMoves(hand: readonly Card[], leadingSuit: Suit | null, winningCard: Card | null, trump: Suit | null, isTrumpOwner: boolean, rules: Readonly<GameRules> = DEFAULT_GAME_RULES): readonly Card[] {
+function getSuitMoves(hand: readonly Card[], leadingSuit: Suit | null, trump: Suit | null, isTrumpOwner: boolean, rules: Readonly<GameRules>): readonly Card[] {
     if (leadingSuit === null) {
         // (!) If the player is first to play a card
         // > !ALLOW_FOREIGN_TRUMP_LEAD > can't start with another player's trump (because !isTrumpOwner and trump !== null)
@@ -55,6 +41,28 @@ export function getLegalMoves(hand: readonly Card[], leadingSuit: Suit | null, w
 
     if (legalMoves.length === 0)
         legalMoves = hand;
+
+    return legalMoves;
+}
+
+/**
+ * Определяет, какими картами игрок может ходить.
+ * Учитывает масть первого хода, козырь и настройки игры.
+ *
+ * Finds all cards the player is allowed to play.
+ * Takes into account the leading suit, trump and game rules.
+ *
+ * @param hand - Cards in the player's hand. / Карты в руке игрока.
+ * @param leadingSuit - Suit of the first card in the trick. / Масть первой карты во взятке.
+ * @param winningCard - Current winning card in the trick. / Текущая выигрывающая карта во взятке.
+ * @param trump - Current trump suit (null if no trump). / Текущая масть козыря (null если нет козыря).
+ * @param isTrumpOwner - Whether the player declared the current trump. / Является ли игрок владельцем текущего козыря.
+ * @returns Array of legal moves. / Массив допустимых ходов.
+*/
+export function getLegalMoves(hand: readonly Card[], leadingSuit: Suit | null, winningCard: Card | null, trump: Suit | null, isTrumpOwner: boolean, rules: Readonly<GameRules> = DEFAULT_GAME_RULES): readonly Card[] {
+    let legalMoves = getSuitMoves(hand, leadingSuit, trump, isTrumpOwner, rules);
+    if (leadingSuit === null)
+        return legalMoves;
 
     // (!) If MUST_BEAT the current winning card:
     // > Find cards that can beat it among the legal moves.
@@ -235,10 +243,16 @@ export function playCard(game: GameState, playerId: number, card: Card, declareM
         // (!) DANGER ZONE
         if (game.rules.enablePenalties && game.rules.enableDangerZone)
         {
+            // (!) Identify the failed restriction before the cancelled deal clears the trick.
+            // (!) Определяем нарушенное требование до очистки взятки при отмене раздачи.
+            const leadingSuit = game.currentTrick[0]?.card.suit ?? null;
+            const suitMoves = getSuitMoves(player.hand, leadingSuit, game.trump.suit, game.trump.playerId === playerId, game.rules);
+            const reason = leadingSuit === null ? "foreignTrump" : suitMoves.includes(selectedCard) ? "mustBeat" : suitMoves[0].suit === leadingSuit ? "followSuit" : "mustTrump";
+
             restartUnplayedRound(game, true);
             const points = applyPenalty(game, player);
 
-            return { outcome: 1, penalty: { playerId, points } };
+            return { outcome: 1, penalty: { playerId, points, reason } };
         }
 
         throw new Error("Illegal card play.");

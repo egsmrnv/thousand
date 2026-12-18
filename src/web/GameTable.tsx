@@ -38,8 +38,8 @@ type GameTableProps = {
     readonly onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
     readonly toolbar: ReactNode;
     readonly tableStatus: ReactNode;
-    readonly decision: { readonly kind: string; readonly title: string; readonly allowTablePreview: boolean; readonly content: ReactNode } | null;
-    readonly historyDialog: ReactNode;
+    readonly decision: { readonly kind: string; readonly title: string; readonly content: ReactNode } | null;
+    readonly overlays: ReactNode;
     readonly onPreferencesOpenChange: (open: boolean) => void;
     readonly playerActivity: { readonly playerId: number; readonly status: ReactNode } | null;
     readonly activityPaused: boolean;
@@ -64,7 +64,7 @@ type GameTableProps = {
 // Игровой стол.
 // ##############
 
-export function GameTable({ observation, players, tableRef, handInteraction, dealing, showTakenTalon, actionCardId, canDeclareSelected, onSelectCard, onConfirmCard, onKeyDown, toolbar, tableStatus, decision, historyDialog, onPreferencesOpenChange, playerActivity, activityPaused, centerStatus, centerActions, secondaryActions, cardActions, exchange, roundResults }: GameTableProps): ReactElement {
+export function GameTable({ observation, players, tableRef, handInteraction, dealing, showTakenTalon, actionCardId, canDeclareSelected, onSelectCard, onConfirmCard, onKeyDown, toolbar, tableStatus, decision, overlays, onPreferencesOpenChange, playerActivity, activityPaused, centerStatus, centerActions, secondaryActions, cardActions, exchange, roundResults }: GameTableProps): ReactElement {
     const { t } = useTranslation();
     const { preferences: { appearance, gameplay, accessibility: { cardLayout, showCardDecorations } } } = usePreferences();
     const highlightMarriages = gameplay.highlightMarriages && handInteraction.allowMarriageHighlights;
@@ -107,11 +107,11 @@ export function GameTable({ observation, players, tableRef, handInteraction, dea
                 <div className="card-play-effects" aria-hidden="true"/>
             </div>)}
             {decision !== null && (
-                <ModalDialog key={decision.kind} id="game-decision" className="decision-modal" title={decision.title} allowTablePreview={decision.allowTablePreview} open>
+                <ModalDialog key={decision.kind} id="game-decision" className="decision-modal" title={decision.title} open>
                     <div className="game-controls decision-controls">{decision.content}</div>
                 </ModalDialog>
             )}
-            {historyDialog}
+            {overlays}
         </main>
     );
 }

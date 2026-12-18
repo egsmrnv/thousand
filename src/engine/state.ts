@@ -46,6 +46,11 @@ export function applyScoreReset(points: number, enabled: boolean): number {
     return points;
 }
 
+/** Nominal penalty before a possible reset. / Размер штрафа до возможного самосвала. */
+export function getPenaltyPoints(totalPoints: number): number {
+    return totalPoints === BARREL_SCORE ? BARREL_PENALTY_POINTS : PENALTY_POINTS;
+}
+
 /**
  * Применяет штраф к игроку.
  * Applies penalty to a player.
@@ -55,7 +60,7 @@ export function applyPenalty(game: GameState, player: PlayerState): number {
         return 0;
 
     const onBarrel = player.totalPoints === BARREL_SCORE;
-    const points = onBarrel ? BARREL_PENALTY_POINTS : PENALTY_POINTS;
+    const points = getPenaltyPoints(player.totalPoints);
     player.totalPoints -= points;
     if (onBarrel)
         player.barrelAttemptsUsed = 0;

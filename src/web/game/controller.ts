@@ -1,11 +1,12 @@
-import { GAME_PHASES, createGame, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards, declareContract, canResignContract, resignContract, getResignationBaseScores, playCard, copyCard, getCardId, getCardsPoints, scoreRound } from "thousand-game";
+import { GAME_PHASES, BOLT_PENALTY_LIMIT, BARREL_PENALTY_POINTS, RANKS, getPenaltyPoints, createGame, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards, declareContract, canResignContract, resignContract, getResignationBaseScores, playCard, copyCard, getCardId, getCardsPoints, scoreRound } from "thousand-game";
 import type { CutResult, CardTransfer, Card, PlayedCard, MarriageDeclaration, TrickResult, PlayCardResult, RoundResult, TrumpState } from "thousand-game";
 
 import { createBotSession, createPlayerObservation } from "../../bots/index.ts";
 import type { BotStrategy } from "../../bots/index.ts";
 
 import type { GameConfiguration, GameRandomSources, GameController, TableObservation, GameUpdate, BidChallengeResult, CompletedRound } from "./types.ts";
-import type { DeckCutEvent, GameEvent } from "./events.ts";
+import { getBarrelStatus } from "./results-model.ts";
+import type { DeckCutEvent, GameEvent, GameNotice } from "./events.ts";
 
 // ##############
 // Random source.
@@ -99,6 +100,7 @@ export function createGameController(configuration: GameConfiguration, random: G
     // Completed round history.
     // История завершённых раздач.
     // ##############
+    const noticeHistory: GameNotice[] = [];
     const roundHistory: CompletedRound[] = [];
 
     // ##############
@@ -199,14 +201,21 @@ export function createGameController(configuration: GameConfiguration, random: G
             trickMarriageCardId,
             lastPlayPenalized,
             roundResult: game.roundResult === null ? null : copyRoundResult(game.roundResult),
+            notices: noticeHistory.map(notice => ({ ...notice })),
             roundHistory: roundHistory.map(copyCompletedRound)
         };
     }
 
-    function completeWithEvents(events: readonly GameEvent[]): GameUpdate {
+    function notice(kind: GameNotice["kind"], playerId: number, value: number, dealAttempt = game.dealAttempt): GameNotice {
+        return { kind, playerId, value, roundNumber: game.roundNumber, dealAttempt };
+    }
+
+    function completeWithEvents(events: readonly GameEvent[], notices: readonly GameNotice[] = []): GameUpdate {
         // (!) Reserve the sequence for the committed command even if the snapshot fails.
         // (!) Закрепляем номер за принятой командой даже при сбое проекции снимка.
-        const batch = { sessionId, sequence: ++eventSequence, roundNumber: game.roundNumber, dealAttempt: game.dealAttempt, events };
+        const batch = { sessionId, sequence: ++eventSequence, roundNumber: game.roundNumber, dealAttempt: game.dealAttempt, events, ...(notices.length > 0 ? { notices } : {}) };
+        for (const item of notices)
+            noticeHistory.push({ ...item });
         return { observation: getObservation(), batch };
     }
 
@@ -214,14 +223,19 @@ export function createGameController(configuration: GameConfiguration, random: G
         return { kind: "dealAttemptStarted", previousDealAttempt, dealAttempt: game.dealAttempt };
     }
 
-    function completeShuffle(previousDealAttempt: number, preceding: readonly GameEvent[] = []): GameUpdate {
+    function completeShuffle(previousDealAttempt: number, preceding: readonly GameEvent[] = [], notices: readonly GameNotice[] = []): GameUpdate {
         confirmedBids.clear();
         const events = [...preceding];
         if (previousDealAttempt !== game.dealAttempt)
             events.push(dealAttemptStarted(previousDealAttempt));
 
         events.push({ kind: "deckShuffled", dealerId: game.dealerId, count: game.deck.length });
-        return completeWithEvents(events);
+        return completeWithEvents(events, notices);
+    }
+
+    function completeRedeal(previousDealAttempt: number, playerId: number): GameUpdate {
+        const remaining = game.players[playerId].bananasRemaining;
+        return completeShuffle(previousDealAttempt, [], game.rules.enableBananas ? [notice("banana", playerId, remaining, previousDealAttempt)] : []);
     }
 
     function resetTrickState(): void {
@@ -257,7 +271,9 @@ export function createGameController(configuration: GameConfiguration, random: G
             outcome: result.outcome,
             ...(dealerChange === undefined ? {} : { dealerChange: { ...dealerChange, dealerId: game.dealerId } })
         };
-        const update = result.outcome === 0 ? completeWithEvents([event]) : completeShuffle(previousDealAttempt, [event]);
+        const penalty = dealerChange?.penalty;
+        const notices = penalty ? [notice(result.revealedCard.rank === RANKS.JACK ? "jacks" : "nines", penalty.playerId, penalty.points, previousDealAttempt)] : [];
+        const update = result.outcome === 0 ? completeWithEvents([event]) : completeShuffle(previousDealAttempt, [event], notices);
         return { ...copyCutOutcome(result), revealedCard: copyCard(result.revealedCard), ...update };
     }
 
@@ -368,7 +384,7 @@ export function createGameController(configuration: GameConfiguration, random: G
         {
             const previousDealAttempt = game.dealAttempt;
             requestRedeal(game, humanPlayerId);
-            return completeShuffle(previousDealAttempt);
+            return completeRedeal(previousDealAttempt, humanPlayerId);
         }
 
         completeHandReview(humanPlayerId);
@@ -386,7 +402,7 @@ export function createGameController(configuration: GameConfiguration, random: G
         {
             const previousDealAttempt = game.dealAttempt;
             botSession.apply(playerId, decision, "handReview");
-            return completeShuffle(previousDealAttempt);
+            return completeRedeal(previousDealAttempt, playerId);
         }
 
         if (decision.kind !== "skip")
@@ -476,6 +492,7 @@ export function createGameController(configuration: GameConfiguration, random: G
         const amount = bidding.currentBid;
 
         const previousDealAttempt = game.dealAttempt;
+        const previousPoints = game.players[bidderId].totalPoints;
         const confirmed = check();
 
         // (!) Save only the public challenge result.
@@ -489,7 +506,7 @@ export function createGameController(configuration: GameConfiguration, random: G
 
         challengeReviews.clear();
         const event: GameEvent = { kind: "bidChallenged", bidderId, challengerId: playerId, amount, confirmed };
-        return confirmed ? completeShuffle(previousDealAttempt, [event]) : completeWithEvents([event]);
+        return confirmed ? completeShuffle(previousDealAttempt, [event], [notice("bluff", bidderId, getPenaltyPoints(previousPoints), previousDealAttempt)]) : completeWithEvents([event]);
     }
 
     function challenge(check: boolean): GameUpdate | void {
@@ -567,7 +584,7 @@ export function createGameController(configuration: GameConfiguration, random: G
     function redealTalon(): GameUpdate {
         const previousDealAttempt = game.dealAttempt;
         requestTalonRedeal(game, humanPlayerId);
-        return completeShuffle(previousDealAttempt);
+        return completeRedeal(previousDealAttempt, humanPlayerId);
     }
 
     function exchange(transfers: readonly CardTransfer[]): GameUpdate {
@@ -590,7 +607,7 @@ export function createGameController(configuration: GameConfiguration, random: G
 
         const previousDealAttempt = game.dealAttempt;
         botSession.apply(playerId, decision, "turn");
-        return decision.kind === "requestTalonRedeal" ? completeShuffle(previousDealAttempt) : completeTalon(playerId);
+        return decision.kind === "requestTalonRedeal" ? completeRedeal(previousDealAttempt, playerId) : completeTalon(playerId);
     }
 
     // ##############
@@ -678,7 +695,7 @@ export function createGameController(configuration: GameConfiguration, random: G
             trickMarriageCardId = null;
             return completeShuffle(previousDealAttempt, [
                 { kind: "dangerZonePenalty", dealAttempt: previousDealAttempt, playerId: result.penalty.playerId, points: result.penalty.points }
-            ]);
+            ], [notice(result.penalty.reason, result.penalty.playerId, result.penalty.points, previousDealAttempt)]);
         }
 
         const { playerId, card } = result.played;
@@ -796,7 +813,19 @@ export function createGameController(configuration: GameConfiguration, random: G
             }))
         });
 
-        return completeWithEvents([{ kind: "roundScored", winnerId: result.winnerId, contractDone: result.contractDone, resigned: result.resigned, scores: result.players.map(({ playerId, previousPoints, totalPoints }) => ({ playerId, previousPoints, totalPoints })) }]);
+        const notices: GameNotice[] = [];
+        for (const score of result.players) {
+            if (score.boltAdded)
+                notices.push(notice("bolt", score.playerId, score.bolts || BOLT_PENALTY_LIMIT));
+            if (score.boltDelta < 0)
+                notices.push(notice("bolts", score.playerId, -score.boltDelta));
+
+            const barrel = getBarrelStatus(score, result.winnerId);
+            if (barrel === "fellOffBarrel" || barrel === "simultaneousEntry")
+                notices.push(notice(barrel === "fellOffBarrel" ? "barrel" : "simultaneous", score.playerId, BARREL_PENALTY_POINTS));
+        }
+
+        return completeWithEvents([{ kind: "roundScored", winnerId: result.winnerId, contractDone: result.contractDone, resigned: result.resigned, scores: result.players.map(({ playerId, previousPoints, totalPoints }) => ({ playerId, previousPoints, totalPoints })) }], notices);
     }
 
     // ##############

@@ -65,7 +65,7 @@ export function raiseBid(game: GameState, playerId: number, amount: number): voi
     bidding.hasRaised = true;
 
     // Open a new challenge window
-    bidding.challengeOpen = game.rules.enablePenalties && game.rules.allowBidBluff;
+    bidding.challengeOpen = game.rules.enablePenalties && game.rules.allowBidBluff && amount > deckCardPoints;
     moveBidding(game);
 }
 

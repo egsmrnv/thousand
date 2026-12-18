@@ -165,7 +165,7 @@ export type PlayCardResult = {
     readonly completedTrick: TrickResult | null;
 } | {
     readonly outcome: 1;
-    readonly penalty: { readonly playerId: number; readonly points: number };
+    readonly penalty: { readonly playerId: number; readonly points: number; readonly reason: "foreignTrump" | "followSuit" | "mustTrump" | "mustBeat" };
 };
 
 /**

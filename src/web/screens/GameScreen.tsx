@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, MouseEvent, ReactElement } from "react";
 
 import { GAME_PHASES, MIN_TALON_POINTS, MARRIAGE_ACE_POINTS, RANKS, getCardId, getCardsPoints, getHandRedealReasons, getMarriagePoints } from "thousand-game";
-import type { Card, CardTransfer } from "thousand-game";
+import type { Card, CardTransfer, GamePhase } from "thousand-game";
 
 import { GameTable } from "../GameTable.tsx";
 import { useCardAnimations } from "../animations/useCardAnimations.ts";
@@ -20,6 +20,7 @@ import { KeyHint } from "../components/KeyHint.tsx";
 import { ExchangeControls } from "../components/ExchangeControls.tsx";
 import { ContractControls } from "../components/ContractControls.tsx";
 import { ScoringControls } from "../components/ScoringControls.tsx";
+import { GameNotices, useGameNotices } from "../components/GameNotices.tsx";
 import { ModalDialog } from "../components/ModalDialog.tsx";
 import { ThinkingIndicator } from "../components/ThinkingIndicator.tsx";
 
@@ -27,6 +28,7 @@ import { GameResults } from "./GameResults.tsx";
 import { CurrentRoundHistory } from "./HistoryScreens.tsx";
 
 import { useTranslation } from "../locale-context.ts";
+import type { MessageKey } from "../i18n.ts";
 import { getPhaseName } from "../i18n.ts";
 
 // ##############
@@ -47,7 +49,30 @@ const EMPTY_TRANSFERS: readonly CardTransfer[] = [];
 // Свойства игрового экрана.
 // ##############
 
+const LESSONS: Record<GamePhase, MessageKey> = {
+    [GAME_PHASES.WAITING]: "lessonStart",
+    [GAME_PHASES.CUTTING]: "guideCutText",
+    [GAME_PHASES.DEALING]: "guideDealText",
+    [GAME_PHASES.BIDDING]: "guideBid",
+    [GAME_PHASES.EXCHANGING]: "lessonTalon",
+    [GAME_PHASES.CONTRACT]: "lessonContract",
+    [GAME_PHASES.PLAYING]: "lessonPlay",
+    [GAME_PHASES.SCORING]: "guideScoreText",
+    [GAME_PHASES.FINISHED]: "lessonEnd"
+};
+
+const DECISION_TIPS: Record<NonNullable<ReturnType<typeof getTableDecision>>, MessageKey> = {
+    review: "tipReview",
+    bid: "tipBid",
+    challenge: "tipChallenge",
+    take: "tipTake",
+    exchange: "tipExchange",
+    contract: "tipContract",
+    resignation: "guideResignText"
+};
+
 type GameScreenProps = {
+    readonly seenLessons: Set<GamePhase>;
     readonly controller: GameController;
 
     readonly onExit: () => void;
@@ -60,19 +85,21 @@ type GameScreenProps = {
 // Игровой экран.
 // ##############
 
-export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScreenProps): ReactElement {
+export function GameScreen({ seenLessons, controller, onExit, onReplay, onFinished }: GameScreenProps): ReactElement {
     const { language, t } = useTranslation();
 
     const { preferences: { gameplay, accessibility } } = usePreferences();
     const [historyOpen, setHistoryOpen] = useState(false);
     const [preferencesOpen, setPreferencesOpen] = useState(false);
     const tableRef = useRef<HTMLElement>(null);
-    const paused = historyOpen || preferencesOpen;
+    const notices = useGameNotices(controller.humanPlayerId);
+    const [lesson, setLesson] = useState<GamePhase | null>(null);
+    const paused = historyOpen || preferencesOpen || notices.personal !== undefined;
     const { captureScores, showScores, cancelScores, revealCutScore } = useScoreAnimations(tableRef, controller.sessionId, paused);
     const { captureEvents, showEffects, cancelEffects, presentation, staticTalon } = useCardAnimations(tableRef, controller.sessionId, controller.humanPlayerId, paused);
     const dealing = presentation === "deal";
     const presenting = presentation !== null;
-    const game = useGame(controller, gameplay.botSpeed, paused, presenting, [captureScores, captureEvents]);
+    const game = useGame(controller, gameplay.botSpeed, paused || lesson !== null, presenting, [captureScores, captureEvents], notices.receive);
     const { observation, error } = game;
     const showTakenTalon = !paused && (presentation === "talon" || staticTalon === observation);
     const automaticAction = presenting ? null : game.automaticAction;
@@ -107,6 +134,16 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     const isHumanReviewing = observation.handReviewPlayerId === observation.playerId;
     const humanPlayer = players.find(player => player.isHuman);
 
+    useLayoutEffect(() => {
+        if (gameplay.training && !paused && !presenting && !seenLessons.has(observation.phase))
+            setLesson(observation.phase);
+    }, [gameplay.training, paused, presenting, observation.phase, seenLessons]);
+
+    function finishLesson(): void {
+        seenLessons.add(observation.phase);
+        setLesson(null);
+    }
+
     useEffect(() => {
         if (observation.phase === GAME_PHASES.FINISHED)
             onFinished(observation);
@@ -117,8 +154,9 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     }, [controller, isExchanging, observation.dealAttempt]);
 
     useLayoutEffect(() => {
-        resultsRef.current?.focus();
-    }, [observation.phase]);
+        if (!paused && lesson === null)
+            resultsRef.current?.focus();
+    }, [observation.phase, paused, lesson]);
 
     useLayoutEffect(() => {
         if (resultsRef.current !== null)
@@ -137,7 +175,7 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
         const action = table?.querySelector<HTMLElement>(".cut-controls select")
             ?? table?.querySelector<HTMLElement>(".center-actions:not([inert]) button:not(:disabled), .next-round-button");
         (action ?? table)?.focus({ preventScroll: true });
-    }, [observation, presenting, handInteraction.canPlay, canExchange, exchangeDraft, historyOpen, preferencesOpen]);
+    }, [observation, presenting, handInteraction.canPlay, canExchange, exchangeDraft, paused, lesson]);
 
     useLayoutEffect(() => {
         if (error !== null)
@@ -329,8 +367,19 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     // Завершённая партия.
     // ##############
 
+    const alerts = (
+        <>
+            <GameNotices notices={notices} players={players}/>
+            {lesson !== null && (
+                <ModalDialog id="training-lesson" title={phaseName} open>
+                    <p>{t(LESSONS[lesson])}</p>
+                    <div className="center-actions"><button type="button" className="primary-table-action" data-modal-initial-focus="" onClick={finishLesson}>{t("gotIt")}</button></div>
+                </ModalDialog>
+            )}
+        </>
+    );
     if (observation.phase === GAME_PHASES.FINISHED)
-        return (<GameResults headingRef={resultsRef} tableRef={tableRef} observation={observation} players={players} allowMarriageHighlights={handInteraction.allowMarriageHighlights} onPreferencesOpenChange={setPreferencesOpen} onReplay={onReplay} onExit={exitGame}/>);
+        return (<GameResults getBotId={game.getBotId} overlays={alerts} headingRef={resultsRef} tableRef={tableRef} observation={observation} players={players} allowMarriageHighlights={handInteraction.allowMarriageHighlights} onPreferencesOpenChange={setPreferencesOpen} onReplay={onReplay} onExit={exitGame}/>);
 
     const toolbar = (
         <>
@@ -366,25 +415,33 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
     const handRedealReasons = observation.actions.canRequestRedeal ? getHandRedealReasons(observation.hand, observation.players.length) : null;
     const reviewActions = (
         <>
-            <button type="button" className={handRedealReasons === null ? "primary-table-action" : undefined} data-modal-initial-focus={handRedealReasons === null ? undefined : ""} aria-keyshortcuts="Enter" onClick={() => game.reviewHand(false)}>{t("continue")}<KeyHint keyName="Enter"/></button>
-            {handRedealReasons !== null && (
+            {handRedealReasons === null ? (
+                <button type="button" className="primary-table-action" aria-keyshortcuts="Enter" onClick={() => game.reviewHand(false)}>{t("continue")}<KeyHint keyName="Enter"/></button>
+            ) : (
                 <div className="redeal-action">
-                    <button type="button" className="primary-table-action" aria-describedby="hand-redeal-reasons" onClick={() => game.reviewHand(true)}>{t("redeal")}</button>
+                    <button type="button" className="primary-table-action" data-modal-initial-focus="" aria-keyshortcuts="Enter" aria-describedby="hand-redeal-reasons" onClick={() => game.reviewHand(true)}>{t("redeal")}<KeyHint keyName="Enter"/></button>
                     <small className="redeal-reasons" id="hand-redeal-reasons">
                         {handRedealReasons.lowPoints && (<span>{t("handRedealPoints", { points: handRedealReasons.points, min: handRedealReasons.minPoints })}</span>)}
                         {handRedealReasons.fourNines && (<span>{t("handRedealNines")}</span>)}
                         {handRedealReasons.fourJacks && (<span>{t("handRedealJacks")}</span>)}
                     </small>
+                    <button type="button" onClick={() => game.reviewHand(false)}>{t("continueAnyway")}</button>
                 </div>
             )}
             {observation.rules.allowRedeal && observation.rules.enableBananas && (<span className="banana-status"><span aria-hidden="true">🍌</span> {t("bananasRemaining")} · {humanPlayer?.bananasRemaining ?? 0}</span>)}
         </>
     );
 
+    function tip(key: MessageKey): ReactElement | null {
+        return gameplay.training ? (<aside className="training-tip" aria-label={t("training")}>{t(key)}</aside>) : null;
+    }
+
     const centerActions = (
         <div className="center-actions" inert={dealing} data-deal-review={dealing || undefined}>
             {observation.phase === GAME_PHASES.WAITING && (<button type="button" className="primary-table-action" aria-keyshortcuts="Enter" onClick={game.start}>{t("startGame")}<KeyHint keyName="Enter" stacked/></button>)}
 
+            {maxCutCount !== null && tip("tipCut")}
+            {handInteraction.canPlay && tip(handInteraction.dangerZone ? "tipDanger" : observation.currentTrick.length ? "tipPlay" : "tipLead")}
             {maxCutCount !== null && (
                 <div className="cut-controls" onKeyDown={handleCutKey}>
                     <select aria-label={t("cutCount")} aria-keyshortcuts="ArrowUp ArrowDown Enter" value={Math.min(cutCount, maxCutCount)} onChange={event => setCutCount(Number(event.target.value))}>
@@ -418,14 +475,14 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
         switch (decisionKind) {
             case "bid":
             case "challenge":
-                return { kind: decisionKind, title: t(decisionKind === "bid" ? "phaseBidding" : "challengePrompt"), allowTablePreview: decisionKind === "challenge", content: <BiddingControls observation={observation} players={players} decision={decisionKind} onRaise={game.raise} onPass={game.pass} onChallenge={game.challenge}/> };
+                return { kind: decisionKind, title: t(decisionKind === "bid" ? "phaseBidding" : "challengePrompt"), content: <BiddingControls observation={observation} players={players} decision={decisionKind} onRaise={game.raise} onPass={game.pass} onChallenge={game.challenge}/> };
             case "take":
-                return observation.bidding === null ? null : { kind: decisionKind, title: t("youWonBidding", { amount: observation.bidding.currentBid }), allowTablePreview: false, content: <ExchangeControls observation={observation} players={players} onTake={game.take}/> };
+                return observation.bidding === null ? null : { kind: decisionKind, title: t("youWonBidding", { amount: observation.bidding.currentBid }), content: <ExchangeControls observation={observation} players={players} onTake={game.take}/> };
             case "contract":
             case "resignation":
-                return { kind: decisionKind, title: t(decisionKind === "contract" ? "finalContract" : "resignationDecision"), allowTablePreview: false, content: <ContractControls observation={observation} players={players} interactive onOrder={game.order} onResignation={game.reviewResignation}/> };
+                return { kind: decisionKind, title: t(decisionKind === "contract" ? "finalContract" : "resignationDecision"), content: <ContractControls observation={observation} players={players} interactive onOrder={game.order} onResignation={game.reviewResignation}/> };
             case "review":
-                return { kind: decisionKind, title: t("reviewHand"), allowTablePreview: true, content: <div className="center-actions">{reviewActions}</div> };
+                return { kind: decisionKind, title: t("reviewHand"), content: <div className="center-actions">{reviewActions}</div> };
             default:
                 return null;
         }
@@ -436,7 +493,8 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
             <CurrentRoundHistory observation={observation} getBotId={game.getBotId}/>
         </ModalDialog>
     );
-    const decision = paused || presenting ? null : getDecision();
+    const decision = paused || presenting || lesson !== null ? null : getDecision();
+    const decisionTip = decisionKind === null ? null : tip(DECISION_TIPS[decisionKind]);
 
     const showRandomHint = canTransferSelected && remainingRecipientIds.length > 1;
     const exchange = canExchange ? {
@@ -448,6 +506,7 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
         onSelectAssigned: selectAssignedCard,
         guide: (
             <section className="exchange-guide scroll-panel" aria-label={t("phaseExchanging")}>
+                {decisionTip}
                 <div role="status">
                     <strong>{t(canTransferSelected ? "exchangeChooseRecipient" : "exchangeChooseCard")}</strong>
                     <span>{t("exchangeRemaining", { count: remainingRecipientIds.length })}</span>
@@ -491,5 +550,5 @@ export function GameScreen({ controller, onExit, onReplay, onFinished }: GameScr
         </div>
     );
 
-    return (<GameTable observation={observation} players={players} tableRef={tableRef} handInteraction={handInteraction} dealing={dealing} showTakenTalon={showTakenTalon} actionCardId={actionCardId} canDeclareSelected={canDeclareSelected} onSelectCard={selectCard} onConfirmCard={confirmCard} onKeyDown={handleTableKey} toolbar={toolbar} tableStatus={tableStatus} decision={decision === null ? null : { ...decision, content: <>{errorMessage}{decision.content}</> }} historyDialog={historyDialog} onPreferencesOpenChange={setPreferencesOpen} playerActivity={playerActivity} activityPaused={paused || presenting || error !== null} centerStatus={centerStatus} centerActions={centerActions} secondaryActions={secondaryActions} cardActions={cardActions} exchange={exchange} roundResults={roundResults}/>);
+    return (<GameTable observation={observation} players={players} tableRef={tableRef} handInteraction={handInteraction} dealing={dealing} showTakenTalon={showTakenTalon} actionCardId={actionCardId} canDeclareSelected={canDeclareSelected} onSelectCard={selectCard} onConfirmCard={confirmCard} onKeyDown={handleTableKey} toolbar={toolbar} tableStatus={tableStatus} decision={decision === null ? null : { ...decision, content: <>{errorMessage}{decisionTip}{decision.content}</> }} overlays={<>{historyDialog}{alerts}</>} onPreferencesOpenChange={setPreferencesOpen} playerActivity={playerActivity} activityPaused={paused || lesson !== null || presenting || error !== null} centerStatus={centerStatus} centerActions={centerActions} secondaryActions={secondaryActions} cardActions={cardActions} exchange={exchange} roundResults={roundResults}/>);
 }

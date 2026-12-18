@@ -505,7 +505,8 @@ test("a passed player can still challenge a bid", () => {
     const passedPlayerId = game.currentPlayerId;
 
     passBid(game, passedPlayerId);
-    raiseBid(game, game.currentPlayerId, 105);
+    for (let amount = 105; amount <= 125; amount += 5)
+        raiseBid(game, game.currentPlayerId, amount);
 
     const observation = createPlayerObservation(
         game,
@@ -531,7 +532,8 @@ test("the highest bidder cannot challenge their own bid", () => {
     dealWithTalon(game);
     startBidding(game);
 
-    raiseBid(game, game.currentPlayerId, 105);
+    for (let amount = 105; amount <= 125; amount += 5)
+        raiseBid(game, game.currentPlayerId, amount);
 
     const bidderId = game.bidding.highestBidderId;
 

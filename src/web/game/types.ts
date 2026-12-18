@@ -1,6 +1,6 @@
 import type { GameRules, CutResult, CardTransfer, Card, PlayedCard, MarriageDeclaration, TrickResult, ResignationBaseScore, RoundResult } from "thousand-game";
 import type { BotId, PlayerObservation } from "../../bots/index.ts";
-import type { GameEventBatch } from "./events.ts";
+import type { GameEventBatch, GameNotice } from "./events.ts";
 
 // ##############
 // Browser game configuration.
@@ -82,6 +82,7 @@ export type TableObservation = PlayerObservation & {
     readonly lastPlayPenalized: boolean;
 
     readonly roundResult: RoundResult | null;
+    readonly notices: readonly GameNotice[];
     readonly roundHistory: readonly CompletedRound[];
 };
 

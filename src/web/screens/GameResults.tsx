@@ -1,4 +1,6 @@
-import type { MouseEvent, ReactElement, Ref } from "react";
+import type { MouseEvent, ReactElement, ReactNode, Ref } from "react";
+import { NoticeHistory } from "./HistoryScreens.tsx";
+import { getHistoryPlayers } from "../game/archive.ts";
 import { KeyHint } from "../components/KeyHint.tsx";
 
 import { PreferencesPanel } from "../preferences/PreferencesPanel.tsx";
@@ -8,7 +10,7 @@ import { ScoringControls } from "../components/ScoringControls.tsx";
 import { ScoreValue } from "../components/ScoreValue.tsx";
 
 import { getGameStatistics } from "../game/results-model.ts";
-import type { TableObservation } from "../game/types.ts";
+import type { GameController, TableObservation } from "../game/types.ts";
 import type { TablePlayer } from "../game/table-model.ts";
 
 import { useTranslation } from "../locale-context.ts";
@@ -30,6 +32,8 @@ type GameResultsProps = {
     readonly allowMarriageHighlights: boolean;
     readonly onPreferencesOpenChange: (open: boolean) => void;
 
+    readonly overlays: ReactNode;
+    readonly getBotId: GameController["getBotId"];
     readonly onReplay: () => void;
     readonly onExit: (event: MouseEvent<HTMLButtonElement>) => void;
 };
@@ -39,7 +43,7 @@ type GameResultsProps = {
 // Результаты партии.
 // ##############
 
-export function GameResults({ headingRef, tableRef, observation, players, allowMarriageHighlights, onPreferencesOpenChange, onReplay, onExit }: GameResultsProps): ReactElement {
+export function GameResults({ overlays, getBotId, headingRef, tableRef, observation, players, allowMarriageHighlights, onPreferencesOpenChange, onReplay, onExit }: GameResultsProps): ReactElement {
     const { t } = useTranslation();
     const { preferences: { appearance, accessibility } } = usePreferences();
     const { winnerId, roundHistory } = observation;
@@ -163,6 +167,8 @@ export function GameResults({ headingRef, tableRef, observation, players, allowM
                     <ScoringControls observation={observation} players={players}/>
                 </details>
 
+                <NoticeHistory notices={observation.notices} players={getHistoryPlayers(observation, getBotId)}/>
+
                 {/* Game navigation. / Навигация. */}
 
                 <footer className="setup-actions">
@@ -172,6 +178,7 @@ export function GameResults({ headingRef, tableRef, observation, players, allowM
 
             </section>
 
+            {overlays}
             <PreferencesPanel allowMarriageHighlights={allowMarriageHighlights} onOpenChange={onPreferencesOpenChange}/>
         </main>
     );

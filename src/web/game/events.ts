@@ -45,7 +45,18 @@ export type GameEvent =
     | { readonly kind: "dangerZonePenalty"; readonly dealAttempt: number; readonly playerId: number; readonly points: number }
     | { readonly kind: "dealAttemptStarted"; readonly previousDealAttempt: number; readonly dealAttempt: number };
 
+export const NOTICE_KINDS = ["banana", "bolt", "bolts", "jacks", "nines", "bluff", "foreignTrump", "followSuit", "mustTrump", "mustBeat", "barrel", "simultaneous"] as const;
+
+export type GameNotice = {
+    readonly kind: typeof NOTICE_KINDS[number];
+    readonly playerId: number;
+    readonly roundNumber: number;
+    readonly dealAttempt: number;
+    readonly value: number;
+};
+
 export type GameEventBatch = {
+    readonly notices?: readonly GameNotice[];
     readonly sessionId: string;
     readonly sequence: number;
     readonly roundNumber: number;

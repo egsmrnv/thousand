@@ -5,7 +5,7 @@ import {
     getCardsPoints,
     createGameRules,
     createGame, startRound, cutDeck, requestRedeal, canRequestRedeal,
-    startBidding, passBid, raiseBid, challengeBid, getMaxBid,
+    startBidding, passBid, raiseBid, canChallengeBid, challengeBid, getMaxBid,
     canRequestTalonRedeal, requestTalonRedeal, getVisibleTalon, takeTalon, exchangeCards,
     getMinContract, canDeclareContract, canResignContract, declareContract, resignContract,
     getPlayerLegalMoves, playCard,
@@ -137,6 +137,39 @@ test("Cut results report the penalty itself before any score reset", () => {
     }
 });
 
+test("The exposed queen does not justify a marriage with a king in hand during bidding", () => {
+    for (const count of [2, 3, 4]) {
+        const game = createGame(count, createGameRules(), () => 0);
+        const queen = card(HEARTS, QUEEN);
+        startRound(game);
+        dealWithTalon(game, [queen]);
+        startBidding(game);
+
+        const holder = game.players.find(player => player.hand.some(item => item.suit === HEARTS && item.rank === KING));
+        assert.ok(holder);
+        assert.deepEqual(game.cutting.revealedCard, queen);
+        assert.deepEqual(getVisibleTalon(game, holder.id), []);
+        assert.equal(getMaxBid(holder.hand, game.rules), 120);
+        assert.equal(getMaxBid([...holder.hand, queen], game.rules), 220);
+    }
+});
+
+test("Only raises above the deck value open a challenge window", () => {
+    for (const count of [2, 3, 4]) {
+        const game = createGame(count, createGameRules({ allowBidBluff: true, enablePenalties: true }), () => 0);
+        startRound(game);
+        dealWithTalon(game);
+        startBidding(game);
+        for (let bid = 105; bid <= 125; bid += 5) {
+            raiseBid(game, game.currentPlayerId, bid);
+            assert.equal(game.bidding.challengeOpen, bid === 125);
+            assert.equal(canChallengeBid(game, game.currentPlayerId), bid === 125);
+            if (bid <= 120)
+                expectUnchanged(game, () => challengeBid(game, game.currentPlayerId), /closed/);
+        }
+    }
+});
+
 test('confirmed bluff penalizes only the bidder on the barrel and resets the deal', () => {
     const game = createGame(3, createGameRules({ allowBidBluff: true, enableBananas: true }), () => 0);
     startRound(game);
@@ -181,6 +214,30 @@ test('DangerZone cancels an illegal owned card only with both flags enabled', ()
         } else {
             expectUnchanged(game, () => playCard(game, player.id, illegal), /Illegal card/);
         }
+    }
+});
+
+test("DangerZone records the first broken obligation without showing the hand", () => {
+    for (const reason of ["foreignTrump", "followSuit", "mustTrump", "mustBeat"]) {
+        const game = takeWinningTalon(3, { enableDangerZone: true });
+        const winner = finishExchange(game);
+        declareContract(game, winner.id, 100);
+        const lead = card(DIAMONDS, KING);
+        if (reason === "foreignTrump")
+            game.trump = { suit: DIAMONDS, playerId: 0 };
+        else {
+            if (reason === "mustTrump") {
+                game.trump = { suit: CLUBS, playerId: 0 };
+                const other = game.players[0].hand;
+                const response = game.players[2].hand;
+                [response[1], response[2], other[0], other[1]] = [other[0], other[1], response[1], response[2]];
+            }
+            playCard(game, winner.id, lead);
+        }
+
+        const playerId = game.currentPlayerId;
+        const illegal = reason === "foreignTrump" ? lead : card(reason === "mustBeat" ? DIAMONDS : HEARTS, QUEEN);
+        assert.deepEqual(playCard(game, playerId, illegal), { outcome: 1, penalty: { playerId, points: 100, reason } });
     }
 });
 
@@ -245,16 +302,17 @@ test('an invalid second transfer cannot move the first card or give the dealer a
 test('passed opponents may challenge a justified raise once', () => {
     const game = createGame(3, createGameRules({ allowBidBluff: true }), () => 0);
     startRound(game);
-    dealWithTalon(game);
+    dealWithTalon(game, [{ suit: SUITS.SPADES, rank: RANKS.TEN }]);
     startBidding(game);
     const challenger = game.currentPlayerId;
     passBid(game, challenger);
     const bidder = game.currentPlayerId;
-    raiseBid(game, bidder, 105);
+    for (let amount = 105; amount <= 125; amount += 5)
+        raiseBid(game, game.currentPlayerId, amount);
     expectUnchanged(game, () => challengeBid(game, bidder), /Cannot challenge/);
     assert.equal(challengeBid(game, challenger), false);
     assert.equal(game.bidding.challengeOpen, false);
-    assert.equal(game.bidding.currentBid, 105);
+    assert.equal(game.bidding.currentBid, 125);
     assert.ok(game.players.every(player => player.totalPoints === 0));
     expectUnchanged(game, () => challengeBid(game, challenger), /window is closed/);
 });

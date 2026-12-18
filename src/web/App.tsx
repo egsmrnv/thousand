@@ -2,6 +2,7 @@ import { useState, useEffect, useLayoutEffect, useCallback, useSyncExternalStore
 import type { ReactElement } from "react";
 
 import type { BotId } from "../bots/index.ts";
+import type { GamePhase } from "thousand-game";
 import { GAME_PHASES } from "thousand-game";
 
 import { MainMenu } from "./screens/MainMenu.tsx";
@@ -29,12 +30,14 @@ import { getMotionPolicy, readSystemMotion, subscribeToSystemMotion } from "./mo
 type AppScreen = | { readonly kind: "menu" } | { readonly kind: "configuration" } | { readonly kind: "opponents" } | { readonly kind: "game" } | { readonly kind: "history" } | { readonly kind: "rules" } | { readonly kind: "about" };
 
 type GameSession = {
+    readonly training: boolean;
+    readonly seenLessons: Set<GamePhase>;
     readonly configuration: GameConfiguration;
     readonly controller: GameController;
 };
 
-function createSession(configuration: GameConfiguration): GameSession {
-    return { configuration, controller: createGameController(configuration) };
+function createSession(configuration: GameConfiguration, training = false): GameSession {
+    return { configuration, training, seenLessons: new Set(), controller: createGameController(configuration) };
 }
 
 function handleShortcut(event: KeyboardEvent): void {
@@ -66,9 +69,6 @@ function handleShortcut(event: KeyboardEvent): void {
     }
 
     const scope = main.querySelector("dialog[open][data-auxiliary]") ?? main.querySelector("dialog[open]") ?? main;
-    if (scope.getAttribute("data-preview") === "true")
-        return;
-
     const button = scope.querySelector<HTMLButtonElement>(`button[aria-keyshortcuts="${shortcut}"]:not(:disabled, [inert] *, dialog:not([open]) *)`);
     if (button === null)
         return;
@@ -85,6 +85,7 @@ function handleShortcut(event: KeyboardEvent): void {
 export function App(): ReactElement {
     const [screen, setScreen] = useState<AppScreen>({ kind: "menu" });
     const [preferences, setPreferences] = useState(readPreferences);
+    const [startTraining, setStartTraining] = useState(false);
     const [setup, setSetup] = useState<GameSetup>(() => createSetup(preferences));
     const [session, setSession] = useState<GameSession | null>(null);
     const [archive, setArchive] = useState(readGameArchive);
@@ -183,7 +184,8 @@ export function App(): ReactElement {
         setScreen({ kind: "configuration" });
     }
 
-    function openNewGame(): void {
+    function openNewGame(training = false): void {
+        setStartTraining(training);
         setSetup(createSetup(preferences));
         openConfiguration();
     }
@@ -198,7 +200,7 @@ export function App(): ReactElement {
         if (session !== null && session.controller.getObservation().phase !== GAME_PHASES.FINISHED && !window.confirm(translate(language, "confirmReplaceGame")))
             return;
 
-        setSession(createSession({ playerCount: setup.playerCount, rules: { ...setup.rules }, opponents: [...opponents] }));
+        setSession(createSession({ playerCount: setup.playerCount, rules: { ...setup.rules }, opponents: [...opponents] }, startTraining && !preferences.gameplay.training));
         setScreen({ kind: "game" });
     }
 
@@ -222,7 +224,7 @@ export function App(): ReactElement {
                 const observation = session?.controller.getObservation();
                 const humanPlayer = observation?.players.find(player => player.playerId === observation.playerId);
                 const activeGame = observation !== undefined && humanPlayer !== undefined && observation.phase !== GAME_PHASES.FINISHED ? { playerCount: observation.players.length, roundNumber: Math.max(1, observation.roundNumber), score: humanPlayer.totalPoints } : null;
-                return (<MainMenu activeGame={activeGame} onContinue={continueGame} onNewGame={openNewGame} onHistory={() => setScreen({ kind: "history" })} onRules={() => setScreen({ kind: "rules" })} onAbout={() => setScreen({ kind: "about" })}/>);
+                return (<MainMenu activeGame={activeGame} onContinue={continueGame} onNewGame={() => openNewGame()} onTraining={() => openNewGame(true)} onHistory={() => setScreen({ kind: "history" })} onRules={() => setScreen({ kind: "rules" })} onAbout={() => setScreen({ kind: "about" })}/>);
             }
 
             case "configuration":
@@ -235,7 +237,7 @@ export function App(): ReactElement {
                 if (session === null)
                     throw new Error("Game session not found.");
 
-                return (<GameScreen key={session.controller.sessionId} controller={session.controller} onExit={openMenu} onReplay={replayGame} onFinished={archiveFinishedGame}/>);
+                return (<GameScreen seenLessons={session.seenLessons} key={session.controller.sessionId} controller={session.controller} onExit={openMenu} onReplay={replayGame} onFinished={archiveFinishedGame}/>);
 
             case "history":
                 return (<GameHistoryScreen archive={archive} onBack={openMenu}/>);
@@ -246,8 +248,24 @@ export function App(): ReactElement {
         }
     }
 
+    // A guided launch applies to this session only, including when resumed from the menu.
+    // Разовый запуск обучения действует только в этой партии, включая возврат из меню.
+    const temporaryTraining = screen.kind === "game" && session?.training === true;
+    const visiblePreferences = temporaryTraining ? { ...preferences, gameplay: { ...preferences.gameplay, training: true } } : preferences;
+
+    function changePreferences(next: UserPreferences): void {
+        if (!temporaryTraining) {
+            setPreferences(next);
+            return;
+        }
+
+        if (!next.gameplay.training)
+            setSession({ ...session, training: false });
+        setPreferences({ ...next, gameplay: { ...next.gameplay, training: preferences.gameplay.training } });
+    }
+
     return (
-        <PreferencesContext.Provider value={{ preferences, motion, onChange: setPreferences }}>
+        <PreferencesContext.Provider value={{ preferences: visiblePreferences, motion, onChange: changePreferences }}>
             {renderScreen()}
         </PreferencesContext.Provider>
     );

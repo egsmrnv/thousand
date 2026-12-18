@@ -1,5 +1,7 @@
 import type { BotId } from "../../bots/index.ts";
-import { GAME_PHASES } from "thousand-game";
+import { NOTICE_KINDS } from "./events.ts";
+import type { GameNotice } from "./events.ts";
+import { GAME_PHASES, BOLT_PENALTY_LIMIT, BANANAS_COUNT } from "thousand-game";
 import type { CompletedRound, TableObservation } from "./types.ts";
 import { getTablePlayers } from "./table-model.ts";
 
@@ -28,6 +30,7 @@ export type ArchiveEntry = {
     readonly finishedAt: number;
     readonly winnerId: number;
     readonly players: readonly HistoryPlayer[];
+    readonly notices: readonly GameNotice[];
     readonly rounds: readonly HistoryRound[];
 };
 
@@ -50,7 +53,7 @@ export function createArchiveEntry(id: string, observation: TableObservation, ge
     if (observation.phase !== GAME_PHASES.FINISHED || observation.winnerId === null)
         throw new Error("Cannot archive an unfinished game.");
 
-    return { id, finishedAt: Date.now(), winnerId: observation.winnerId, players: getHistoryPlayers(observation, getBotId), rounds: getHistoryRounds(observation.roundHistory) };
+    return { id, finishedAt: Date.now(), winnerId: observation.winnerId, players: getHistoryPlayers(observation, getBotId), rounds: getHistoryRounds(observation.roundHistory), notices: observation.notices.map(item => ({ ...item })) };
 }
 
 // ##############
@@ -59,7 +62,7 @@ export function createArchiveEntry(id: string, observation: TableObservation, ge
 // ##############
 
 const STORAGE_KEY = "thousand.gameArchive";
-const STORAGE_VERSION = 1;
+const STORAGE_VERSION = 2;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -81,6 +84,23 @@ function isHistoryRound(value: unknown): value is HistoryRound {
     return isRecord(value) && isInteger(value.number) && isInteger(value.contractorId) && isInteger(value.amount) && (value.outcome === "fulfilled" || value.outcome === "failed" || value.outcome === "resigned") && Array.isArray(value.scores) && value.scores.every(isHistoryScore);
 }
 
+function isNotice(item: unknown, players: ReadonlySet<number>): item is GameNotice {
+    if (!isRecord(item))
+        return false;
+
+    const { roundNumber, dealAttempt, playerId, kind, value } = item;
+    if (!isInteger(roundNumber) || roundNumber < 1 || !isInteger(dealAttempt) || dealAttempt < roundNumber || !isInteger(playerId) || !players.has(playerId))
+        return false;
+
+    if (!NOTICE_KINDS.some(name => name === kind) || !isInteger(value))
+        return false;
+
+    if (kind === "banana")
+        return value >= 0 && value < BANANAS_COUNT;
+
+    return value > 0 && (kind !== "bolt" || value <= BOLT_PENALTY_LIMIT);
+}
+
 function isArchiveEntry(value: unknown): value is ArchiveEntry {
     if (!isRecord(value))
         return false;
@@ -96,13 +116,17 @@ function isArchiveEntry(value: unknown): value is ArchiveEntry {
     if (playerIds.size !== players.length || !playerIds.has(winnerId))
         return false;
 
+    if (!Array.isArray(value.notices) || !value.notices.every(item => isNotice(item, playerIds)))
+        return false;
+
     const roundNumbers = new Set(rounds.map(round => round.number));
     return roundNumbers.size === rounds.length && rounds.every(round => playerIds.has(round.contractorId) && round.scores.length === playerIds.size && new Set(round.scores.map(score => score.playerId)).size === playerIds.size && round.scores.every(score => playerIds.has(score.playerId)));
 }
 
-function copyArchiveEntry({ id, finishedAt, winnerId, players, rounds }: ArchiveEntry): ArchiveEntry {
+function copyArchiveEntry({ id, finishedAt, winnerId, players, rounds, notices }: ArchiveEntry): ArchiveEntry {
     return {
         id, finishedAt, winnerId,
+        notices: notices.map(({ roundNumber, dealAttempt, playerId, kind, value }) => ({ roundNumber, dealAttempt, playerId, kind, value })),
         players: players.map(({ playerId, name, symbol, points }) => ({ playerId, name: { ru: name.ru, en: name.en }, symbol, points })),
         rounds: rounds.map(({ number, contractorId, amount, outcome, scores }) => ({ number, contractorId, amount, outcome, scores: scores.map(({ playerId, total, delta }) => ({ playerId, total, delta })) }))
     };
@@ -124,7 +148,22 @@ function parseGameArchive(raw: string | null): Record<string, unknown> | null {
 }
 
 function getStoredGames(stored: Record<string, unknown> | null): ArchiveEntry[] {
-    return stored?.version === STORAGE_VERSION && Array.isArray(stored.games) ? stored.games.filter(isArchiveEntry) : [];
+    if ((stored?.version !== 1 && stored?.version !== STORAGE_VERSION) || !Array.isArray(stored.games))
+        return [];
+
+    return stored.games.filter(isRecord).map<unknown>(game => {
+        const notices = stored.version === 1 ? [] : game.notices;
+        if (!Array.isArray(notices))
+            return null;
+
+        return { ...game, notices: notices.map(item => {
+            if (!Array.isArray(item) || item.length !== 5)
+                return null;
+
+            const [roundNumber, dealAttempt, playerId, kind, value] = item;
+            return { roundNumber, dealAttempt, playerId, kind, value };
+        }) };
+    }).filter(isArchiveEntry);
 }
 
 function mergeArchive(persisted: readonly ArchiveEntry[], games: readonly ArchiveEntry[]): ArchiveEntry[] {
@@ -158,7 +197,8 @@ export function storeGameArchive(games: readonly ArchiveEntry[]): void {
             return;
 
         const merged = mergeArchive(getStoredGames(stored), games.filter(isArchiveEntry));
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: STORAGE_VERSION, games: merged }));
+        const entries = merged.map(game => ({ ...game, notices: game.notices.map(item => [item.roundNumber, item.dealAttempt, item.playerId, item.kind, item.value]) }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: STORAGE_VERSION, games: entries }));
     }
     catch
     {

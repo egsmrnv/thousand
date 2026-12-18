@@ -220,12 +220,13 @@ test("a passed bot challenges once before the next bidding action", async t => {
     t.after(() => setLanguage("en"));
     const game = createGame(3, createGameRules({ allowBidBluff: true, enablePenalties: true }), () => 0);
     startRound(game);
-    dealWithTalon(game);
+    dealWithTalon(game, [{ suit: SUITS.SPADES, rank: RANKS.TEN }]);
     startBidding(game);
     const passedId = game.currentPlayerId;
     passBid(game, passedId);
     const bidderId = game.currentPlayerId;
-    raiseBid(game, bidderId, 105);
+    for (let amount = 105; amount <= 125; amount += 5)
+        raiseBid(game, game.currentPlayerId, amount);
     assert.equal(game.bidding.challengeOpen, true);
 
     attachBotSession(game, [

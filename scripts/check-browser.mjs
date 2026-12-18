@@ -652,6 +652,72 @@ async function checkGameGuide() {
     }
 }
 
+async function checkTrainingAndRedeal() {
+    const page = await browser.newPage({ viewport: { width: 360, height: 680 }, hasTouch: true });
+    try {
+        await page.addInitScript(() => {
+            localStorage.setItem("thousand.preferences", JSON.stringify({ version: 2, preferences: {
+                general: { language: "ru" },
+                gameplay: { defaultPlayerCount: 2, preferredRules: { enableBananas: true } },
+                accessibility: { reducedMotion: "all" }
+            } }));
+        });
+        await page.clock.install();
+        await page.goto(base);
+        await page.getByRole("button", { name: "Начать с обучением" }).tap();
+        await page.keyboard.press("Enter");
+        await page.keyboard.press("r");
+        await page.evaluate(() => {
+            // The first hand qualifies for a redeal after cutting twelve cards.
+            let seed = 770;
+            Math.random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+        });
+        await page.keyboard.press("Enter");
+
+        const lesson = page.locator("#training-lesson[open]");
+        async function acknowledge(title) {
+            await lesson.waitFor({ timeout: 3000 });
+            assert.equal(await lesson.locator("h2").innerText(), title);
+            assert.equal(await page.locator("dialog[open]").count(), 1);
+            await page.clock.runFor(6000);
+            assert.equal(await lesson.locator("h2").innerText(), title);
+            await page.keyboard.press("Enter");
+        }
+
+        await acknowledge("Ожидание");
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("thousand.preferences")).preferences.gameplay.training), false);
+        await page.keyboard.press("Enter");
+        await acknowledge("Снятие колоды");
+        assert(await page.locator(".training-tip").isVisible(), await page.locator("main").innerText());
+        await page.keyboard.press("Enter");
+        await acknowledge("Раздача карт");
+        await page.clock.runFor(6000);
+
+        const review = page.locator("#game-decision[open]");
+        assert(await review.locator(".training-tip").isVisible());
+        await page.screenshot({ path: `${root}/training-review.png` });
+        assert.equal(await review.locator(".redeal-action button:focus").getAttribute("aria-keyshortcuts"), "Enter");
+        await page.keyboard.press("Escape");
+        assert(await review.isVisible());
+        await page.keyboard.press("Tab");
+        assert.equal(await review.locator("button:focus").innerText(), "Всё равно продолжить");
+        await page.keyboard.press("Shift+Tab");
+        await page.keyboard.press("Enter");
+        const notice = page.locator("#personal-notice[open]");
+        await page.clock.runFor(6000);
+        assert.match(await notice.locator(".notice-line").innerText(), /Осталось 2/);
+        await page.screenshot({ path: `${root}/training-notice.png` });
+        await notice.getByRole("button", { name: "Понятно" }).tap();
+        assert.equal(await lesson.count(), 0);
+        await page.locator(".round-history-trigger").tap();
+        assert.equal(await page.locator(".notice-history .notice-line").count(), 1);
+        assert.match(await page.locator(".notice-history").innerText(), /раскладка №1/);
+        await fit(page, "training and cancelled deal", 360);
+    } finally {
+        await page.close();
+    }
+}
+
 async function openSession({count, width, height, language, touch = false, danger, bluff = false, penalties = true, bananas, style, theme, speed, reducedMotion = "off"}) {
     const ctx = await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,reducedMotion:"no-preference"});
     await ctx.addInitScript(({language, style, theme, speed, count, reducedMotion}) => {
@@ -779,6 +845,8 @@ async function openSession({count, width, height, language, touch = false, dange
     assert.equal(await newGame.locator("kbd").textContent(),"Enter");
     assert.equal(await menuSettings.locator("kbd").textContent(),"(S)");
     await page.keyboard.press("Tab");
+    assert.equal(await page.getByRole("button",{name:ru?"Начать с обучением":"Start with guidance",exact:true}).evaluate(el=>el === document.activeElement),true);
+    await page.keyboard.press("Tab");
     assert.equal(await page.getByRole("button",{name:ru?"История игр":"Game history",exact:true}).evaluate(el=>el === document.activeElement),true);
     await page.keyboard.press("Tab");
     assert.equal(await menuSettings.evaluate(el=>el === document.activeElement),true);
@@ -872,7 +940,7 @@ async function openSession({count, width, height, language, touch = false, dange
     const keyboardGuide = page.locator(".keyboard-guide");
     assert(await keyboardGuide.isVisible());
     assert.equal(await keyboardGuide.locator("section h3").count(),5);
-    assert.deepEqual(await keyboardGuide.locator("section").nth(3).locator("kbd").allTextContents(),["↑","← / →","Shift+← / Shift+→","↓ / Esc","Enter","P","↑ / Enter"]);
+    assert.deepEqual(await keyboardGuide.locator("section").nth(3).locator("dt").allTextContents(),["↑","← / →","Shift+← / Shift+→","↓ / Esc","Enter","P","↑ / Enter"]);
     assert.deepEqual(await keyboardGuide.locator("section").last().locator("kbd").allTextContents(),["Q","S","H","R"]);
     const keyboardCategory = page.locator(".preferences-categories").getByRole("button",{name:ru?"Клавиатура":"Keyboard",exact:true});
     await page.waitForFunction(() => document.activeElement.matches(".preferences-categories button[aria-pressed=true]"));
@@ -974,7 +1042,7 @@ async function openSession({count, width, height, language, touch = false, dange
 }
 
 const choices = {
-    review: /^(Continue|Продолжить)$/,
+    review: /^(Continue|Продолжить|Continue anyway|Всё равно продолжить)$/,
     challenge: /^(Skip|Пропустить)$/,
     pass: /^(Pass|Пас)$/,
     cut: /^(Cut deck|Cut again|Снять колоду|Снять ещё раз)$/,
@@ -985,7 +1053,8 @@ const choices = {
 };
 
 async function run(config) {
-    const {page,ctx,errors,ru} = await openSession(config);
+    const {page,ctx,errors} = await openSession(config);
+    let ru = config.language === "ru";
     try {
         const {count,width,height,touch} = config;
         const animationsEnabled = (config.reducedMotion ?? "off") === "off";
@@ -1012,11 +1081,17 @@ async function run(config) {
         let checkedMarriageHighlight = false;
         let checkedCut = false;
         let checkedContract = false;
-        let checkedPreview = false;
+        let checkedDecision = false;
         let checkedScore = false;
         let finished = false;
         const maxSteps = mode === "smoke" ? 140 : 3600;
         for (let i = 0; i < maxSteps; i++) {
+            const personal = page.locator("#personal-notice[open]");
+            if (await personal.count()) {
+                assert(await personal.locator(".notice-line").count());
+                await press(personal.getByRole("button", { name: /^(Понятно|Got it)$/ }));
+                continue;
+            }
             if (await page.locator(".results-screen").count()) {
                 finished=true;
                 await fit(page,"final results",width);
@@ -1173,8 +1248,12 @@ async function run(config) {
             const preview = decision.getByRole("switch");
             if (await decision.count()) {
                 const title = await decision.locator("h2").innerText();
-                const allowsPreview = /^(Challenge the bid\?|Оспорить ставку\?|Review your hand|Проверьте свою руку)$/.test(title);
-                assert.equal(await preview.count(),Number(allowsPreview));
+                assert.equal(await preview.count(),0);
+                if (await decision.locator(".bidding-controls").count()) {
+                    const known = decision.locator(".known-talon");
+                    assert.match(await known.innerText(), count === 2 ? /В одном из прикупов|In one of the talons/ : /В прикупе|In the talon/);
+                    assert.equal(await known.locator(".suit-label").count(), 1);
+                }
                 const resignation = decision.locator(".resignation-summary");
                 if (await resignation.count()) {
                     const summary = await resignation.innerText();
@@ -1190,21 +1269,12 @@ async function run(config) {
                     assert.equal(await decision.locator("[data-modal-initial-focus]").evaluate(button=>button === document.activeElement),true);
                 }
             }
-            if (!checkedPreview && await preview.count()) {
-                const surface = decision.locator(".modal-surface");
-                await checkPanelOpening(surface);
-                await press(preview);
-                assert.equal(await preview.getAttribute("aria-checked"),"true");
-                assert.equal(await decision.getAttribute("data-preview"),"true");
-                assert.equal(await decision.locator(".modal-surface [inert]").count(),1);
-                assert.equal(await surface.evaluate(element => element.getAnimations().some(animation => animation.animationName === "panel-enter")),false);
+            if (!checkedDecision && await decision.count()) {
+                await checkPanelOpening(decision.locator(".modal-surface"));
                 for (const key of ["q","s","h"]) await page.keyboard.press(key);
                 assert.equal(await page.locator("dialog[open][data-auxiliary]").count(),0);
                 assert(await decision.isVisible());
-                await press(preview);
-                assert.equal(await preview.getAttribute("aria-checked"),"false");
-                assert.equal(await decision.getAttribute("data-preview"),"false");
-                checkedPreview = true;
+                checkedDecision = true;
             }
 
             const trump = page.locator(".trump-summary .suit-label");
@@ -1237,7 +1307,9 @@ async function run(config) {
             const handSize = await page.locator(".hand-slot").count();
             if (!allowMarriageHighlights && handSize > 0)
                 assert.equal(await page.locator(".hand-slot[data-marriage]").count(),0);
-            if (allowMarriageHighlights && preferencesVerified && !checkedMarriageHighlight && handSize > 0) {
+            if (await page.locator("[data-deal-review]").count()) {
+                assert.equal(await page.locator(".hand-slot[data-marriage]").count(),0);
+            } else if (allowMarriageHighlights && preferencesVerified && !checkedMarriageHighlight && handSize > 0) {
                 checkedMarriageHighlight = await checkMarriageHighlights(page.locator(".hand-slot"));
                 if (checkedMarriageHighlight) await page.screenshot({path:`${root}/marriage-highlight-${count}-${width}.png`});
             }
@@ -1251,7 +1323,7 @@ async function run(config) {
             if (await review.count()) {
                 assert.equal(await page.locator(".deal-motion, [data-deal-pending], [data-deal-review]").count(),0);
                 assert(await review.evaluate(el=>el.closest(".center-actions")!==null));
-                assert.equal(await review.locator("kbd").textContent(),"(Enter)");
+                assert.equal(await page.locator(".center-actions .primary-table-action kbd").textContent(),"(Enter)");
                 if (count===4 && width===320 && completed===0) {
                     await page.screenshot({path:`${root}/review-mobile.png`});
                 }
@@ -1529,6 +1601,8 @@ async function run(config) {
                 await checkCardFace(hand.first().locator(".playing-card"),config.layout === "compact",config.style,false);
                 await selectCategory(page,ru?"Общие":"General");
                 await option(page,ru?"English (Английский)":"Русский (Russian)");
+                ru = !ru;
+                assert.equal(await page.locator("html").getAttribute("lang"),ru ? "ru" : "en");
                 await page.keyboard.press("Escape");
                 assert.equal(await hand.count(), handSize);
                 assert.equal(await page.locator(".player-seat").count(),count);
@@ -1601,7 +1675,6 @@ async function run(config) {
                 await page.keyboard.press("Escape");
                 await page.mouse.click(3,3);
                 assert(await decision.isVisible());
-                assert.equal(await decision.getAttribute("data-preview"),"false");
                 assert.equal(await preview.count(),0);
                 assert.equal(await page.locator("main > .table-toolbar .round-history-trigger").count(),1);
                 assert.equal(await decision.locator(".round-history-trigger").count(),0);
@@ -1918,7 +1991,9 @@ async function run(config) {
 }
 
 try {
-    if (mode === "full" || mode === "motion") {
+    if (mode === "training") {
+        await checkTrainingAndRedeal();
+    } else if (mode === "full" || mode === "motion") {
         const tables = [
             {count:2,width:320,height:680,language:"en",speed:"fast",theme:"light",style:"outline",layout:"full",danger:false,bananas:false},
             {count:3,width:768,height:1024,language:"ru",speed:"fast",theme:"dark",style:"filled",layout:"compact-table",danger:false,bananas:true},
@@ -1930,6 +2005,7 @@ try {
         await checkStaticMetadata();
         await checkPreferences();
         await checkGameGuide();
+        await checkTrainingAndRedeal();
         await run({count:4,width:320,height:600,language:"ru",speed:"slow",theme:"light",style:"mixed",layout:"compact-table",danger:true,bananas:true,touch:true});
         await run({count:3,width:844,height:390,language:"en",speed:"normal",theme:"dark",style:"filled",layout:"compact",danger:true,bluff:true,penalties:false,bananas:false});
         const bluffSession = await openSession({count:3,width:844,height:480,language:"en",speed:"normal",theme:"dark",style:"filled",danger:false,bluff:true,bananas:false});

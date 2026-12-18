@@ -5,6 +5,9 @@ import { GAME_PHASES, getMaxBid } from "thousand-game";
 import type { TableObservation } from "../game/types.ts";
 import type { TablePlayer } from "../game/table-model.ts";
 
+import { SuitLabel } from "./TrickControls.tsx";
+import { toCardFace } from "../game/card-adapter.ts";
+import { usePreferences } from "../preferences/context.ts";
 import { useTranslation } from "../locale-context.ts";
 
 // ##############
@@ -28,7 +31,9 @@ type BiddingControlsProps = {
 // ##############
 
 export function BiddingControls({ observation, players, decision, onRaise, onPass, onChallenge }: BiddingControlsProps): ReactElement | null {
-    const { t } = useTranslation();
+    const { t, language } = useTranslation();
+    const { preferences: { appearance } } = usePreferences();
+    const { revealedCard } = observation.cutting;
     const { bidding, actions, lastChallenge } = observation;
 
     function renderPlayer(playerId: number): ReactElement {
@@ -57,6 +62,7 @@ export function BiddingControls({ observation, players, decision, onRaise, onPas
                         <small>{t("currentBid")}</small>
                         <strong>{bidding.currentBid}</strong>
                         {renderPlayer(bidding.highestBidderId)}
+                        {revealedCard !== null && (<small className="known-talon">{t(observation.players.length === 2 ? "knownEitherTalon" : "knownTalon")} · {toCardFace(revealedCard, language).rank} <SuitLabel suit={revealedCard.suit} style={appearance.style}/></small>)}
                     </div>
                     {decision === "challenge" && (
                         <div className="bidding-actions">

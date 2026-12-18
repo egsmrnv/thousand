@@ -133,6 +133,11 @@ test("Browser controller preserves the dealer change independently of the reset 
         { kind: "deckShuffled", dealerId: 0, count: 24 }
     ]);
 
+    assert.deepEqual(batch.notices, [{ kind: "jacks", playerId: 2, value: 100, roundNumber: previous.roundNumber, dealAttempt: previous.dealAttempt }]);
+    assert.deepEqual(observation.notices, batch.notices);
+    observation.notices[0].value = 999;
+    batch.notices[0].value = 888;
+    assert.equal(controller.getObservation().notices[0].value, 100);
     observation.lastCut.dealerChange.penalty.points = 999;
     batch.events[0].dealerChange.penalty.points = 888;
     assert.equal(controller.getObservation().lastCut.dealerChange.penalty.points, 100);
@@ -565,8 +570,7 @@ test("Controller rejects malformed review decisions while invitations are open",
     review.cut(1);
     review.deal();
 
-    const bidding = createBiddingController();
-    bidding.bidBot();
+    const bidding = createChallengeController();
 
     const playing = createPlayingController();
     for (const [controller, command, invitation] of [[review, "reviewHand", "handReviewPlayerId"], [bidding, "challenge", "challengePlayerId"], [playing, "reviewResignation", "resignationPlayerId"]]) {
@@ -586,10 +590,10 @@ function raisingStrategy(observation, profile, stage) {
     return { kind: "raiseBid", amount: observation.actions.nextBid };
 }
 
-function createBiddingController(strategy = raisingStrategy, overrides = {}) {
+function createBiddingController(strategy = raisingStrategy, overrides = {}, game = () => 0.99) {
     const controller = createGameController(
         { playerCount: 3, opponents: ["aries", "taurus"], rules: { allowRedeal: false, allowBidBluff: true, ...overrides } },
-        { game: () => 0.99, bots: () => 0.5 },
+        { game, bots: () => 0.5 },
         strategy
     );
 
@@ -601,6 +605,19 @@ function createBiddingController(strategy = raisingStrategy, overrides = {}) {
     controller.reviewBot();
     controller.reviewBot();
 
+    return controller;
+}
+
+function createChallengeController(overrides = {}) {
+    const samples = [0.99];
+    const controller = createBiddingController(raisingStrategy, overrides, () => samples.shift() ?? 0.39);
+    controller.bidBot();
+    controller.bidBot();
+    controller.raise(115);
+    controller.bidBot();
+    assert.equal(controller.getObservation().challengePlayerId, null);
+    runAutomaticAction(controller, "bid");
+    assert.equal(controller.getObservation().bidding.currentBid, 125);
     return controller;
 }
 
@@ -629,14 +646,14 @@ test("The bid leader follows accepted bids independently of the turn and disappe
     controller.bidBot();
     const before = controller.getObservation();
     const cursor = controller.getEventCursor();
-    assert.equal(before.challengePlayerId, 0);
+    assert.equal(before.challengePlayerId, null);
     assert.deepEqual(before.confirmedBids, { 0: 100, 1: 105 });
     controller.getObservation().confirmedBids[0] = 999;
     assert.deepEqual(leaders().map(player => player.playerId), [1]);
     assert.throws(() => controller.raise(999));
     assert.deepEqual(controller.getObservation(), before);
     assert.equal(controller.getEventCursor(), cursor);
-    controller.challenge(true);
+    assert.throws(() => controller.challenge(true));
     assert.deepEqual(leaders().map(player => player.playerId), [1]);
     assert.deepEqual(controller.getObservation().confirmedBids, before.confirmedBids);
 
@@ -644,8 +661,6 @@ test("The bid leader follows accepted bids independently of the turn and disappe
     assert.deepEqual(tablePlayers().map(player => player.bid?.amount), [100, 105, 110]);
     assert.deepEqual(leaders().map(player => player.playerId), [2]);
     assert.equal(leaders()[0].isDealer, true);
-    controller.challenge(false);
-    controller.challengeBot();
     controller.pass();
     assert.equal(tablePlayers()[0].hasPassed, true);
     assert.equal(tablePlayers()[0].bid.amount, 100);
@@ -658,22 +673,18 @@ test("The bid leader follows accepted bids independently of the turn and disappe
 });
 
 test("A pending challenge blocks the next bidding action", () => {
-    const controller = createBiddingController();
-
-    controller.bidBot();
+    const controller = createChallengeController();
 
     assert.equal(controller.getObservation().challengePlayerId, 0);
-    assert.throws(() => controller.bidBot());
+    assert.throws(() => controller.pass());
 });
 
 test("Human can decline a challenge", () => {
-    const controller = createBiddingController();
-
-    controller.bidBot();
+    const controller = createChallengeController();
     const sequence = controller.getEventCursor();
     assert.equal(controller.challenge(false), undefined);
 
-    assert.equal(controller.getObservation().challengePlayerId, 2);
+    assert.equal(controller.getObservation().challengePlayerId, 1);
     assert.throws(() => controller.challenge(false));
 
     assert.equal(controller.challengeBot(), undefined);
@@ -683,15 +694,13 @@ test("Human can decline a challenge", () => {
 });
 
 test("A justified bid survives a challenge", () => {
-    const controller = createBiddingController();
-
-    controller.bidBot();
+    const controller = createChallengeController();
     const cursor = controller.getEventCursor();
     const before = controller.getObservation();
     const { batch, observation } = controller.challenge(true);
     assert.equal(batch.sequence, cursor + 1);
     assert.equal(batch.dealAttempt, before.dealAttempt);
-    assert.deepEqual(batch.events, [{ kind: "bidChallenged", bidderId: 1, challengerId: 0, amount: 105, confirmed: false }]);
+    assert.deepEqual(batch.events, [{ kind: "bidChallenged", bidderId: 2, challengerId: 0, amount: 125, confirmed: false }]);
     assert.deepEqual(observation.players, before.players);
     const delivered = [];
     const deliver = createGameEventDelivery(controller.sessionId, cursor);
@@ -700,8 +709,9 @@ test("A justified bid survives a challenge", () => {
     assert.deepEqual(delivered, [batch]);
 
     assert.equal(observation.phase, GAME_PHASES.BIDDING);
+    assert.deepEqual(observation.confirmedBids, before.confirmedBids);
     assert.equal(observation.lastChallenge.confirmed, false);
-    assert.equal(observation.lastChallenge.amount, 105);
+    assert.equal(observation.lastChallenge.amount, 125);
     assert.equal(observation.challengePlayerId, null);
 });
 
@@ -721,12 +731,7 @@ for (const computer of [false, true]) {
             assert.equal(controller.getObservation().confirmedBids[beforeBid.currentPlayerId], amount);
 
             if (amount < 125)
-            {
-                if (controller.getObservation().challengePlayerId === 0)
-                    controller.challenge(false);
-                while (controller.getObservation().challengePlayerId !== null)
-                    controller.challengeBot();
-            }
+                assert.equal(controller.getObservation().challengePlayerId, null);
         }
 
         const before = controller.getObservation();
@@ -736,6 +741,7 @@ for (const computer of [false, true]) {
 
         const challengerId = controller.getObservation().challengePlayerId;
         const { batch, observation } = computer ? runAutomaticAction(controller, "challenge") : controller.challenge(true);
+        assert.deepEqual(observation.notices, [{ kind: "bluff", playerId: before.bidding.highestBidderId, value: 100, roundNumber: before.roundNumber, dealAttempt: before.dealAttempt }]);
         assert.equal(observation.lastChallenge.confirmed, true);
         assert.deepEqual(observation.confirmedBids, {});
         assert.deepEqual(batch.events, [
@@ -747,27 +753,23 @@ for (const computer of [false, true]) {
 }
 
 test("A new bid opens another challenge window", () => {
-    const controller = createBiddingController();
-
-    controller.bidBot();
+    const controller = createChallengeController();
     controller.challenge(false);
     controller.challengeBot();
 
+    controller.raise(130);
+    controller.challengeBot();
+    controller.challengeBot();
     controller.bidBot();
 
-    assert.equal(controller.getObservation().bidding.currentBid, 110);
+    assert.equal(controller.getObservation().bidding.currentBid, 135);
     assert.equal(controller.getObservation().challengePlayerId, 0);
 });
 
 test("Human can pass after challenges are resolved", () => {
-    const controller = createBiddingController();
-
-    controller.bidBot();
+    const controller = createChallengeController();
     controller.challenge(false);
     controller.challengeBot();
-
-    controller.bidBot();
-    controller.challenge(true);
 
     controller.pass();
 
@@ -775,12 +777,15 @@ test("Human can pass after challenges are resolved", () => {
 });
 
 test("Bidding does not open challenges when bluffing is disabled", () => {
-    const controller = createBiddingController(raisingStrategy, { allowBidBluff: false });
-
-    controller.bidBot();
-
-    assert.equal(controller.getObservation().challengePlayerId, null);
-    assert.throws(() => controller.challenge(true));
+    for (const overrides of [{ allowBidBluff: false }, { enablePenalties: false }]) {
+        const controller = createChallengeController(overrides);
+        const before = controller.getObservation();
+        const cursor = controller.getEventCursor();
+        assert.equal(before.challengePlayerId, null);
+        assert.throws(() => controller.challenge(true));
+        assert.deepEqual(controller.getObservation(), before);
+        assert.equal(controller.getEventCursor(), cursor);
+    }
 });
 
 test("Bidding automatically finishes after all opponents pass", () => {
@@ -1413,6 +1418,9 @@ for (const playerCount of [2, 3, 4]) {
             assert.equal(interpolateScore(stages, 1), score.totalPoints);
         }
         assert.deepEqual(scored.observation.roundHistory.at(-1).result, result);
+        const bolts = result.players.filter(score => score.boltAdded).map(score => ({ kind: "bolt", value: score.bolts, roundNumber: result.roundNumber, dealAttempt: after.dealAttempt, playerId: score.playerId }));
+        assert.deepEqual(scored.batch.notices ?? [], bolts);
+        assert.deepEqual(scored.observation.notices, bolts);
         assert.throws(() => controller.score());
         assert.equal(controller.getEventCursor(), scored.batch.sequence);
         assert.deepEqual(controller.getObservation(), scored.observation);
@@ -1720,6 +1728,7 @@ test("A talon redeal reports a new deal attempt in the same round", () => {
     const cursor = controller.getEventCursor();
 
     const { batch, observation } = controller.redealTalon();
+    assert.deepEqual(observation.notices, []);
     assert.equal(batch.sessionId, controller.sessionId);
     assert.equal(batch.sequence, cursor + 1);
     assert.equal(batch.roundNumber, before.roundNumber);
@@ -1754,7 +1763,7 @@ for (const playerId of [0, 1]) {
         const strategy = (observation, profile, stage) => stage === "handReview"
             ? { kind: "requestRedeal" }
             : exchangeStrategy(observation, profile, stage);
-        const controller = createGameController({ playerCount: 2, opponents: ["aries"], rules: { allowRedeal: true } }, { game, bots: () => .5 }, strategy);
+        const controller = createGameController({ playerCount: 2, opponents: ["aries"], rules: { allowRedeal: true, enableBananas: true } }, { game, bots: () => .5 }, strategy);
         controller.start();
         if (playerId === 0)
             controller.cut(1);
@@ -1767,6 +1776,8 @@ for (const playerId of [0, 1]) {
         const before = controller.getObservation();
         assert.equal(before.handReviewPlayerId, playerId);
         const { batch, observation } = playerId === 0 ? controller.reviewHand(true) : runAutomaticAction(controller, "handReview");
+        assert.deepEqual(batch.notices, [{ kind: "banana", playerId, value: 2, roundNumber: before.roundNumber, dealAttempt: before.dealAttempt }]);
+        assert.deepEqual(observation.notices, batch.notices);
         assert.equal(observation.phase, GAME_PHASES.CUTTING);
         assert.deepEqual(batch.events, [
             { kind: "dealAttemptStarted", previousDealAttempt: before.dealAttempt, dealAttempt: observation.dealAttempt },
@@ -1884,6 +1895,7 @@ test("DangerZone penalizes an illegal card play", () => {
         { kind: "dealAttemptStarted", previousDealAttempt: before.dealAttempt, dealAttempt: after.dealAttempt },
         { kind: "deckShuffled", dealerId: after.dealerId, count: 24 }
     ]);
+    assert.deepEqual(after.notices, [{ kind: "followSuit", playerId: 0, value: 100, roundNumber: before.roundNumber, dealAttempt: before.dealAttempt }]);
     assert.ok(getTablePlayers(after, controller.getBotId).every(player => !player.hasInitiative));
     assert.ok(after.players.every(player => player.handSize === 0));
 });
@@ -2007,9 +2019,7 @@ test("Automation rejects an unavailable action", () => {
 });
 
 test("Automation waits for the human challenge decision", () => {
-    const controller = createBiddingController();
-
-    runAutomaticAction(controller, "bid");
+    const controller = createChallengeController();
 
     assert.equal(controller.getObservation().challengePlayerId, 0);
     assert.equal(getAutomaticAction(controller.getObservation()), null);
@@ -2021,7 +2031,7 @@ test("Automation waits for the human challenge decision", () => {
     runAutomaticAction(controller, "challenge");
 
     assert.equal(controller.getObservation().challengePlayerId, null);
-    assert.equal(getAutomaticAction(controller.getObservation()), "bid");
+    assert.equal(getAutomaticAction(controller.getObservation()), null);
 });
 
 test("Automation waits for human resignation review", () => {

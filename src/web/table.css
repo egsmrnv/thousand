@@ -543,7 +543,7 @@ button { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
     .modal-overlay[open]::backdrop { animation: none; transition: none; }
 }
-.modal-overlay[data-preview="true"]::backdrop { background: #070e1124; }
+
 .modal-frame { display: flex; flex-direction: column; gap: 6px; width: min(100%, 440px); max-block-size: 100%; }
 .modal-surface {
     min-width: 0;
@@ -567,15 +567,9 @@ button { cursor: pointer; }
     from { background-color: transparent; }
 }
 
-.modal-overlay[data-preview="true"] > .modal-frame > .modal-surface {
-    opacity: .25;
-    overflow: hidden;
-    transition: opacity var(--motion-duration) ease-out;
-}
 .modal-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .modal-header h2 { font-size: calc(21px * var(--text-scale)); margin: 0; letter-spacing: -.03em; overflow-wrap: anywhere; }
-.modal-close,
-.table-view-toggle {
+.modal-close {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -588,27 +582,7 @@ button { cursor: pointer; }
     border-radius: 9px;
 }
 .modal-close { flex: 0 0 auto; }
-.table-view-toggle { align-self: center; font-size: calc(13px * var(--text-scale)); }
-.table-view-track {
-    display: flex;
-    align-items: center;
-    width: 26px;
-    height: 16px;
-    padding: 2px;
-    border: 1px solid currentColor;
-    border-radius: 10px;
-}
-.table-view-track::before {
-    content: "";
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: currentColor;
-    transition: transform var(--motion-duration) ease-out;
-}
-.table-view-toggle[aria-checked="true"] .table-view-track { background: var(--highlight); color: var(--panel); }
-.table-view-toggle[aria-checked="true"] .table-view-track::before { transform: translateX(10px); }
-.modal-close:hover, .table-view-toggle:hover { background: var(--active); }
+.modal-close:hover { background: var(--active); }
 .decision-controls { width: 100%; max-width: none; padding: 0; overflow-wrap: anywhere; }
 .preferences-choice { margin: 16px 0 0; padding: 0; border: none; min-width: 0; }
 .preferences-choice legend { margin-bottom: 5px; padding: 0; font-size: calc(14px * var(--text-scale)); font-weight: 600; }
@@ -1653,3 +1627,40 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 .next-round-button {
     min-height: 44px;
 }
+
+/* Round notices. / События раздач. */
+.game-notices {
+    position: fixed;
+    z-index: 8;
+    inset: calc(56px + var(--gutter)) auto auto var(--gutter);
+    width: min(320px, calc(100% - 2 * var(--gutter)));
+    padding: 10px 14px;
+    color: var(--ink);
+    background: var(--panel);
+    border: 1px solid var(--seam);
+    border-radius: 12px;
+    box-shadow: 0 4px 18px #0003;
+    pointer-events: none;
+    font-size: calc(14px * var(--text-scale));
+}
+.notice-line { display: flex; gap: 8px; align-items: baseline; overflow-wrap: anywhere; }
+.notice-line + .notice-line { margin-top: 6px; }
+.notice-history { display: grid; gap: 8px; margin-block: 16px; }
+.notice-history h3 { margin: 0; }
+.notice-history small { opacity: .75; }
+@media (max-width: 520px) {
+    .game-notices { padding: 6px 10px; font-size: calc(12px * var(--text-scale)); }
+}
+
+.training-tip {
+    max-width: 40ch;
+    margin: 0 auto 6px;
+    padding: 8px 12px;
+    color: var(--ink);
+    background: var(--track);
+    border-inline-start: 3px solid var(--accent);
+    border-radius: 8px;
+    font-size: calc(14px * var(--text-scale));
+    text-align: start;
+}
+.center-actions .training-tip { flex-basis: 100%; }

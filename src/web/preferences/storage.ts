@@ -53,6 +53,7 @@ function validatePreferences(value: Record<string, unknown>, legacyMotion = fals
             showCardBackPattern: boolean(appearance?.showCardBackPattern, defaults.appearance.showCardBackPattern)
         },
         gameplay: {
+            training: boolean(gameplay?.training, defaults.gameplay.training),
             botSpeed: choice(gameplay?.botSpeed, ["slow", "normal", "fast"], defaults.gameplay.botSpeed),
             highlightMarriages: boolean(gameplay?.highlightMarriages, boolean(accessibility?.highlightMarriages, defaults.gameplay.highlightMarriages)),
             defaultPlayerCount: choice(gameplay?.defaultPlayerCount, PLAYER_COUNTS, defaults.gameplay.defaultPlayerCount),

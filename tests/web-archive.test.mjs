@@ -22,6 +22,7 @@ const entry = {
         { playerId: 0, name: { ru: "Вы", en: "You" }, symbol: "●", points: 1000 },
         { playerId: 1, name: { ru: "Овен", en: "Aries" }, symbol: "♈", points: 350 }
     ],
+    notices: [],
     rounds: []
 };
 
@@ -31,6 +32,26 @@ test("Archive stores and restores public game results", () => {
         assert.deepEqual(readGameArchive(), []);
         storeGameArchive([entry]);
         assert.deepEqual(readGameArchive(), [entry]);
+    });
+});
+
+test("Archive migrates old games and validates compact notice records", () => {
+    const { notices, ...legacy } = entry;
+    let data = JSON.stringify({ version: 1, games: [legacy] });
+    withStorage({ getItem: () => data, setItem: (_, value) => { data = value; } }, () => {
+        assert.deepEqual(readGameArchive(), [entry]);
+        const notice = { kind: "banana", playerId: 0, value: 2, roundNumber: 1, dealAttempt: 3 };
+        const game = { ...entry, id: "current", notices: [notice] };
+        storeGameArchive([{ ...game, notices: [{ ...notice, hand: ["private"] }] }]);
+        const saved = JSON.parse(data);
+        assert.equal(saved.version, 2);
+        assert.deepEqual(saved.games[1].notices, [[1, 3, 0, "banana", 2]]);
+        assert.deepEqual(readGameArchive(), [entry, game]);
+        for (const invalid of [[1, 3, 9, "bolt", 1], [1, 3, 0, "unknown", 1], [1, 3, 0, "banana", -1], [1, 3, 0, "bolt", 4], [1, 3, 0, "bolt", 1, {}]]) {
+            saved.games[1].notices = [invalid];
+            data = JSON.stringify(saved);
+            assert.deepEqual(readGameArchive(), [entry]);
+        }
     });
 });
 

@@ -4,7 +4,7 @@ export { createGameRules, DEFAULT_GAME_RULES } from "./settings.ts";
 export * from "./constants.ts";
 
 export { createGame, startRound, cutDeck, dealRound, getHandRedealReasons, canRequestRedeal, requestRedeal } from "./engine.ts";
-export { getActivePlayers } from "./state.ts";
+export { getActivePlayers, getPenaltyPoints } from "./state.ts";
 export {
     getMaxBid, startBidding, canRaiseBid, raiseBid, canPassBid, passBid, canChallengeBid, challengeBid, finishBidding
 } from "./bidding.ts";

@@ -155,6 +155,8 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
             case "gameplay":
                 return (
                     <>
+                        <label className="preferences-toggle"><input type="checkbox" checked={gameplay.training} aria-describedby="training-note" onChange={event => update("gameplay", { ...gameplay, training: event.target.checked })}/>{t("training")}</label>
+                        <p className="preferences-note" id="training-note">{t("trainingNote")}</p>
                         <Choice name="bot-speed" label={t("gameSpeed")} value={gameplay.botSpeed} options={[["slow", "0.5×"], ["normal", "1×"], ["fast", "2×"]]} onChange={botSpeed => update("gameplay", { ...gameplay, botSpeed })}/>
                         <label className="preferences-toggle"><input type="checkbox" checked={allowMarriageHighlights && gameplay.highlightMarriages} disabled={!allowMarriageHighlights} aria-describedby={allowMarriageHighlights ? undefined : "marriage-highlight-restriction"} onChange={event => update("gameplay", { ...gameplay, highlightMarriages: event.target.checked })}/>{t("highlightMarriages")}</label>
                         {!allowMarriageHighlights && (<p id="marriage-highlight-restriction" className="preferences-note">{t("marriageHighlightRestricted")}</p>)}

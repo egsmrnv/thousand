@@ -43,7 +43,7 @@ export const GUIDE_MESSAGES = {
     },
     guideDeal: { ru: "Раздача", en: "The deal" },
     guideDealText: { ru: "Карты раздают по кругу. Прикуп — это карты, которые откладывают для победителя торгов.", en: "Cards are dealt clockwise. A talon is a group of cards set aside for the winner of the bidding." },
-    guideKnown: { ru: "Показанная при снятии карта лежит в прикупе. Например, если открыли туза, за него уже стоит побороться на торгах.", en: "The card shown at the cut is in the talon. If you saw an ace, you know there is an ace to bid for." },
+    guideKnown: { ru: "Показанная при снятии карта лежит в прикупе. Открытая дама может дополнить пару с королём в руке после получения прикупа. На торгах эта пара ещё не повышает предел ставки.", en: "The card shown at the cut is in the talon. An exposed queen may pair with your king once you take the talon. That pair does not raise your bidding limit yet." },
     guideUnknown: { ru: "Последние четыре карты перемешивают отдельно. Показанная карта находится в одном из двух прикупов, но в каком именно, никто не знает.", en: "Only the last four cards are shuffled again. One talon contains the card everyone saw, but nobody knows which one." },
     guideHands: { ru: "На руках у игроков", en: "Cards in play" },
     guideRedeal: { ru: "Когда просить пересдачу", en: "When to ask for a redeal" },
@@ -62,8 +62,8 @@ export const GUIDE_MESSAGES = {
     },
     guideLimit: { ru: "Базовый предел ставки — 120. Его повышают марьяжи в руке. Обычный марьяж — король и дама одной масти. Например, червовая пара добавляет {bonus} к пределу и позволяет дойти до {limit}.", en: "The usual bid limit is 120 plus the value of the marriages in your hand. A regular marriage is the king and queen of one suit. The pair in hearts adds {bonus}, so you can bid up to {limit}." },
     guideBluff: {
-        ru: `Блеф позволяет превысить предел руки и поднять ставку до ${MAX_BLUFF_BID} очков. Для этого нужны штрафы. До следующего повышения или паса любой играющий соперник, даже спасовавший, может оспорить последнее повышение. Подтверждённый блеф означает штраф, отмену раздачи и смену сдающего. Неоспоренная ставка сохраняется.`,
-        en: `With penalties and bluffing enabled, you may bid above your hand’s limit up to ${MAX_BLUFF_BID}. Before the next raise or pass, any opponent in the round can challenge the latest raise, even after passing. A proven bluff costs a penalty, cancels the round and passes the deal on. An unchallenged bid stands.`
+        ru: `Блеф позволяет превысить предел руки и поднять ставку до ${MAX_BLUFF_BID} очков. Для этого нужны штрафы. До следующего повышения или паса любой играющий соперник, даже спасовавший, может оспорить последнее повышение выше 120. Подтверждённый блеф означает штраф, отмену раздачи и смену сдающего. Неоспоренная ставка сохраняется.`,
+        en: `With penalties and bluffing enabled, you may bid above your hand’s limit up to ${MAX_BLUFF_BID}. Before the next raise or pass, any opponent in the round can challenge the latest raise above 120, even after passing. A proven bluff costs a penalty, cancels the round and passes the deal on. An unchallenged bid stands.`
     },
     guideExchange: { ru: "[[gold|Прикуп]] и обмен", en: "Taking the [[gold|talon]] and passing cards" },
     guidePassTwo: { ru: "Выберите один из двух [[gold|прикупов]] вслепую. Возьмите обе карты и передайте сопернику любую одну карту с руки. Невыбранный прикуп пока закрыт.", en: "Choose one [[gold|talon]] face down. Take both cards, then pass any one card from your hand to your opponent. The other talon stays face down." },

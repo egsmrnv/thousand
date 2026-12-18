@@ -37,6 +37,7 @@ export type UserPreferences = {
         readonly showCardBackPattern: boolean;
     };
     readonly gameplay: {
+        readonly training: boolean;
         readonly botSpeed: BotSpeed;
         readonly highlightMarriages: boolean;
         readonly defaultPlayerCount: GameSetup["playerCount"];

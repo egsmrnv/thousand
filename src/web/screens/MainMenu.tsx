@@ -71,26 +71,26 @@ export function MainMenu({ activeGame, onContinue, onTraining, onNewGame, onHist
             </header>
             <section className="menu-content">
                 <header className="menu-title">
-                    <div className="menu-brand">
-                        <div className="menu-emblem" data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-card-decorations={showCardDecorations} data-card-back-pattern={appearance.showCardBackPattern} aria-hidden="true">
-                            <CardBack/>
-                            {cards.map((card, index) => (<PlayingCard key={index} {...toCardFace(card, general.language)} style={appearance.style}/>))}
-                        </div>
-                        <h1>
-                            <picture>
-                                {appearance.theme === "dark" && (<source srcSet={`${import.meta.env.BASE_URL}assets/thousand-logo-primary-white.svg`}/>)}
-                                <img src={`${import.meta.env.BASE_URL}assets/thousand-logo-primary.svg`} alt="Thousand" width="7264" height="3691"/>
-                            </picture>
-                        </h1>
-                    </div>
+                    <h1>
+                        <picture>
+                            {appearance.theme === "dark" && (<source srcSet={`${import.meta.env.BASE_URL}assets/thousand-logo-primary-white.svg`}/>)}
+                            <img src={`${import.meta.env.BASE_URL}assets/thousand-logo-primary.svg`} alt="Thousand" width="7264" height="3691"/>
+                        </picture>
+                    </h1>
                     <p>{t("cardGame")}</p>
                 </header>
 
                 <nav className="menu-actions" aria-label={t("gameMenu")} onKeyDown={handleMenuKey}>
-                    <button type="button" className="menu-button start-menu-button" aria-keyshortcuts="Enter" aria-label={t(activeGame === null ? "newGame" : "continueGame")} aria-describedby={activeGame === null ? undefined : "menu-session-summary"} onClick={activeGame === null ? onNewGame : onContinue}>
-                        <span className="menu-action-title"><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M9 5l11 7l-11 7z"/></svg>{t(activeGame === null ? "newGame" : "continueGame")}<KeyHint keyName="Enter" stacked/></span>
-                        {activeGame !== null && (<small id="menu-session-summary" className="menu-session-summary">{t("menuGameSummary", { count: activeGame.playerCount, number: activeGame.roundNumber })}<span className="menu-session-score">{t("menuGameScore", { score: activeGame.score })}</span></small>)}
-                    </button>
+                    <div className="menu-start">
+                        <div className="menu-emblem" data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-card-decorations={showCardDecorations} data-card-back-pattern={appearance.showCardBackPattern} aria-hidden="true">
+                            <CardBack/>
+                            {cards.map((card, index) => (<PlayingCard key={index} {...toCardFace(card, general.language)} style={appearance.style}/>))}
+                        </div>
+                        <button type="button" className="menu-button start-menu-button" aria-keyshortcuts="Enter" aria-label={t(activeGame === null ? "newGame" : "continueGame")} aria-describedby={activeGame === null ? undefined : "menu-session-summary"} onClick={activeGame === null ? onNewGame : onContinue}>
+                            <span className="menu-action-title"><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M9 5l11 7l-11 7z"/></svg>{t(activeGame === null ? "newGame" : "continueGame")}<KeyHint keyName="Enter" stacked/></span>
+                            {activeGame !== null && (<small id="menu-session-summary" className="menu-session-summary">{t("menuGameSummary", { count: activeGame.playerCount, number: activeGame.roundNumber })}<span className="menu-session-score">{t("menuGameScore", { score: activeGame.score })}</span></small>)}
+                        </button>
+                    </div>
                     {activeGame !== null && (<button type="button" className="menu-button menu-secondary" onClick={onNewGame}><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>{t("newGame")}</button>)}
                     <button type="button" className="menu-button menu-secondary" onClick={onTraining}><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="m2 9 10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v7"/></svg>{t("startTraining")}</button>
                     <button type="button" className="menu-button menu-secondary" onClick={onHistory}><Icon name="history"/>{t("gameHistory")}</button>

@@ -46,24 +46,28 @@
 /* Графический элемент меню. */
 /* ############## */
 
-.menu-title {
-    flex-shrink: 0;
-    width: 100%;
-    color: var(--table-text);
-}
-
-.menu-brand {
+.menu-start {
     position: relative;
-    width: min(100%, 58vw, clamp(128px, 26dvh, 210px));
-    margin-inline: auto;
+    --fan-width: min(88%, 58vw, clamp(128px, 26dvh, 210px));
+    padding-top: calc(var(--fan-width) * .3);
 }
 
 .menu-emblem {
+    --fan-spread: 0%;
+    --fan-angle: 0deg;
+
     position: absolute;
     inset: 0 0 auto;
+    width: var(--fan-width);
+    margin-inline: auto;
     aspect-ratio: 3 / 2;
+    transform-origin: 50% 45%;
 
     mask-image: linear-gradient(to bottom, black 30%, #0009 42%, #0001 53%, transparent 61%);
+    mask-clip: no-clip;
+    mask-size: 125% 100%;
+    mask-position: center;
+    mask-repeat: no-repeat;
     pointer-events: none;
 }
 
@@ -78,7 +82,7 @@
 
 .menu-emblem > :first-child {
     left: 9%;
-    transform: rotate(-19deg);
+    transform: translateX(calc(-1 * var(--fan-spread))) rotate(calc(-19deg - var(--fan-angle)));
 }
 
 .menu-emblem > :nth-child(2) {
@@ -89,7 +93,19 @@
 
 .menu-emblem > :last-child {
     right: 9%;
-    transform: rotate(15deg);
+    transform: translateX(var(--fan-spread)) rotate(calc(15deg + var(--fan-angle)));
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .menu-emblem, .menu-emblem > :is(:first-child, :last-child) {
+        transition: transform calc(var(--motion-duration) * 1.75) ease-out;
+    }
+
+    :root:not([data-reduced-motion="all"]) .menu-emblem:has(+ .start-menu-button:is(:hover, :focus-visible)) {
+        --fan-spread: 5%;
+        --fan-angle: 3deg;
+        transform: scale(1.06);
+    }
 }
 
 /* ############## */
@@ -97,10 +113,15 @@
 /* Заголовок меню. */
 /* ############## */
 
+.menu-title {
+    flex-shrink: 0;
+    width: 100%;
+    color: var(--table-text);
+}
+
 .menu-title h1 {
-    position: relative;
-    margin: 0;
-    padding-top: 35%;
+    width: min(100%, 65vw, clamp(144px, 29.25dvh, 236px));
+    margin: 0 auto;
 }
 
 .menu-title picture { display: block; }
@@ -199,6 +220,10 @@
 .menu-language option { color: var(--ink); background: var(--panel); }
 
 .start-menu-button {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
     min-height: 64px;
     color: var(--table-accent-ink);
     background: var(--table-accent);

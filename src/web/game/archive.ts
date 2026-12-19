@@ -1,7 +1,7 @@
 import type { BotId } from "../../bots/index.ts";
-import { NOTICE_KINDS } from "./events.ts";
+import { copyNotice, NOTICE_KINDS } from "./events.ts";
 import type { GameNotice } from "./events.ts";
-import { GAME_PHASES, BOLT_PENALTY_LIMIT, BANANAS_COUNT } from "thousand-game";
+import { GAME_PHASES, BOLT_PENALTY_LIMIT, BANANAS_COUNT, SCORE_RESET_VALUE, SUITS } from "thousand-game";
 import type { CompletedRound, TableObservation } from "./types.ts";
 import { getTablePlayers } from "./table-model.ts";
 
@@ -29,6 +29,7 @@ export type ArchiveEntry = {
     readonly id: string;
     readonly finishedAt: number;
     readonly winnerId: number;
+    readonly humanPlayerId: number;
     readonly players: readonly HistoryPlayer[];
     readonly notices: readonly GameNotice[];
     readonly rounds: readonly HistoryRound[];
@@ -49,11 +50,36 @@ export function getHistoryRounds(history: readonly CompletedRound[]): HistoryRou
     }));
 }
 
+/** Group in command order, including attempts with no score row yet.
+ * Группируем в порядке команд, включая попытки без итоговой строки.
+ */
+export function groupHistory(rounds: readonly HistoryRound[], notices: readonly GameNotice[]) {
+    const groups = new Map<number, { number: number; result?: HistoryRound; attempts: GameNotice[][] }>();
+    for (const result of rounds)
+        groups.set(result.number, { number: result.number, result, attempts: [] });
+
+    for (const item of notices) {
+        let group = groups.get(item.roundNumber);
+        if (!group) {
+            group = { number: item.roundNumber, attempts: [] };
+            groups.set(item.roundNumber, group);
+        }
+
+        const last = group.attempts.at(-1);
+        if (last?.[0].dealAttempt === item.dealAttempt)
+            last.push(item);
+        else
+            group.attempts.push([item]);
+    }
+
+    return [...groups.values()].sort((a, b) => a.number - b.number);
+}
+
 export function createArchiveEntry(id: string, observation: TableObservation, getBotId: (playerId: number) => BotId | undefined): ArchiveEntry {
     if (observation.phase !== GAME_PHASES.FINISHED || observation.winnerId === null)
         throw new Error("Cannot archive an unfinished game.");
 
-    return { id, finishedAt: Date.now(), winnerId: observation.winnerId, players: getHistoryPlayers(observation, getBotId), rounds: getHistoryRounds(observation.roundHistory), notices: observation.notices.map(item => ({ ...item })) };
+    return { id, finishedAt: Date.now(), winnerId: observation.winnerId, humanPlayerId: observation.playerId, players: getHistoryPlayers(observation, getBotId), rounds: getHistoryRounds(observation.roundHistory), notices: observation.notices.map(copyNotice) };
 }
 
 // ##############
@@ -62,7 +88,7 @@ export function createArchiveEntry(id: string, observation: TableObservation, ge
 // ##############
 
 const STORAGE_KEY = "thousand.gameArchive";
-const STORAGE_VERSION = 2;
+const STORAGE_VERSION = 3;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -98,6 +124,18 @@ function isNotice(item: unknown, players: ReadonlySet<number>): item is GameNoti
     if (kind === "banana")
         return value >= 0 && value < BANANAS_COUNT;
 
+    if (kind === "trump")
+        return Object.values(SUITS).some(suit => suit === value);
+
+    if (kind === "scoreReset")
+        return Math.abs(value) === SCORE_RESET_VALUE;
+
+    if (kind === "trick" || kind === "remainingTalon")
+        return value >= 0;
+
+    if (kind === "attempt" || kind === "handRedeal" || kind === "talonRedeal" || kind === "pass" || kind === "resignation")
+        return value === 0;
+
     return value > 0 && (kind !== "bolt" || value <= BOLT_PENALTY_LIMIT);
 }
 
@@ -116,17 +154,26 @@ function isArchiveEntry(value: unknown): value is ArchiveEntry {
     if (playerIds.size !== players.length || !playerIds.has(winnerId))
         return false;
 
-    if (!Array.isArray(value.notices) || !value.notices.every(item => isNotice(item, playerIds)))
+    if (!isInteger(value.humanPlayerId) || !playerIds.has(value.humanPlayerId) || !Array.isArray(value.notices))
         return false;
+
+    let previous: GameNotice | undefined;
+    for (const item of value.notices) {
+        if (!isNotice(item, playerIds))
+            return false;
+        if (previous && (item.roundNumber < previous.roundNumber || item.dealAttempt < previous.dealAttempt || (item.roundNumber !== previous.roundNumber && item.dealAttempt === previous.dealAttempt)))
+            return false;
+        previous = item;
+    }
 
     const roundNumbers = new Set(rounds.map(round => round.number));
     return roundNumbers.size === rounds.length && rounds.every(round => playerIds.has(round.contractorId) && round.scores.length === playerIds.size && new Set(round.scores.map(score => score.playerId)).size === playerIds.size && round.scores.every(score => playerIds.has(score.playerId)));
 }
 
-function copyArchiveEntry({ id, finishedAt, winnerId, players, rounds, notices }: ArchiveEntry): ArchiveEntry {
+function copyArchiveEntry({ id, finishedAt, winnerId, humanPlayerId, players, rounds, notices }: ArchiveEntry): ArchiveEntry {
     return {
-        id, finishedAt, winnerId,
-        notices: notices.map(({ roundNumber, dealAttempt, playerId, kind, value }) => ({ roundNumber, dealAttempt, playerId, kind, value })),
+        id, finishedAt, winnerId, humanPlayerId,
+        notices: notices.map(copyNotice),
         players: players.map(({ playerId, name, symbol, points }) => ({ playerId, name: { ru: name.ru, en: name.en }, symbol, points })),
         rounds: rounds.map(({ number, contractorId, amount, outcome, scores }) => ({ number, contractorId, amount, outcome, scores: scores.map(({ playerId, total, delta }) => ({ playerId, total, delta })) }))
     };
@@ -148,7 +195,7 @@ function parseGameArchive(raw: string | null): Record<string, unknown> | null {
 }
 
 function getStoredGames(stored: Record<string, unknown> | null): ArchiveEntry[] {
-    if ((stored?.version !== 1 && stored?.version !== STORAGE_VERSION) || !Array.isArray(stored.games))
+    if ((stored?.version !== 1 && stored?.version !== 2 && stored?.version !== STORAGE_VERSION) || !Array.isArray(stored.games))
         return [];
 
     return stored.games.filter(isRecord).map<unknown>(game => {
@@ -156,7 +203,10 @@ function getStoredGames(stored: Record<string, unknown> | null): ArchiveEntry[] 
         if (!Array.isArray(notices))
             return null;
 
-        return { ...game, notices: notices.map(item => {
+        // v1 and v2 always seated the local player at zero.
+        // В v1 и v2 человек всегда занимал место 0.
+        const humanPlayerId = stored.version === STORAGE_VERSION ? game.humanPlayerId : 0;
+        return { ...game, humanPlayerId, notices: notices.map(item => {
             if (!Array.isArray(item) || item.length !== 5)
                 return null;
 

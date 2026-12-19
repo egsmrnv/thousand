@@ -84,7 +84,7 @@ export function GameTable({ observation, players, tableRef, handInteraction, dea
                 {tableStatus}
                 <div className="table-tools"><PreferencesPanel showKeyboardButton allowMarriageHighlights={handInteraction.allowMarriageHighlights} onOpenChange={onPreferencesOpenChange}/></div>
             </header>
-            {roundResults || (<div className="layout table-layout" data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-player-count={players.length} data-card-decorations={showCardDecorations} data-card-back-pattern={appearance.showCardBackPattern} data-exchanging={exchange !== null} data-activity-paused={activityPaused || undefined}>
+            {roundResults || (<div className="layout table-layout" data-training={gameplay.training || undefined} data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-player-count={players.length} data-card-decorations={showCardDecorations} data-card-back-pattern={appearance.showCardBackPattern} data-exchanging={exchange !== null} data-activity-paused={activityPaused || undefined}>
                 {players.map(player => {
                     const { playerId } = player;
                     const remaining = exchange?.remainingRecipientIds.includes(playerId) ?? false;
@@ -92,13 +92,13 @@ export function GameTable({ observation, players, tableRef, handInteraction, dea
                     const assign = remaining ? exchange?.onAssign : undefined;
                     return (<PlayerSeat key={playerId} player={player} activity={playerActivity?.playerId === playerId ? playerActivity.status : undefined} awaitingCard={remaining} onReceiveCard={assign && (() => assign(playerId))} onUndoTransfer={assigned ? () => exchange?.onUndo(playerId) : undefined}>{!player.isHuman && player.handSize > 0 && (<HiddenHand count={player.handSize}/>)}</PlayerSeat>);
                 })}
-                <div className="table-middle">
+                <div className="table-middle scroll-panel">
                     <div className="table-display">
                         {centerStatus}
                         <TableCards observation={observation} players={players} style={appearance.style} compact={cardLayout !== "full"} highlightMarriages={highlightMarriages} showTakenTalon={showTakenTalon}/>
                         {secondaryActions}
                     </div>
-                    <div className="table-actions scroll-panel">
+                    <div className="table-actions">
                         {centerActions}
                     </div>
                     {exchange?.guide}

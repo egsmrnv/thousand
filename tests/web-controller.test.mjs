@@ -5,14 +5,14 @@ import { GAME_PHASES, SUITS, RANKS, MARRIAGE_ACE_POINTS, getCardId, getCardsPoin
 import { createDeck } from "../src/engine/deck.ts";
 
 import { createGameController } from "../src/web/game/controller.ts";
-import { createGameEventDelivery } from "../src/web/game/events.ts";
+import { createGameEventDelivery, getHistoryNotices, isAlert, isPersonalNotice } from "../src/web/game/events.ts";
 import { canReviewTakenTalon, captureCardExchange, captureTalonTransfer } from "../src/web/animations/transfer-motion.ts";
 import { getContractFill, getRoundPointChanges, interpolateScore } from "../src/web/animations/score-motion.ts";
 
 import { getAutomaticAction, getAutomaticDelay, getAutomaticPlayerId, runAutomaticAction } from "../src/web/game/automation.ts";
 import { CARD_PLAY_UNITS, DEAL_INTERVAL_UNITS, MARRIAGE_ANIMATION_UNITS, TRUMP_ANIMATION_UNITS, getAnimationDuration, getDealDuration, getTalonTransferDuration, getTrickAnimationUnits, scaleDuration } from "../src/web/timing.ts";
 
-import { getBarrelStatus, getGameStatistics, getPenaltyScoreStages, getRoundScoreStages, getScoreCounterChanges } from "../src/web/game/results-model.ts";
+import { getBarrelStatus, getGameStatistics, getPenaltyReset, getPenaltyScoreStages, getRoundScoreStages, getScoreCounterChanges } from "../src/web/game/results-model.ts";
 import { DEFAULT_PLAYER_COUNT, TABLE_DISTRIBUTION } from "../src/web/game/types.ts";
 import { getHandInteraction, getTableDecision, getTablePlayers } from "../src/web/game/table-model.ts";
 
@@ -134,10 +134,11 @@ test("Browser controller preserves the dealer change independently of the reset 
     ]);
 
     assert.deepEqual(batch.notices, [{ kind: "jacks", playerId: 2, value: 100, roundNumber: previous.roundNumber, dealAttempt: previous.dealAttempt }]);
-    assert.deepEqual(observation.notices, batch.notices);
-    observation.notices[0].value = 999;
+    assert.deepEqual(observation.notices.map(item => item.kind), ["attempt", "cutRetry", "cutRetry", "dealerChange", "jacks", "attempt"]);
+    assert.deepEqual(observation.notices.filter(isAlert), batch.notices);
+    observation.notices.at(-2).value = 999;
     batch.notices[0].value = 888;
-    assert.equal(controller.getObservation().notices[0].value, 100);
+    assert.equal(controller.getObservation().notices.at(-2).value, 100);
     observation.lastCut.dealerChange.penalty.points = 999;
     batch.events[0].dealerChange.penalty.points = 888;
     assert.equal(controller.getObservation().lastCut.dealerChange.penalty.points, 100);
@@ -741,7 +742,7 @@ for (const computer of [false, true]) {
 
         const challengerId = controller.getObservation().challengePlayerId;
         const { batch, observation } = computer ? runAutomaticAction(controller, "challenge") : controller.challenge(true);
-        assert.deepEqual(observation.notices, [{ kind: "bluff", playerId: before.bidding.highestBidderId, value: 100, roundNumber: before.roundNumber, dealAttempt: before.dealAttempt }]);
+        assert.deepEqual(observation.notices.filter(isAlert), [{ kind: "bluff", playerId: before.bidding.highestBidderId, value: 100, roundNumber: before.roundNumber, dealAttempt: before.dealAttempt }]);
         assert.equal(observation.lastChallenge.confirmed, true);
         assert.deepEqual(observation.confirmedBids, {});
         assert.deepEqual(batch.events, [
@@ -1420,7 +1421,8 @@ for (const playerCount of [2, 3, 4]) {
         assert.deepEqual(scored.observation.roundHistory.at(-1).result, result);
         const bolts = result.players.filter(score => score.boltAdded).map(score => ({ kind: "bolt", value: score.bolts, roundNumber: result.roundNumber, dealAttempt: after.dealAttempt, playerId: score.playerId }));
         assert.deepEqual(scored.batch.notices ?? [], bolts);
-        assert.deepEqual(scored.observation.notices, bolts);
+        assert.deepEqual(scored.observation.notices, [...after.notices, ...bolts]);
+        assert.equal(after.notices.filter(item => item.kind === "trick").length, completedTricks.length);
         assert.throws(() => controller.score());
         assert.equal(controller.getEventCursor(), scored.batch.sequence);
         assert.deepEqual(controller.getObservation(), scored.observation);
@@ -1728,7 +1730,9 @@ test("A talon redeal reports a new deal attempt in the same round", () => {
     const cursor = controller.getEventCursor();
 
     const { batch, observation } = controller.redealTalon();
-    assert.deepEqual(observation.notices, []);
+    assert.deepEqual(observation.notices.slice(-2).map(item => item.kind), ["talonRedeal", "attempt"]);
+    assert.equal(batch.notices, undefined);
+    assert.deepEqual(observation.notices.filter(isAlert), []);
     assert.equal(batch.sessionId, controller.sessionId);
     assert.equal(batch.sequence, cursor + 1);
     assert.equal(batch.roundNumber, before.roundNumber);
@@ -1737,6 +1741,7 @@ test("A talon redeal reports a new deal attempt in the same round", () => {
     assert.deepEqual(observation.visibleTalon, []);
     assert.ok(getTablePlayers(observation, controller.getBotId).every(player => !player.isHighestBidder));
     assert.deepEqual(batch.events, [
+        { kind: "redealRequested", playerId: 0, source: "talon" },
         { kind: "dealAttemptStarted", previousDealAttempt: before.dealAttempt, dealAttempt: observation.dealAttempt },
         { kind: "deckShuffled", dealerId: observation.dealerId, count: 24 }
     ]);
@@ -1752,6 +1757,7 @@ test("A computer talon redeal publishes the replacement shuffle", () => {
     const before = controller.getObservation();
     const { batch, observation } = runAutomaticAction(controller, "exchange");
     assert.deepEqual(batch.events, [
+        { kind: "redealRequested", playerId: 1, source: "talon" },
         { kind: "dealAttemptStarted", previousDealAttempt: before.dealAttempt, dealAttempt: observation.dealAttempt },
         { kind: "deckShuffled", dealerId: observation.dealerId, count: 24 }
     ]);
@@ -1777,9 +1783,11 @@ for (const playerId of [0, 1]) {
         assert.equal(before.handReviewPlayerId, playerId);
         const { batch, observation } = playerId === 0 ? controller.reviewHand(true) : runAutomaticAction(controller, "handReview");
         assert.deepEqual(batch.notices, [{ kind: "banana", playerId, value: 2, roundNumber: before.roundNumber, dealAttempt: before.dealAttempt }]);
-        assert.deepEqual(observation.notices, batch.notices);
+        assert.deepEqual(observation.notices.filter(isAlert), batch.notices);
+        assert.deepEqual(observation.notices.slice(-3).map(item => item.kind), ["handRedeal", "banana", "attempt"]);
         assert.equal(observation.phase, GAME_PHASES.CUTTING);
         assert.deepEqual(batch.events, [
+            { kind: "redealRequested", playerId, source: "hand" },
             { kind: "dealAttemptStarted", previousDealAttempt: before.dealAttempt, dealAttempt: observation.dealAttempt },
             { kind: "deckShuffled", dealerId: observation.dealerId, count: 24 }
         ]);
@@ -1895,7 +1903,7 @@ test("DangerZone penalizes an illegal card play", () => {
         { kind: "dealAttemptStarted", previousDealAttempt: before.dealAttempt, dealAttempt: after.dealAttempt },
         { kind: "deckShuffled", dealerId: after.dealerId, count: 24 }
     ]);
-    assert.deepEqual(after.notices, [{ kind: "followSuit", playerId: 0, value: 100, roundNumber: before.roundNumber, dealAttempt: before.dealAttempt }]);
+    assert.deepEqual(after.notices.filter(isAlert), [{ kind: "followSuit", playerId: 0, value: 100, roundNumber: before.roundNumber, dealAttempt: before.dealAttempt }]);
     assert.ok(getTablePlayers(after, controller.getBotId).every(player => !player.hasInitiative));
     assert.ok(after.players.every(player => player.handSize === 0));
 });
@@ -2261,6 +2269,10 @@ test("Displayed scores follow authoritative base and bolt resets without changin
     assert.deepEqual(getRoundScoreStages({ ...baseReset, baseDelta: 110, pointsAfterBase: 565, totalPoints: 565 }), [455, 565]);
     assert.equal(interpolateScore([0, -25], .01), 0);
     assert.equal(interpolateScore([-30, -10], .45), -21);
+    assert.equal(getPenaltyReset(-455, 0, 100), 555);
+    assert.equal(getPenaltyReset(655, 0, 100), -555);
+    assert.equal(getPenaltyReset(100, 0, 100), 0);
+    assert.equal(getPenaltyReset(-455, -555, 100), 0);
     assert.deepEqual(getPenaltyScoreStages(-455, 0, 100), [-455, -555, 0]);
     assert.deepEqual(getPenaltyScoreStages(-455, 0), [-455, 0]);
     assert.deepEqual(getPenaltyScoreStages(0, 0, 100), [0]);
@@ -2360,6 +2372,8 @@ test("Next round preserves the accumulated score", () => {
 
     assert.equal(after.phase, GAME_PHASES.CUTTING);
     assert.equal(after.roundNumber, before.roundNumber + 1);
+    assert.equal(before.notices.filter(item => item.kind === "resignation").length, 1);
+    assert.deepEqual(after.notices, [...before.notices, { kind: "attempt", playerId: after.dealerId, roundNumber: after.roundNumber, dealAttempt: after.dealAttempt, value: 0 }]);
     assert.equal(after.dealerId, (before.dealerId + 1) % before.players.length);
     assert.deepEqual(batch.events, [
         { kind: "dealAttemptStarted", previousDealAttempt: before.dealAttempt, dealAttempt: after.dealAttempt },
@@ -2799,4 +2813,43 @@ test("Marriage highlights follow the active game's penalty modes", () => {
             }
         }
     }
+});
+
+test("History keeps confirmed bids in order without changing older unread observations", () => {
+    const controller = createBiddingController();
+    const before = controller.getObservation();
+    const cursor = controller.getEventCursor();
+    const update = runAutomaticAction(controller, "bid");
+    assert.equal(update.batch.sequence, cursor + 1);
+    assert.deepEqual(update.batch.events, [{ kind: "bidRaised", playerId: 1, amount: 105 }]);
+    assert.equal(before.notices.at(-1).kind, "opening");
+    assert.deepEqual(update.observation.notices.map(item => item.kind), ["attempt", "cut", "dealt", "opening", "bid"]);
+    assert.equal(update.batch.notices, undefined);
+    assert.throws(() => controller.raise(110));
+    assert.equal(controller.getEventCursor(), cursor + 1);
+    assert.deepEqual(controller.getObservation(), update.observation);
+    update.observation.notices[0].value = 999;
+    assert.equal(controller.getObservation().notices[0].value, 0);
+});
+
+test("Public history omits private card data and does not turn milestones into alerts", () => {
+    const card = { rank: 3, suit: 1 };
+    const events = [
+        { kind: "talonTaken", playerId: 2, talonIndex: 1, count: 2 },
+        { kind: "cardsExchanged", playerId: 2, recipients: [{ playerId: 0, count: 1, card }] },
+        { kind: "contractDeclared", playerId: 2, amount: 140 },
+        { kind: "cardPlayed", playerId: 2, card },
+        { kind: "marriageDeclared", playerId: 2, marriage: { kind: "suit", suit: 0, points: 100 } },
+        { kind: "trumpChanged", playerId: 2, suit: 0 },
+        { kind: "trickCompleted", winnerId: 0, points: 0, cards: [card] },
+        { kind: "remainingTalonRevealed", winnerId: 0, points: 16, cards: [card] }
+    ];
+    const records = getHistoryNotices({ roundNumber: 2, dealAttempt: 3, events, notices: [{ kind: "bolt", roundNumber: 2, dealAttempt: 3, playerId: 2, value: 1, hand: [card] }] });
+    assert.deepEqual(records, [
+        ["talon", 2, 2], ["exchange", 2, 1], ["contract", 2, 140], ["marriage", 2, 100],
+        ["trump", 2, 0], ["trick", 0, 0], ["remainingTalon", 0, 16], ["bolt", 2, 1]
+    ].map(([kind, playerId, value]) => ({ kind, playerId, value, roundNumber: 2, dealAttempt: 3 })));
+    assert.deepEqual(records.filter(isAlert), [records.at(-1)]);
+    assert.equal(isPersonalNotice(records.at(-1), 2), true);
+    assert.equal(isPersonalNotice(records.at(-1), 0), false);
 });

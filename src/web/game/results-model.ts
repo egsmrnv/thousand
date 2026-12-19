@@ -40,16 +40,21 @@ export function getRoundScoreStages(score: FinalPlayerRoundScore): number[] {
     return stages.filter((value, index) => index === 0 || stages[index - 1] !== value);
 }
 
+// (!) A known nominal deduction can show the intermediate value of a confirmed reset.
+// (!) Известный номинал штрафа позволяет показать промежуточный счёт при подтверждённом обнулении.
+export function getPenaltyReset(previous: number, total: number, points?: number): number {
+    if (previous === total || points === undefined || points <= 0 || total !== 0)
+        return 0;
+
+    return total - (previous - points);
+}
+
 export function getPenaltyScoreStages(previous: number, total: number, points?: number): number[] {
     if (previous === total)
         return [total];
 
-    // (!) A known nominal deduction can show the intermediate value of a confirmed reset.
-    // (!) Известный номинал штрафа позволяет показать промежуточный счёт при подтверждённом обнулении.
-    if (points !== undefined && points > 0 && total === 0 && previous - points !== total)
-        return [previous, previous - points, total];
-
-    return [previous, total];
+    const reset = getPenaltyReset(previous, total, points);
+    return reset === 0 ? [previous, total] : [previous, total - reset, total];
 }
 
 type ObservedCounters = Pick<TableObservation["players"][number], "bolts" | "barrelAttemptsUsed">;

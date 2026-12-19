@@ -1,6 +1,5 @@
 import type { MouseEvent, ReactElement, ReactNode, Ref } from "react";
-import { NoticeHistory } from "./HistoryScreens.tsx";
-import { getHistoryPlayers } from "../game/archive.ts";
+import { CurrentRoundHistory } from "./HistoryScreens.tsx";
 import { KeyHint } from "../components/KeyHint.tsx";
 
 import { PreferencesPanel } from "../preferences/PreferencesPanel.tsx";
@@ -133,31 +132,7 @@ export function GameResults({ overlays, getBotId, headingRef, tableRef, observat
                 <section className="results-section">
                     <h2>{t("roundHistory")}</h2>
 
-                    <div className="results-table-scroll" tabIndex={0} role="region" aria-label={t("roundHistory")}>
-                        <table className="results-table">
-                            <thead>
-                                <tr>
-                                    <th scope="col">№</th>
-                                    <th scope="col">{t("contractor")}</th>
-                                    <th scope="col">{t("contract")}</th>
-                                    <th scope="col">{t("result")}</th>
-                                    {players.map(player => (<th key={player.playerId} scope="col">{player.name}</th>))}
-                                </tr>
-                            </thead>
-
-                            <tbody>
-                                {roundHistory.map(round => (
-                                    <tr key={round.result.roundNumber}>
-                                        <th scope="row">{round.result.roundNumber}</th>
-                                        <td>{players.find(player => player.playerId === round.contractPlayerId)?.name}</td>
-                                        <td>{round.contractAmount}</td>
-                                        <td>{round.result.resigned ? t("resigned") : round.result.contractDone ? t("fulfilled") : t("failed")}</td>
-                                        {players.map(player => (<td key={player.playerId}>{round.result.players.find(score => score.playerId === player.playerId)?.totalPoints ?? "—"}</td>))}
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                    <CurrentRoundHistory observation={observation} getBotId={getBotId} finished/>
                 </section>
 
                 {/* Last round details. / Детали последней раздачи. */}
@@ -166,8 +141,6 @@ export function GameResults({ overlays, getBotId, headingRef, tableRef, observat
                     <summary>{t("lastRoundResults")}</summary>
                     <ScoringControls observation={observation} players={players}/>
                 </details>
-
-                <NoticeHistory notices={observation.notices} players={getHistoryPlayers(observation, getBotId)}/>
 
                 {/* Game navigation. / Навигация. */}
 

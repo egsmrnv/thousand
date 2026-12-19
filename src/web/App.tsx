@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useCallback, useSyncExternalStore } from "react";
+import { useState, useRef, useEffect, useLayoutEffect, useCallback, useSyncExternalStore } from "react";
 import type { ReactElement } from "react";
 
 import type { BotId } from "../bots/index.ts";
@@ -89,6 +89,7 @@ export function App(): ReactElement {
     const [setup, setSetup] = useState<GameSetup>(() => createSetup(preferences));
     const [session, setSession] = useState<GameSession | null>(null);
     const [archive, setArchive] = useState(readGameArchive);
+    const savedArchive = useRef(archive);
     const { general: { language }, accessibility: { reducedMotion, textSize } } = preferences;
     const systemReduced = useSyncExternalStore(subscribeToSystemMotion, readSystemMotion);
     const motion = getMotionPolicy(reducedMotion, systemReduced);
@@ -152,6 +153,10 @@ export function App(): ReactElement {
     }, [preferences]);
 
     useEffect(() => {
+        if (savedArchive.current === archive)
+            return;
+
+        savedArchive.current = archive;
         storeGameArchive(archive);
     }, [archive]);
 

@@ -656,6 +656,7 @@ async function checkTrainingAndRedeal() {
     const page = await browser.newPage({ viewport: { width: 360, height: 680 }, hasTouch: true });
     try {
         await page.addInitScript(() => {
+            localStorage.setItem("thousand.gameArchive", JSON.stringify({ version: 2, games: [] }));
             localStorage.setItem("thousand.preferences", JSON.stringify({ version: 2, preferences: {
                 general: { language: "ru" },
                 gameplay: { defaultPlayerCount: 2, preferredRules: { enableBananas: true } },
@@ -685,10 +686,33 @@ async function checkTrainingAndRedeal() {
         }
 
         await acknowledge("Ожидание");
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("thousand.gameArchive")).version), 2);
         assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("thousand.preferences")).preferences.gameplay.training), false);
         await page.keyboard.press("Enter");
         await acknowledge("Снятие колоды");
         assert(await page.locator(".training-tip").isVisible(), await page.locator("main").innerText());
+        for (const [width, height, scale, language] of [[360, 680, 115, "ru"], [844, 390, 130, "en"]]) {
+            await page.setViewportSize({width, height});
+            const tip = page.locator(".training-tip");
+            assert(await tip.evaluate((element, {scale, language}) => {
+                const root = document.documentElement;
+                const size = root.dataset.textSize;
+                const text = element.textContent;
+                const actions = element.closest(".table-actions");
+                try {
+                    root.dataset.textSize = String(scale);
+                    element.textContent = (language === "ru" ? "Ответьте в масть, если можете. " : "Follow suit if possible. ").repeat(6);
+                    return actions.scrollHeight <= actions.clientHeight + 1 && element.scrollHeight <= element.clientHeight + 1 && element.scrollWidth <= element.clientWidth + 1;
+                } finally {
+                    element.textContent = text;
+                    if (size === undefined)
+                        delete root.dataset.textSize;
+                    else
+                        root.dataset.textSize = size;
+                }
+            }, {scale, language}));
+        }
+        await page.setViewportSize({width:360, height:680});
         await page.keyboard.press("Enter");
         await acknowledge("Раздача карт");
         await page.clock.runFor(6000);
@@ -702,7 +726,12 @@ async function checkTrainingAndRedeal() {
         await page.keyboard.press("Tab");
         assert.equal(await review.locator("button:focus").innerText(), "Всё равно продолжить");
         await page.keyboard.press("Shift+Tab");
+        await page.evaluate(() => { Object.defineProperty(document, "hidden", { value: true, configurable: true }); });
         await page.keyboard.press("Enter");
+        await page.evaluate(() => {
+            delete document.hidden;
+            document.dispatchEvent(new Event("visibilitychange"));
+        });
         const notice = page.locator("#personal-notice[open]");
         await page.clock.runFor(6000);
         assert.match(await notice.locator(".notice-line").innerText(), /Осталось 2/);
@@ -710,8 +739,21 @@ async function checkTrainingAndRedeal() {
         await notice.getByRole("button", { name: "Понятно" }).tap();
         assert.equal(await lesson.count(), 0);
         await page.locator(".round-history-trigger").tap();
-        assert.equal(await page.locator(".notice-history .notice-line").count(), 1);
-        assert.match(await page.locator(".notice-history").innerText(), /раскладка №1/);
+        const history = page.locator("#round-history .history-table");
+        assert.equal(await history.locator("thead [data-human=true]").innerText(), "Вы");
+        assert.equal(await history.locator("tfoot [data-human=true]").count(), 1);
+        const attempts = history.locator(".history-attempt");
+        assert.equal(await attempts.count(), 2);
+        assert.match(await attempts.first().innerText(), /раскладка №1/i);
+        assert.equal(await attempts.first().locator(".notice-line:visible").count(), 1);
+        assert.match(await attempts.first().innerText(), /Осталось 2/);
+        assert.match(await attempts.last().innerText(), /раскладка №2/i);
+        const toggle = attempts.first().getByRole("button");
+        await toggle.tap();
+        assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+        assert.match(await attempts.first().innerText(), /Пересдача по руке/);
+        await toggle.press("Enter");
+        assert.equal(await toggle.getAttribute("aria-expanded"), "false");
         await fit(page, "training and cancelled deal", 360);
     } finally {
         await page.close();
@@ -1105,6 +1147,10 @@ async function run(config) {
                 const archived = await page.evaluate(() => JSON.parse(localStorage.getItem("thousand.gameArchive")).games[0]);
                 assert.equal(archived.players.find(player => player.playerId === archived.winnerId).points,exactWinner);
                 assert.equal(archived.rounds.at(-1).scores.find(score => score.playerId === archived.winnerId).total,exactWinner);
+                assert(archived.notices.every(item => item.length === 5));
+                assert(archived.notices.some(item => item[3] === "victory" && item[2] === archived.winnerId));
+                const ownScore = archived.players.find(player => player.playerId === archived.humanPlayerId).points;
+                assert.equal(await page.locator(".results-screen .history-table tfoot [data-human=true]").innerText(), String(ownScore));
                 if (!animationsEnabled) assert.equal(await page.locator("[data-score-counting], [data-score-accent]").count(),0);
                 await confirmKeyboardExit(page,false);
                 assert(await page.locator(".results-screen h1").isVisible());
@@ -1114,6 +1160,14 @@ async function run(config) {
                 assert(await page.getByRole("button",{name:/^(Start game|Начать партию)$/}).isVisible());
                 await confirmKeyboardExit(page,true);
                 assert(await page.getByRole("heading",{name:"Thousand",exact:true}).isVisible());
+                await press(page.getByRole("button", { name: /^(История игр|Game history)$/ }));
+                await press(page.locator(".history-entry summary").first());
+                const history = page.locator(".history-entry[open] .history-table");
+                await history.waitFor();
+                assert.equal(await history.locator("tfoot [data-human=true]").innerText(), String(ownScore));
+                assert.equal(await history.locator("thead [data-human=true]").count(), 1);
+                assert.equal(await history.locator("tbody [data-human=true] .history-score").count(), archived.rounds.length);
+                assert.equal(await history.locator("tbody [data-own-contract=true]").count(), archived.rounds.filter(round => round.contractorId === archived.humanPlayerId).length);
                 break;
             }
             assert.equal(await page.locator(".game-error").count(), 0);
@@ -1333,6 +1387,18 @@ async function run(config) {
                 completed++;
                 await fit(page,"round results",width);
                 await checkWindowScroll(page.locator(".round-controls"),false);
+                const results = page.locator(".round-controls .player-result");
+                assert.equal(await page.locator('.round-controls .player-result[data-human="true"]').count(), 1);
+                for (const result of await results.all()) {
+                    assert(await result.evaluate(el => {
+                        const probe = document.createElement("span");
+                        probe.style.color = el.dataset.human === "true" ? (el.dataset.dealer === "true" ? "var(--gold)" : "var(--accent)") : "transparent";
+                        el.append(probe);
+                        const color = getComputedStyle(probe).color;
+                        probe.remove();
+                        return getComputedStyle(el).borderTopColor === color;
+                    }));
+                }
                 const boltResults = await page.locator(".round-controls .player-result").evaluateAll(results => results.map(result => ({
                     added: result.querySelector(".result-bolt-added")?.textContent,
                     counter: result.querySelector(".result-bolts")?.textContent,

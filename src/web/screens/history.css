@@ -17,3 +17,34 @@
 .history-entry summary > span, .history-entry summary > small { display: block; font-weight: 400; opacity: .75; }
 .history-entry summary > strong { display: block; margin-block: 4px; }
 .history-entry .results-section { margin-top: 16px; }
+
+/* Personal column and chronological deal entries. / Свой столбец и события раскладок. */
+.history-table { --own-score: color-mix(in srgb, var(--accent) 72%, var(--ink)); }
+.history-table :is(thead, tfoot) [data-human="true"] { color: var(--own-score); font-weight: 700; }
+.history-table .history-score, .history-table tfoot td { font-family: Outfit, system-ui, sans-serif; }
+.history-table [data-human="true"] .history-score { font-weight: 800; }
+.history-table tbody + tbody { border-top: 1px solid var(--seam); }
+.history-table .history-attempt > td { padding-block: 0 6px; white-space: normal; font-weight: 500; }
+.history-table .attempt-content {
+    position: sticky;
+    inset-inline-start: 0;
+    width: fit-content;
+    max-width: min(46ch, 75vw);
+    font-size: calc(13px * var(--text-scale));
+    overflow-wrap: anywhere;
+}
+.attempt-content button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 4px;
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    color: inherit;
+    text-align: start;
+}
+.attempt-content button:hover { background: var(--track); }
+.attempt-content .notice-line { align-items: start; padding-inline-start: 4px; }
+.notice-line .icon { width: 1.2em; height: 1.2em; }

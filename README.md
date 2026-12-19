@@ -45,7 +45,9 @@ Required decisions open over the table and block the toolbar. A flag marks the l
 
 In Game, Highlight marriages is on by default and marks king–queen pairs in your hand as soon as the cards are dealt. During exchange, the hints reflect the cards you are keeping. On the table, a badge marks the card used to declare a marriage until the trick is collected. A game with penalties and either DangerZone or bidding bluff locks this setting off for that game.
 
-Choose **Start with guidance** for one game or turn on **Training mode** in Game settings. Each phase has a short introduction, with tips alongside decisions. History records penalties and their causes, bolts and spent bananas, including cancelled deals. Your own bolt or spent banana pauses play for an explanation.
+Choose **Start with guidance** for one game or turn on **Training mode** in Game settings. Each phase has a short introduction, with tips alongside decisions. Your own bolt or spent banana pauses play for an explanation.
+
+**Round history** shows each round, including the one in progress. Expand a deal to review bids, exchanges, contracts, marriages, tricks and scoring events. Penalties, bolts and spent bananas stay visible even for cancelled deals. Your score is in bold and your contracts have a highlighted row. Round results outline your seat in gold when you deal and in the theme colour otherwise. Completed games keep this public log locally. Older games retain the information originally recorded.
 
 During play, the contract meter and the points left to reach the target follow the animated round score. Round results animate each score to its confirmed total and highlight the contract, bolts and barrel changes. Table penalties briefly mark the affected player's score, and the final screen highlights the winner. Reduce motion shows the exact values immediately. The next deal, game history and archive are available as soon as the result is recorded.
 
@@ -212,7 +214,9 @@ npm run cli
 
 Обязательные решения открываются поверх стола и блокируют верхнюю панель. Во время торгов флаг отмечает лидера. Во время торгов видна карта со снятия. Вдвоём её прикуп остаётся неизвестным. Если доступна пересдача, Enter запрашивает её. Чтобы оставить руку, выберите «Всё равно продолжить». Выбранный прикуп летит к победителю торгов и исчезает из центра. Открытый прикуп бота можно ненадолго посмотреть. При обмене полученные карты отмечены плашкой «Прикуп». Выберите карту и получателя либо нажмите «Передать карту» или Enter, чтобы выбрать получателя случайно. Нажмите на назначенную карту, чтобы открыть действие «Отменить передачу». Когда карты назначены всем получателям, они летят одновременно, затем открывается заказ. Открытая история раздач, настройки и справка приостанавливают локальные автоматические действия.
 
-Выберите **«Начать с обучением»** на одну партию или включите **«Режим обучения»** в настройках игры. При первом знакомстве с этапом появится объяснение, при выборе действия — подсказка. В истории видны штрафы с причинами, болты и расходы бананов, включая отменённые раскладки. При получении болта или трате банана игра остановится для пояснения.
+Выберите **«Начать с обучением»** на одну партию или включите **«Режим обучения»** в настройках игры. При первом знакомстве с этапом появится объяснение, при выборе действия — подсказка. При получении болта или трате банана игра остановится для пояснения.
+
+В **«Истории раздач»** видна и текущая раздача. Раскройте раскладку, чтобы посмотреть ход торгов, обмен, заказ, марьяжи, взятки и начисления. Штрафы, болты и расходы бананов видны сразу, в том числе у отменённых раскладок. Ваш счёт выделен полужирным, строки ваших заказов — фоном. В итогах раздачи рамка вашего места золотая, когда вы сдаёте, в остальных случаях она цвета темы. Архив завершённых партий сохраняет публичный журнал в браузере. Для старых партий доступны ранее записанные сведения.
 
 Во время розыгрыша шкала заказа и подсказка об оставшихся очках меняются синхронно со счётом раздачи. В итогах раздачи счёт каждого игрока меняется до подтверждённого значения. Результат заказа, болты и события бочки выделяются. Штраф за столом подсвечивает счёт игрока, а итоговый экран выделяет победителя. При уменьшенном движении точные значения видны сразу. Следующая раздача, история и архив доступны сразу после записи результата.
 

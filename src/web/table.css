@@ -197,22 +197,22 @@ button { cursor: pointer; }
 }
 
 .table-actions {
+    flex: none;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     justify-items: center;
     gap: 6px;
-    max-block-size: 100%;
     width: 100%;
+    min-width: 0;
     padding: 3px;
 }
 
 .table-actions:not(:has(> :not(:empty))) { display: none; }
 .table-display:empty { display: none; }
-:root:is([data-text-size="115"], [data-text-size="130"]) .table-display { flex: 0 1 auto; min-block-size: 0; overflow: auto; overscroll-behavior: contain; }
-:root:is([data-text-size="115"], [data-text-size="130"]) .table-middle:has(.table-display:not(:empty)) .table-actions { max-block-size: 55%; }
 
 @media (min-width: 701px) and (min-height: 501px) {
-    .layout { max-block-size: 740px; margin-block: auto; }
+    .layout:not([data-training]) { max-block-size: 740px; margin-block: auto; }
 }
 .center-actions, .cut-controls {
     display: flex;
@@ -959,10 +959,9 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     .table-middle:has(.table-display:not(:empty)):has(.table-actions > :not(:empty)) {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        grid-template-rows: minmax(0, 1fr);
+        grid-template-rows: minmax(min-content, 1fr);
         justify-items: center;
     }
-    :root:is([data-text-size="115"], [data-text-size="130"]) .table-middle:has(.table-display:not(:empty)) .table-actions { max-block-size: 100%; }
     .hand-zone { --card-width: clamp(34px, 12dvh, 58px); }
     .hand-zone:is([data-playing="true"], [data-exchanging="true"]) .hand-action-row { min-height: calc(54px * var(--text-scale)); }
     .card-actions { inset-block-end: 8px; }
@@ -1606,12 +1605,8 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 
 .barrel-status:is([data-barrel="enteredBarrel"], [data-barrel="staysOnBarrel"], [data-barrel="gameWinner"]) { background: color-mix(in srgb, var(--gold) 23%, transparent); }
 
-.player-result[data-winner="true"] {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent);
-}
-.player-result[data-contractor="true"] { border-color: var(--highlight); }
-.player-result[data-dealer="true"] { border-color: var(--gold); }
+.player-result[data-human="true"] { border-color: var(--accent); }
+.player-result[data-human="true"][data-dealer="true"] { border-color: var(--gold); }
 
 .scoring-winner {
     display: flex;
@@ -1645,15 +1640,14 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 }
 .notice-line { display: flex; gap: 8px; align-items: baseline; overflow-wrap: anywhere; }
 .notice-line + .notice-line { margin-top: 6px; }
-.notice-history { display: grid; gap: 8px; margin-block: 16px; }
-.notice-history h3 { margin: 0; }
-.notice-history small { opacity: .75; }
 @media (max-width: 520px) {
     .game-notices { padding: 6px 10px; font-size: calc(12px * var(--text-scale)); }
 }
 
 .training-tip {
-    max-width: 40ch;
+    min-inline-size: 0;
+    max-inline-size: min(100%, 40ch);
+    overflow-wrap: anywhere;
     margin: 0 auto 6px;
     padding: 8px 12px;
     color: var(--ink);

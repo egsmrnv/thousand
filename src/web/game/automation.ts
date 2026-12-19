@@ -171,19 +171,16 @@ export function runAutomaticAction(controller: GameController, action: Automatic
             return controller.challengeBot();
 
         case "bid":
-            controller.bidBot();
-            break;
+            return controller.bidBot();
 
         case "exchange":
             return controller.exchangeBot();
 
         case "contract":
-            controller.orderBot();
-            break;
+            return controller.orderBot();
 
         case "resignation":
-            controller.reviewBotResignation();
-            break;
+            return controller.reviewBotResignation();
 
         case "play":
             return controller.playBot();

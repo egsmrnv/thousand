@@ -10,7 +10,7 @@ import { COUNTER_CHANGE_UNITS, PENALTY_ACCENT_UNITS, SCORE_ACCENT_UNITS, SCORE_C
 
 type RoundPointEvent = Extract<GameEvent, { kind: "cardPlayed" | "marriageDeclared" | "trickCompleted" | "remainingTalonRevealed" }>;
 type ScoreEvent = RoundPointEvent | Extract<GameEvent, { kind: "roundScored" | "deckCut" | "dangerZonePenalty" | "bidChallenged" }>;
-type ScorePresentation = { readonly event: ScoreEvent; readonly key: string; readonly before: TableObservation; readonly after: TableObservation };
+type ScorePresentation = { readonly event: ScoreEvent; readonly bluffPenalty?: number; readonly key: string; readonly before: TableObservation; readonly after: TableObservation };
 type ScoreProgress = { readonly target: HTMLElement; readonly amount: number; readonly status: Element | null };
 type ScoreNumber = { readonly field: Element; readonly display: Element; readonly stages: readonly number[]; readonly progress?: ScoreProgress };
 type ScoreAccent = { readonly target: Element; readonly tone: string; readonly units: number };
@@ -47,7 +47,7 @@ export function getContractFill(points: number, amount: number) {
     return { fraction: Math.min(1, Math.max(0, points / amount)), reached: points >= amount };
 }
 
-function getScoreTargets(root: Element, { event, before, after }: ScorePresentation) {
+function getScoreTargets(root: Element, { event, before, after, bluffPenalty }: ScorePresentation) {
     const numbers: ScoreNumber[] = [];
     const accents: ScoreAccent[] = [];
 
@@ -130,7 +130,7 @@ function getScoreTargets(root: Element, { event, before, after }: ScorePresentat
         if (previous !== undefined && current !== undefined)
         {
             const field = root.querySelector(`.player-seat[data-player-id="${playerId}"] .seat-score`);
-            const stages = getPenaltyScoreStages(previous.totalPoints, current.totalPoints, penalty?.points);
+            const stages = getPenaltyScoreStages(previous.totalPoints, current.totalPoints, penalty?.points ?? bluffPenalty);
             if (stages.length > 1)
             {
                 count(field?.querySelector('[data-score="total"]'), stages);
@@ -187,7 +187,8 @@ export function useScoreAnimations(tableRef: RefObject<HTMLElement | null>, sess
         {
             if (isRoundPointEvent(event) || event.kind === "roundScored" || event.kind === "bidChallenged" || event.kind === "dangerZonePenalty" || (event.kind === "deckCut" && event.dealerChange?.penalty != null))
             {
-                pending.current = { event, key: `${batch.sessionId}:${batch.sequence}:${index}`, before, after };
+                const bluffPenalty = event.kind === "bidChallenged" ? batch.notices?.find(item => item.kind === "bluff")?.value : undefined;
+                pending.current = { event, bluffPenalty, key: `${batch.sessionId}:${batch.sequence}:${index}`, before, after };
                 return;
             }
         }

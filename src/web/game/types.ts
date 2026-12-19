@@ -114,9 +114,9 @@ export type GameController = {
     readonly reviewHand: (redeal: boolean) => GameUpdate | void;
     readonly reviewBot: () => GameUpdate | void;
 
-    readonly raise: (amount: number) => void;
-    readonly pass: () => void;
-    readonly bidBot: () => void;
+    readonly raise: (amount: number) => GameUpdate;
+    readonly pass: () => GameUpdate;
+    readonly bidBot: () => GameUpdate;
 
     readonly challenge: (check: boolean) => GameUpdate | void;
     readonly challengeBot: () => GameUpdate | void;
@@ -126,11 +126,11 @@ export type GameController = {
     readonly exchange: (transfers: readonly CardTransfer[]) => GameUpdate;
     readonly exchangeBot: () => GameUpdate;
 
-    readonly order: (amount: number) => void;
-    readonly orderBot: () => void;
+    readonly order: (amount: number) => GameUpdate;
+    readonly orderBot: () => GameUpdate;
 
-    readonly reviewResignation: (resign: boolean) => void;
-    readonly reviewBotResignation: () => void;
+    readonly reviewResignation: (resign: boolean) => GameUpdate | void;
+    readonly reviewBotResignation: () => GameUpdate | void;
 
     readonly play: (card: Card, declareMarriage?: boolean) => GameUpdate;
     readonly playBot: () => GameUpdate;

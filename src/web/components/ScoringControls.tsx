@@ -46,7 +46,7 @@ function PlayerScore({ score, player, observation }: PlayerScoreProps): ReactEle
     const barrelStatus = getBarrelStatus(score, winnerId);
 
     return (
-        <article className="player-result" data-player-id={score.playerId} data-winner={score.playerId === winnerId} data-dealer={player.isDealer} data-contractor={player.isContractor}>
+        <article className="player-result" data-human={player.isHuman} data-player-id={score.playerId} data-winner={score.playerId === winnerId} data-dealer={player.isDealer} data-contractor={player.isContractor}>
             <header className="player-result-header">
                 <div className="seat-avatar">
                     <span aria-hidden="true">{player.symbol}</span>

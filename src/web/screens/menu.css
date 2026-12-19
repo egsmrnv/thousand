@@ -13,6 +13,16 @@
     padding: max(var(--menu-inset), env(safe-area-inset-top)) max(var(--menu-inset), env(safe-area-inset-right)) max(var(--menu-inset), env(safe-area-inset-bottom)) max(var(--menu-inset), env(safe-area-inset-left));
 }
 
+/* Keep the black logo readable on coloured felt in the light menu. */
+/* Осветляем цветное сукно под чёрный логотип только в дневном меню. */
+.main-menu[data-table-theme="light"]:not([data-felt="neutral"]) {
+    --felt-light: color-mix(in srgb, var(--pigment) 18%, var(--panel));
+    --felt-mid: color-mix(in srgb, var(--pigment) 30%, var(--panel));
+    --felt-edge: color-mix(in srgb, var(--pigment) 42%, var(--panel));
+    --table-text: var(--ink);
+    --seam: color-mix(in srgb, var(--ink) 24%, transparent);
+}
+
 .menu-content {
     position: relative;
 
@@ -36,37 +46,49 @@
 /* Графический элемент меню. */
 /* ############## */
 
-.menu-emblem {
+.menu-title {
+    flex-shrink: 0;
+    width: 100%;
+    color: var(--table-text);
+}
+
+.menu-brand {
     position: relative;
+    width: min(100%, 58vw, clamp(128px, 26dvh, 210px));
+    margin-inline: auto;
+}
 
-    width: 190px;
-    height: 132px;
+.menu-emblem {
+    position: absolute;
+    inset: 0 0 auto;
+    aspect-ratio: 3 / 2;
 
+    mask-image: linear-gradient(to bottom, black 30%, #0009 42%, #0001 53%, transparent 61%);
     pointer-events: none;
 }
 
 .menu-emblem > :is(.playing-card, .card-back) {
     position: absolute;
 
-    width: 80px;
-    top: 8px;
+    width: 36%;
+    top: 10%;
 
     box-shadow: 0 8px 24px #0003;
 }
 
 .menu-emblem > :first-child {
-    left: 8px;
+    left: 9%;
     transform: rotate(-19deg);
 }
 
 .menu-emblem > :nth-child(2) {
     left: 50%;
-    top: 2px;
+    top: 3%;
     transform: translateX(-50%) rotate(-2deg);
 }
 
 .menu-emblem > :last-child {
-    right: 8px;
+    right: 9%;
     transform: rotate(15deg);
 }
 
@@ -75,20 +97,13 @@
 /* Заголовок меню. */
 /* ############## */
 
-.menu-title {
-    color: #f3f3ed;
-}
-
-/* Keep the original black artwork legible on every felt. */
-/* Светлая подложка сохраняет читаемость авторского знака на любом сукне. */
 .menu-title h1 {
-    width: min(46vw, clamp(136px, 22dvh, 198px));
-    margin: 0 auto;
-    padding: 10px 14px;
-    border-radius: 12px;
-    background: #fafafa;
+    position: relative;
+    margin: 0;
+    padding-top: 35%;
 }
 
+.menu-title picture { display: block; }
 .menu-title img { display: block; width: 100%; height: auto; }
 
 .menu-title p {
@@ -97,6 +112,7 @@
     font-size: calc(12px * var(--text-scale));
     letter-spacing: .2em;
     text-transform: uppercase;
+    overflow-wrap: anywhere;
 
     opacity: .65;
 }
@@ -203,7 +219,6 @@
 .menu-about:hover { background: color-mix(in srgb, var(--table-text) 15%, transparent); }
 .menu-secondary { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: 46px; }
 .menu-about { min-height: 44px; color: var(--table-text); background: transparent; border: 0; border-radius: 10px; font-size: calc(13px * var(--text-scale)); }
-.menu-emblem, .menu-title { flex-shrink: 0; }
 
 /* ############## */
 /* Menu footer. */
@@ -225,21 +240,10 @@
 .menu-footer a:hover { text-decoration: underline; }
 
 @media (max-height: 460px) {
-    .menu-emblem { width: 130px; height: 85px; }
-    .menu-emblem > :is(.playing-card, .card-back) { width: 53px; }
     .menu-actions .settings-trigger { min-height: 44px; }
-    .menu-title h1 { width: min(46vw, 116px); padding: 6px 10px; }
     .menu-actions { gap: 6px; }
     .menu-button { min-height: 44px; padding-block: 6px; }
     .menu-content { gap: 6px; }
     .menu-about { min-height: 44px; }
     .menu-footer { font-size: calc(11px * var(--text-scale)); }
-}
-
-/* Neutral felt in light mode. */
-/* Нейтральное сукно в светлой теме. */
-
-.main-menu[data-table-theme="light"][data-felt="neutral"]
-:is(.menu-title, .menu-footer) {
-    color: var(--ink);
 }

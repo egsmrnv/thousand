@@ -70,12 +70,19 @@ export function MainMenu({ activeGame, onContinue, onTraining, onNewGame, onHist
                 </label>
             </header>
             <section className="menu-content">
-                <div className="menu-emblem" data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-card-decorations={showCardDecorations} data-card-back-pattern={appearance.showCardBackPattern} aria-hidden="true">
-                    <CardBack/>
-                    {cards.map((card, index) => (<PlayingCard key={index} {...toCardFace(card, general.language)} style={appearance.style}/>))}
-                </div>
                 <header className="menu-title">
-                    <h1><img src={`${import.meta.env.BASE_URL}assets/thousand-logo-primary.svg`} alt="Thousand" width="7264" height="3691"/></h1>
+                    <div className="menu-brand">
+                        <div className="menu-emblem" data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-card-decorations={showCardDecorations} data-card-back-pattern={appearance.showCardBackPattern} aria-hidden="true">
+                            <CardBack/>
+                            {cards.map((card, index) => (<PlayingCard key={index} {...toCardFace(card, general.language)} style={appearance.style}/>))}
+                        </div>
+                        <h1>
+                            <picture>
+                                {appearance.theme === "dark" && (<source srcSet={`${import.meta.env.BASE_URL}assets/thousand-logo-primary-white.svg`}/>)}
+                                <img src={`${import.meta.env.BASE_URL}assets/thousand-logo-primary.svg`} alt="Thousand" width="7264" height="3691"/>
+                            </picture>
+                        </h1>
+                    </div>
                     <p>{t("cardGame")}</p>
                 </header>
 

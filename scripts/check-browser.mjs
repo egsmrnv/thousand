@@ -84,13 +84,14 @@ async function checkFramePlacement(page, stage, shortContent = false) {
 
 async function checkTableComposition(page, width, height, count) {
     const seats = page.locator(".player-seat");
-    assert.equal(await seats.locator(".seat-info .seat-round").count(),count);
+    assert.equal(await seats.locator(".seat-info .seat-round").count(),count === 4 ? 3 : count);
     const dealer = seats.filter({ has: page.locator(".dealer-indicator") });
     assert.equal(await dealer.count(), 1);
     assert.equal(await dealer.getAttribute("data-active"), String(count !== 4));
     assert.match(await dealer.locator(".dealer-indicator").getAttribute("aria-label"), /^(Dealer|Сдающий)$/);
     await checkGameIcon(dealer.locator(".dealer-indicator .icon"), "gameDealer");
-    const scoreSizes = await seats.first().evaluate(seat => [
+    assert.equal(await dealer.locator(".seat-round").count(), count === 4 ? 0 : 1);
+    const scoreSizes = await page.locator(".player-seat[data-active=true]").first().evaluate(seat => [
         parseFloat(getComputedStyle(seat.querySelector(".seat-score")).fontSize),
         parseFloat(getComputedStyle(seat.querySelector(".seat-round")).fontSize)
     ]);
@@ -252,6 +253,12 @@ async function checkPreferences() {
         }
         await option(page,"Синий");
         await selectCategory(page,"Игра");
+        const hint = panel.getByRole("checkbox",{name:"Показывать открытую карту прикупа на торгах"});
+        assert(await hint.isChecked());
+        await press(hint,"Space");
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("thousand.preferences")).preferences.gameplay.showKnownTalon),false);
+        await press(hint,"Space");
+        assert(await hint.isChecked());
         const marriageHighlights = panel.getByRole("checkbox",{name:"Подсвечивать марьяжи"});
         assert(await marriageHighlights.isChecked());
         await press(marriageHighlights,"Space");
@@ -370,7 +377,7 @@ async function checkDocumentMetadata(page, language) {
     const description = ru
         ? "Играйте в Тысячу онлайн с компьютерными соперниками. Настраивайте правила, изучайте стратегии и играйте в классическую карточную игру прямо в браузере."
         : "Play Thousand against computer opponents, customize game rules, explore strategies and enjoy the classic card game in your browser.";
-    const imageAlt = ru ? "Три игральные карты внахлёст" : "Three overlapping playing cards";
+    const imageAlt = ru ? "Фирменный знак Thousand" : "Thousand brand mark";
     const metadata = {
         "meta[name='description']": description,
         "meta[property='og:title']": title,
@@ -395,17 +402,20 @@ async function checkStaticMetadata() {
         await page.goto(base);
         await checkDocumentMetadata(page, "en");
         assert.equal(await page.locator("meta[name='author']").getAttribute("content"), "Egor Smirnov (egsmrnv)");
-        assert.equal(await page.locator("meta[name='theme-color']").getAttribute("content"), "#155f50");
+        assert.equal(await page.locator("meta[name='theme-color']").getAttribute("content"), "#CA1C39");
         assert.equal(await page.locator("meta[property='og:type']").getAttribute("content"), "website");
         assert.equal(await page.locator("meta[property='og:site_name']").getAttribute("content"), "Thousand");
         assert.equal(await page.locator("meta[name='twitter:card']").getAttribute("content"), "summary");
 
         const image = await page.locator("meta[property='og:image']").getAttribute("content");
         const imageUrl = new URL(image, page.url()).href;
-        for (const rel of ["icon", "apple-touch-icon"]) {
-            const href = await page.locator(`link[rel="${rel}"]`).getAttribute("href");
-            assert.equal(new URL(href, page.url()).href, imageUrl);
-        }
+        const favicon = page.locator('link[rel="icon"]');
+        assert.equal(await favicon.getAttribute("type"), "image/svg+xml");
+        const iconUrl = new URL(await favicon.getAttribute("href"), page.url()).href;
+        assert(iconUrl.endsWith("/assets/thousand-brandmark.svg"));
+        assert.match((await page.request.get(iconUrl)).headers()["content-type"], /^image\/svg\+xml/);
+        assert(imageUrl.endsWith("/assets/thousand-brandmark.png"));
+        assert.equal(new URL(await page.locator('link[rel="apple-touch-icon"]').getAttribute("href"), page.url()).href, imageUrl);
         const twitterImage = await page.locator("meta[name='twitter:image']").getAttribute("content");
         assert.equal(new URL(twitterImage, page.url()).href, imageUrl);
         const response = await page.request.get(imageUrl);
@@ -857,14 +867,21 @@ async function openSession({count, width, height, language, touch = false, dange
     const menuEmblem = page.locator(".menu-emblem");
     assert.equal(await menuEmblem.locator(":scope > *").count(),3);
     assert.equal(await menuEmblem.locator(":scope > .card-back:first-child").count(),1);
-    const menuKing = menuEmblem.locator(".playing-card").first();
-    const menuQueen = menuEmblem.locator(".playing-card").last();
-    assert.equal(await menuKing.locator("text").first().textContent(),"K");
-    assert.match(await menuKing.locator("use").first().getAttribute("href"),/-clubs$/);
-    assert.equal(await menuQueen.locator("text").first().textContent(),"Q");
-    assert.match(await menuQueen.locator("use").first().getAttribute("href"),/-heart$/);
-    await checkCardFace(menuKing,false,style);
-    await checkCardFace(menuQueen,false,style);
+    const logo = page.locator('.main-menu h1 img[alt="Thousand"]');
+    assert((await logo.getAttribute("src")).endsWith("assets/thousand-logo-primary.svg"));
+    await logo.evaluate(image => image.decode());
+    const cards = menuEmblem.locator(".playing-card");
+    await checkCardFace(cards.first(),false,style);
+    await checkCardFace(cards.last(),false,style);
+    const pair = await cards.evaluateAll(faces => faces.map(face => ({
+        rank: face.querySelector("text").textContent,
+        suit: face.querySelector("use").getAttribute("href").split("-").at(-1),
+        ink: face.dataset.ink
+    })));
+    if (pair[0].suit === pair[1].suit)
+        assert.deepEqual(pair.map(card => card.rank).sort(), ["K", "Q"]);
+    else
+        assert.deepEqual(pair.map(card => card.ink), ["black", "red"]);
     assert.deepEqual(await page.locator(".menu-language option").allTextContents(),["Русский (Russian)","English (Английский)"]);
     assert(await page.locator(".main-menu").evaluate(menu=>{
         const frame = getComputedStyle(menu,"::after");
@@ -949,6 +966,22 @@ async function openSession({count, width, height, language, touch = false, dange
     assert.equal(await page.locator(".seat-bottom").count(),1);
     assert.equal(await page.locator(".seat-activity .thinking-indicator").count(),0);
     await checkTableComposition(page,width,height,count);
+    if (width <= 700 || (height <= 500 && width > height)) {
+        const boxes = await page.locator(".table-toolbar > button, .table-tools > button").evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().toJSON()));
+        assert.equal(boxes.length,5);
+        assert(boxes.every(box => Math.abs(box.y - boxes[0].y) < 1 && box.width === box.height));
+        const status = await page.locator(".table-status").boundingBox();
+        assert(status.y >= boxes[0].bottom);
+        assert(Math.abs(status.x + status.width / 2 - width / 2) < 2);
+    }
+    const rulesButton = page.locator(".rules-trigger");
+    await press(rulesButton);
+    const guide = page.locator("#table-rules[open]");
+    await guide.waitFor();
+    assert.equal(await guide.locator(".guide-table").getAttribute("data-count"),String(count));
+    await page.keyboard.press("Escape");
+    await guide.waitFor({state:"detached"});
+    assert(await start.isVisible());
     assert.equal(await page.locator(".danger-zone-label").count(),danger && penalties ? 1 : 0);
     await fit(page,"table waiting",width);
     const menu = page.getByRole("button",{name:ru?"В меню":"Menu",exact:true});
@@ -1147,23 +1180,35 @@ async function run(config) {
                 const archived = await page.evaluate(() => JSON.parse(localStorage.getItem("thousand.gameArchive")).games[0]);
                 assert.equal(archived.players.find(player => player.playerId === archived.winnerId).points,exactWinner);
                 assert.equal(archived.rounds.at(-1).scores.find(score => score.playerId === archived.winnerId).total,exactWinner);
-                assert(archived.notices.every(item => item.length === 5));
-                assert(archived.notices.some(item => item[3] === "victory" && item[2] === archived.winnerId));
+                assert(!Object.hasOwn(archived,"notices"));
+                const attempts = await page.locator(".results-screen .history-attempt").count();
+                assert(attempts >= archived.rounds.length);
                 const ownScore = archived.players.find(player => player.playerId === archived.humanPlayerId).points;
                 assert.equal(await page.locator(".results-screen .history-table tfoot [data-human=true]").innerText(), String(ownScore));
                 if (!animationsEnabled) assert.equal(await page.locator("[data-score-counting], [data-score-accent]").count(),0);
                 await confirmKeyboardExit(page,false);
                 assert(await page.locator(".results-screen h1").isVisible());
                 await page.screenshot({path:`${root}/results-${count}.png`});
-                await press(page.getByRole("button",{name:/^(Play again|Играть снова)$/}));
-                assert.equal(await page.locator(".player-seat").count(),count);
-                assert(await page.getByRole("button",{name:/^(Start game|Начать партию)$/}).isVisible());
-                await confirmKeyboardExit(page,true);
-                assert(await page.getByRole("heading",{name:"Thousand",exact:true}).isVisible());
+                if (count === 2) {
+                    await confirmKeyboardExit(page,true);
+                    await press(page.getByRole("button", { name: /^(История игр|Game history)$/ }));
+                    await press(page.locator(".history-entry summary").first());
+                    assert.equal(await page.locator(".history-entry[open] .history-attempt").count(), attempts);
+                    await page.reload();
+                } else {
+                    await press(page.getByRole("button",{name:/^(Play again|Играть снова)$/}));
+                    assert.equal(await page.locator(".player-seat").count(),count);
+                    assert(await page.getByRole("button",{name:/^(Start game|Начать партию)$/}).isVisible());
+                    await confirmKeyboardExit(page,true);
+                }
+                await page.getByRole("heading",{name:"Thousand",exact:true}).waitFor();
                 await press(page.getByRole("button", { name: /^(История игр|Game history)$/ }));
                 await press(page.locator(".history-entry summary").first());
                 const history = page.locator(".history-entry[open] .history-table");
                 await history.waitFor();
+                assert.equal(await history.locator(".history-attempt").count(), 0);
+                const headers = await history.locator("thead [data-human]").evaluateAll(cells => cells.map(cell => getComputedStyle(cell).color));
+                assert.equal(new Set(headers).size,1);
                 assert.equal(await history.locator("tfoot [data-human=true]").innerText(), String(ownScore));
                 assert.equal(await history.locator("thead [data-human=true]").count(), 1);
                 assert.equal(await history.locator("tbody [data-human=true] .history-score").count(), archived.rounds.length);
@@ -1235,7 +1280,7 @@ async function run(config) {
                     assert.equal(pointerEvents, "none");
                     assert.equal(overlayBackground, "rgba(0, 0, 0, 0)");
                     assert.deepEqual(identityOpacity, [1, 1]);
-                    assert(scoreOpacity < 1 && roundOpacity < .85);
+                    assert(scoreOpacity <= .2 && roundOpacity <= .2);
                     assert(!status.includes(ru ? "Лидер торгов" : "Leading bidder"));
                     assert(!status.includes(ru ? "Пас" : "Pass"));
                     if (status === "") {
@@ -1306,7 +1351,7 @@ async function run(config) {
                 if (await decision.locator(".bidding-controls").count()) {
                     const known = decision.locator(".known-talon");
                     assert.match(await known.innerText(), count === 2 ? /В одном из прикупов|In one of the talons/ : /В прикупе|In the talon/);
-                    assert.equal(await known.locator(".suit-label").count(), 1);
+                    await checkCardFace(known.locator(".playing-card"),true,config.style);
                 }
                 const resignation = decision.locator(".resignation-summary");
                 if (await resignation.count()) {

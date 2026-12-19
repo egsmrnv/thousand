@@ -90,6 +90,7 @@ export function App(): ReactElement {
     const [session, setSession] = useState<GameSession | null>(null);
     const [archive, setArchive] = useState(readGameArchive);
     const savedArchive = useRef(archive);
+    const [finishedLog, setFinishedLog] = useState<{ id: string; notices: TableObservation["notices"] } | null>(null);
     const { general: { language }, accessibility: { reducedMotion, textSize } } = preferences;
     const systemReduced = useSyncExternalStore(subscribeToSystemMotion, readSystemMotion);
     const motion = getMotionPolicy(reducedMotion, systemReduced);
@@ -165,6 +166,7 @@ export function App(): ReactElement {
             return;
 
         const entry = createArchiveEntry(session.controller.sessionId, observation, session.controller.getBotId);
+        setFinishedLog({ id: entry.id, notices: observation.notices });
         setArchive(current => current.some(game => game.id === entry.id) ? current : [entry, ...current]);
     }, [session]);
 
@@ -206,6 +208,7 @@ export function App(): ReactElement {
             return;
 
         setSession(createSession({ playerCount: setup.playerCount, rules: { ...setup.rules }, opponents: [...opponents] }, startTraining && !preferences.gameplay.training));
+        setFinishedLog(null);
         setScreen({ kind: "game" });
     }
 
@@ -214,8 +217,11 @@ export function App(): ReactElement {
      * Создаёт новую игровую сессию с прежней конфигурацией.
      */
     function replayGame(): void {
-        if (session !== null)
-            setSession(createSession(session.configuration));
+        if (session === null)
+            return;
+
+        setSession(createSession(session.configuration));
+        setFinishedLog(null);
     }
 
     // ##############
@@ -245,7 +251,7 @@ export function App(): ReactElement {
                 return (<GameScreen seenLessons={session.seenLessons} key={session.controller.sessionId} controller={session.controller} onExit={openMenu} onReplay={replayGame} onFinished={archiveFinishedGame}/>);
 
             case "history":
-                return (<GameHistoryScreen archive={archive} onBack={openMenu}/>);
+                return (<GameHistoryScreen archive={archive} finishedLog={finishedLog} onBack={openMenu}/>);
 
             case "rules":
             case "about":

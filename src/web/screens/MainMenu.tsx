@@ -1,6 +1,9 @@
+import { useState } from "react";
 import type { KeyboardEvent, ReactElement } from "react";
 
-import { PlayingCard, suits } from "../PlayingCard.tsx";
+import { drawMenuCards } from "../game/table-model.ts";
+import { toCardFace } from "../game/card-adapter.ts";
+import { Icon, PlayingCard } from "../PlayingCard.tsx";
 import { KeyHint } from "../components/KeyHint.tsx";
 import { CardBack } from "../components/CardComponents.tsx";
 import { usePreferences } from "../preferences/context.ts";
@@ -33,6 +36,7 @@ type MainMenuProps = {
 
 export function MainMenu({ activeGame, onContinue, onTraining, onNewGame, onHistory, onRules, onAbout }: MainMenuProps): ReactElement {
     const { t } = useTranslation();
+    const [cards] = useState(() => drawMenuCards(() => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32));
     const { preferences, onChange } = usePreferences();
     const { appearance, general, accessibility: { showCardDecorations } } = preferences;
 
@@ -68,11 +72,10 @@ export function MainMenu({ activeGame, onContinue, onTraining, onNewGame, onHist
             <section className="menu-content">
                 <div className="menu-emblem" data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-card-decorations={showCardDecorations} data-card-back-pattern={appearance.showCardBackPattern} aria-hidden="true">
                     <CardBack/>
-                    <PlayingCard rank="K" suit={suits.clubs} style={appearance.style}/>
-                    <PlayingCard rank="Q" suit={suits.heart} style={appearance.style}/>
+                    {cards.map((card, index) => (<PlayingCard key={index} {...toCardFace(card, general.language)} style={appearance.style}/>))}
                 </div>
                 <header className="menu-title">
-                    <h1>Thousand</h1>
+                    <h1><img src={`${import.meta.env.BASE_URL}assets/thousand-logo-primary.svg`} alt="Thousand" width="7264" height="3691"/></h1>
                     <p>{t("cardGame")}</p>
                 </header>
 
@@ -83,9 +86,9 @@ export function MainMenu({ activeGame, onContinue, onTraining, onNewGame, onHist
                     </button>
                     {activeGame !== null && (<button type="button" className="menu-button menu-secondary" onClick={onNewGame}><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>{t("newGame")}</button>)}
                     <button type="button" className="menu-button menu-secondary" onClick={onTraining}><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="m2 9 10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v7"/></svg>{t("startTraining")}</button>
-                    <button type="button" className="menu-button menu-secondary" onClick={onHistory}><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11a9 9 0 1 1 2.6 7.4M3 5v6h6M12 7v5l3 2"/></svg>{t("gameHistory")}</button>
+                    <button type="button" className="menu-button menu-secondary" onClick={onHistory}><Icon name="history"/>{t("gameHistory")}</button>
                     <PreferencesPanel showLabel/>
-                    <button type="button" className="menu-button menu-secondary" onClick={onRules}><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1v14"/></svg>{t("gameRules")}</button>
+                    <button type="button" className="menu-button menu-secondary" onClick={onRules}><Icon name="rules"/>{t("gameRules")}</button>
                     <button type="button" className="menu-about" onClick={onAbout}>{t("aboutGame")}</button>
                 </nav>
             </section>

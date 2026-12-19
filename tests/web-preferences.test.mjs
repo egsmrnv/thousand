@@ -198,3 +198,15 @@ test("Training defaults to off, rejects non-booleans and persists independently"
         assert.deepEqual(readPreferences(storage), preferences);
     }
 });
+
+test("The exposed talon hint defaults to visible and persists both choices", () => {
+    for (const gameplay of [{}, { showKnownTalon: "false" }]) {
+        const storage = makeStorage([[key, JSON.stringify({ version: 2, preferences: { gameplay } })]]);
+        const initial = readPreferences(storage);
+        assert.equal(initial.gameplay.showKnownTalon, true);
+        for (const showKnownTalon of [false, true]) {
+            storePreferences({ ...initial, gameplay: { ...initial.gameplay, showKnownTalon } }, storage);
+            assert.equal(readPreferences(storage).gameplay.showKnownTalon, showKnownTalon);
+        }
+    }
+});

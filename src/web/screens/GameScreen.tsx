@@ -4,6 +4,8 @@ import type { KeyboardEvent, MouseEvent, ReactElement } from "react";
 import { GAME_PHASES, MIN_TALON_POINTS, MARRIAGE_ACE_POINTS, RANKS, getCardId, getCardsPoints, getHandRedealReasons, getMarriagePoints } from "thousand-game";
 import type { Card, CardTransfer, GamePhase } from "thousand-game";
 
+import { Icon } from "../PlayingCard.tsx";
+import { GameRules } from "./GameRules.tsx";
 import { GameTable } from "../GameTable.tsx";
 import { useCardAnimations } from "../animations/useCardAnimations.ts";
 import { useScoreAnimations } from "../animations/score-motion.ts";
@@ -89,12 +91,12 @@ export function GameScreen({ seenLessons, controller, onExit, onReplay, onFinish
     const { language, t } = useTranslation();
 
     const { preferences: { gameplay, accessibility } } = usePreferences();
-    const [historyOpen, setHistoryOpen] = useState(false);
+    const [panel, setPanel] = useState<"history" | "rules" | null>(null);
     const [preferencesOpen, setPreferencesOpen] = useState(false);
     const tableRef = useRef<HTMLElement>(null);
     const notices = useGameNotices(controller.humanPlayerId);
     const [lesson, setLesson] = useState<GamePhase | null>(null);
-    const paused = historyOpen || preferencesOpen || notices.personal !== undefined;
+    const paused = panel !== null || preferencesOpen || notices.personal !== undefined;
     const { captureScores, showScores, cancelScores, revealCutScore } = useScoreAnimations(tableRef, controller.sessionId, paused);
     const { captureEvents, showEffects, cancelEffects, presentation, staticTalon } = useCardAnimations(tableRef, controller.sessionId, controller.humanPlayerId, paused);
     const dealing = presentation === "deal";
@@ -383,16 +385,16 @@ export function GameScreen({ seenLessons, controller, onExit, onReplay, onFinish
 
     const toolbar = (
         <>
-            <button type="button" aria-keyshortcuts={accessibility.enableLetterShortcuts ? "Q" : undefined} onClick={exitGame}>{t("exit")}<KeyHint keyName="Q"/></button>
-            <button type="button" className="round-history-trigger" aria-haspopup="dialog" aria-controls="round-history" onClick={() => setHistoryOpen(true)}>{t("roundHistory")}</button>
+            <button type="button" className="exit-trigger" aria-label={t("exit")} title={t("exit")} aria-keyshortcuts={accessibility.enableLetterShortcuts ? "Q" : undefined} onClick={exitGame}><Icon name="exit"/><span>{t("exit")}<KeyHint keyName="Q"/></span></button>
+            <button type="button" className="round-history-trigger" aria-label={t("roundHistory")} title={t("roundHistory")} aria-haspopup="dialog" aria-controls="round-history" onClick={() => setPanel("history")}><Icon name="history"/><span>{t("roundHistory")}</span></button>
         </>
     );
 
     const tableStatus = (
-        <>
+        <div className="table-status">
             <div className="table-phase">{t("roundNumber", { number: observation.roundNumber })} · {phaseName}</div>
             {handInteraction.dangerZone && (<strong className="danger-zone-label"><span aria-hidden="true">⚠</span> {t("dangerActive")}</strong>)}
-        </>
+        </div>
     );
 
     const automaticStatus = getAutomaticStatus();
@@ -488,11 +490,12 @@ export function GameScreen({ seenLessons, controller, onExit, onReplay, onFinish
         }
     }
 
-    const historyDialog = historyOpen && (
-        <ModalDialog id="round-history" title={t("roundHistory")} className="history-modal" open onDismiss={() => setHistoryOpen(false)} closeLabel={t("closeRoundHistory")} closeShortcut={accessibility.enableLetterShortcuts ? "Q" : undefined}>
+    const historyDialog = panel === "history" && (
+        <ModalDialog id="round-history" title={t("roundHistory")} className="history-modal" open onDismiss={() => setPanel(null)} closeLabel={t("closeRoundHistory")} closeShortcut={accessibility.enableLetterShortcuts ? "Q" : undefined}>
             <CurrentRoundHistory observation={observation} getBotId={game.getBotId}/>
         </ModalDialog>
     );
+    const rulesDialog = panel === "rules" && (<GameRules tableSize={observation.players.length} onBack={() => setPanel(null)}/>);
     const decision = paused || presenting || lesson !== null ? null : getDecision();
     const decisionTip = decisionKind === null ? null : tip(DECISION_TIPS[decisionKind]);
 
@@ -550,5 +553,5 @@ export function GameScreen({ seenLessons, controller, onExit, onReplay, onFinish
         </div>
     );
 
-    return (<GameTable observation={observation} players={players} tableRef={tableRef} handInteraction={handInteraction} dealing={dealing} showTakenTalon={showTakenTalon} actionCardId={actionCardId} canDeclareSelected={canDeclareSelected} onSelectCard={selectCard} onConfirmCard={confirmCard} onKeyDown={handleTableKey} toolbar={toolbar} tableStatus={tableStatus} decision={decision === null ? null : { ...decision, content: <>{errorMessage}{decisionTip}{decision.content}</> }} overlays={<>{historyDialog}{alerts}</>} onPreferencesOpenChange={setPreferencesOpen} playerActivity={playerActivity} activityPaused={paused || lesson !== null || presenting || error !== null} centerStatus={centerStatus} centerActions={centerActions} secondaryActions={secondaryActions} cardActions={cardActions} exchange={exchange} roundResults={roundResults}/>);
+    return (<GameTable observation={observation} players={players} tableRef={tableRef} handInteraction={handInteraction} dealing={dealing} showTakenTalon={showTakenTalon} actionCardId={actionCardId} canDeclareSelected={canDeclareSelected} onSelectCard={selectCard} onConfirmCard={confirmCard} onKeyDown={handleTableKey} onScrollCapture={cancelEffects} toolbar={toolbar} onOpenRules={() => setPanel("rules")} tableStatus={tableStatus} decision={decision === null ? null : { ...decision, content: <>{errorMessage}{decisionTip}{decision.content}</> }} overlays={<>{historyDialog}{rulesDialog}{alerts}</>} onPreferencesOpenChange={setPreferencesOpen} playerActivity={playerActivity} activityPaused={paused || lesson !== null || presenting || error !== null} centerStatus={centerStatus} centerActions={centerActions} secondaryActions={secondaryActions} cardActions={cardActions} exchange={exchange} roundResults={roundResults}/>);
 }

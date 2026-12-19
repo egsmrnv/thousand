@@ -6,6 +6,7 @@ import type { Card, CardTransfer } from "thousand-game";
 import { usePreferences } from "./preferences/context.ts";
 import { PreferencesPanel } from "./preferences/PreferencesPanel.tsx";
 
+import { Icon } from "./PlayingCard.tsx";
 import { PlayerSeat } from "./components/PlayerSeat.tsx";
 import { HiddenHand, PlayerHand } from "./components/CardComponents.tsx";
 import { TableCards } from "./components/TableCards.tsx";
@@ -36,7 +37,9 @@ type GameTableProps = {
     readonly onSelectCard: (card: Card, keepSelected?: boolean) => void;
     readonly onConfirmCard: (declareMarriage: boolean) => void;
     readonly onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
+    readonly onScrollCapture: () => void;
     readonly toolbar: ReactNode;
+    readonly onOpenRules: () => void;
     readonly tableStatus: ReactNode;
     readonly decision: { readonly kind: string; readonly title: string; readonly content: ReactNode } | null;
     readonly overlays: ReactNode;
@@ -64,7 +67,7 @@ type GameTableProps = {
 // Игровой стол.
 // ##############
 
-export function GameTable({ observation, players, tableRef, handInteraction, dealing, showTakenTalon, actionCardId, canDeclareSelected, onSelectCard, onConfirmCard, onKeyDown, toolbar, tableStatus, decision, overlays, onPreferencesOpenChange, playerActivity, activityPaused, centerStatus, centerActions, secondaryActions, cardActions, exchange, roundResults }: GameTableProps): ReactElement {
+export function GameTable({ observation, players, tableRef, handInteraction, dealing, showTakenTalon, actionCardId, canDeclareSelected, onSelectCard, onConfirmCard, onKeyDown, onScrollCapture, toolbar, onOpenRules, tableStatus, decision, overlays, onPreferencesOpenChange, playerActivity, activityPaused, centerStatus, centerActions, secondaryActions, cardActions, exchange, roundResults }: GameTableProps): ReactElement {
     const { t } = useTranslation();
     const { preferences: { appearance, gameplay, accessibility: { cardLayout, showCardDecorations } } } = usePreferences();
     const highlightMarriages = gameplay.highlightMarriages && handInteraction.allowMarriageHighlights;
@@ -78,11 +81,14 @@ export function GameTable({ observation, players, tableRef, handInteraction, dea
     }
 
     return (
-        <main ref={tableRef} className="game-table play-screen" tabIndex={-1} data-table-theme={appearance.theme} data-felt={appearance.felt} aria-label={t("gameTable")} onKeyDown={onKeyDown}>
+        <main ref={tableRef} className="game-table play-screen" tabIndex={-1} data-table-theme={appearance.theme} data-felt={appearance.felt} aria-label={t("gameTable")} onKeyDown={onKeyDown} onScrollCapture={onScrollCapture}>
             <header className="table-toolbar">
                 {toolbar}
                 {tableStatus}
-                <div className="table-tools"><PreferencesPanel showKeyboardButton allowMarriageHighlights={handInteraction.allowMarriageHighlights} onOpenChange={onPreferencesOpenChange}/></div>
+                <div className="table-tools">
+                    <button type="button" className="rules-trigger" aria-label={t("gameRules")} title={t("gameRules")} aria-haspopup="dialog" aria-controls="table-rules" onClick={onOpenRules}><Icon name="rules"/></button>
+                    <PreferencesPanel showKeyboardButton allowMarriageHighlights={handInteraction.allowMarriageHighlights} onOpenChange={onPreferencesOpenChange}/>
+                </div>
             </header>
             {roundResults || (<div className="layout table-layout" data-training={gameplay.training || undefined} data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck} data-player-count={players.length} data-card-decorations={showCardDecorations} data-card-back-pattern={appearance.showCardBackPattern} data-exchanging={exchange !== null} data-activity-paused={activityPaused || undefined}>
                 {players.map(player => {

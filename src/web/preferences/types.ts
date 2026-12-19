@@ -38,6 +38,7 @@ export type UserPreferences = {
     };
     readonly gameplay: {
         readonly training: boolean;
+        readonly showKnownTalon: boolean;
         readonly botSpeed: BotSpeed;
         readonly highlightMarriages: boolean;
         readonly defaultPlayerCount: GameSetup["playerCount"];

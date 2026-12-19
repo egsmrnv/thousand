@@ -12,6 +12,7 @@ import type { MessageKey } from "../i18n.ts";
 import { useTranslation } from "../locale-context.ts";
 import { usePreferences } from "../preferences/context.ts";
 import { ExampleCard, RuleNote } from "./GuideExamples.tsx";
+import { ModalDialog } from "../components/ModalDialog.tsx";
 import { ScreenFrame } from "./ScreenFrame.tsx";
 import { StrategyTips } from "./StrategyTips.tsx";
 import "./guide.css";
@@ -198,10 +199,10 @@ function Marriages(): ReactElement {
 // Правила для выбранного состава стола.
 // ##############
 
-export function GameRules({ onBack }: { readonly onBack: () => void }): ReactElement {
+export function GameRules({ onBack, tableSize }: { readonly tableSize?: number; readonly onBack: () => void }): ReactElement {
     const { t } = useTranslation();
     const { preferences: { appearance, accessibility } } = usePreferences();
-    const [count, setCount] = useState<PlayerCount>(DEFAULT_PLAYER_COUNT);
+    const [count, setCount] = useState<PlayerCount>(tableSize === 2 || tableSize === 3 || tableSize === 4 ? tableSize : DEFAULT_PLAYER_COUNT);
     const [chapterIndex, setChapterIndex] = useState(0);
     const contentRef = useRef<HTMLDivElement>(null);
     const jumpScrollTop = useRef<number | null>(null);
@@ -409,6 +410,14 @@ export function GameRules({ onBack }: { readonly onBack: () => void }): ReactEle
             </div>
         </article>
     );
+
+    if (tableSize !== undefined)
+        return (
+            <ModalDialog id="table-rules" title={t("gameRules")} className="rules-modal" open onDismiss={onBack} closeLabel={t("closeGameRules")} closeShortcut={accessibility.enableLetterShortcuts ? "Q" : undefined}>
+                <div ref={contentRef} className="rules-reading scroll-panel" role="region" aria-label={t("gameRules")} tabIndex={0}>{guide}</div>
+                {chapterNavigation}
+            </ModalDialog>
+        );
 
     return (<ScreenFrame title={t("gameRules")} onBack={onBack} contentRef={contentRef} footerNavigation={chapterNavigation}>{guide}</ScreenFrame>);
 }

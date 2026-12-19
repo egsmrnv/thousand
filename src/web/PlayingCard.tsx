@@ -9,7 +9,13 @@ type SuitStyle = Exclude<CardStyle, "mixed">;
 const GAME_ICON_NAMES = ["gameBidLeader", "gameBidLeader2", "gameContractor", "gameDealer", "gameMarriage"] as const;
 
 type GameIconName = (typeof GAME_ICON_NAMES)[number];
-type IconName = SuitIcon | GameIconName | "cards" | "sun" | "moon" | "plus" | "chevron-down" | "settings" | "x";
+const NAVIGATION_PATHS = {
+    history: "M3 11a9 9 0 1 1 2.6 7.4M3 5v6h6M12 7v5l3 2",
+    rules: "M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1v14",
+    exit: "M14 5H5v14h9M10 12h11m-4-4 4 4-4 4"
+};
+
+type IconName = keyof typeof NAVIGATION_PATHS | SuitIcon | GameIconName | "cards" | "sun" | "moon" | "plus" | "chevron-down" | "settings" | "x";
 
 export interface VisualSuit {
     name: string;
@@ -49,6 +55,9 @@ function suitPath(name: SuitIcon, style: SuitStyle): string {
 }
 
 export function Icon({ name, style = "mixed" }: { name: IconName; style?: CardStyle }): ReactElement {
+    if (name === "history" || name === "rules" || name === "exit")
+        return <svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={NAVIGATION_PATHS[name]}/></svg>;
+
     const gameIcon = isGameIcon(name);
     const suitIcon = isSuitIcon(name);
     const size = suitIcon ? 28 : 24;

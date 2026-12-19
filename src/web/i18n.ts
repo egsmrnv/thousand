@@ -49,7 +49,7 @@ export const MESSAGES = {
         ru: "Играйте в Тысячу онлайн с компьютерными соперниками. Настраивайте правила, изучайте стратегии и играйте в классическую карточную игру прямо в браузере.",
         en: "Play Thousand against computer opponents, customize game rules, explore strategies and enjoy the classic card game in your browser."
     },
-    pageImageAlt: { ru: "Три игральные карты внахлёст", en: "Three overlapping playing cards" },
+    pageImageAlt: { ru: "Фирменный знак Thousand", en: "Thousand brand mark" },
 
     // Menu. / Меню.
 
@@ -113,6 +113,7 @@ export const MESSAGES = {
     noticeBluff: { ru: "−{value} за необоснованную ставку", en: "−{value} for an unjustified bid" },
     noticeBarrel: { ru: "−{value} за слёт с бочки", en: "−{value} for falling off the barrel" },
     noticeSimultaneous: { ru: "−{value} за одновременный выход на бочку", en: "−{value} for simultaneous barrel entry" },
+    archivedScoresNote: { ru: "Счёт после каждой завершённой раздачи.", en: "Scores after each completed round." },
     roundHistoryNote: { ru: "Счёт после каждой завершённой раздачи. Раскройте раскладку, чтобы увидеть ход игры и причины изменения счёта.", en: "Scores after each completed round. Expand a deal to see what happened and why the score changed." },
     currentScore: { ru: "Текущий счёт", en: "Current score" },
     scoreChange: { ru: "Изменение счёта", en: "Score change" },
@@ -132,8 +133,10 @@ export const MESSAGES = {
     settings: { ru: "Настройки", en: "Settings" },
     gameSettings: { ru: "Настройки игры", en: "Game settings" },
     closeSettings: { ru: "Закрыть настройки", en: "Close settings" },
+    closeGameRules: { ru: "Закрыть правила игры", en: "Close game rules" },
     closeRoundHistory: { ru: "Закрыть историю раздач", en: "Close round history" },
     continueAnyway: { ru: "Всё равно продолжить", en: "Continue anyway" },
+    showKnownTalon: { ru: "Показывать открытую карту прикупа на торгах", en: "Show the exposed talon card during bidding" },
     knownTalon: { ru: "В прикупе", en: "In the talon" },
     knownEitherTalon: { ru: "В одном из прикупов", en: "In one of the talons" },
     resignationDecision: { ru: "Роспись заказа", en: "Contract resignation" },

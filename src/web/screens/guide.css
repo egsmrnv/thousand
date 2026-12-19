@@ -163,3 +163,9 @@
     .guide-table { padding-inline: 8px; }
     .guide-table span { padding-inline: 6px; }
 }
+
+/* Rules during a match. / Правила во время партии. */
+.modal-frame.rules-modal { width: min(100%, 840px); height: min(100%, 840px); }
+.rules-modal .modal-surface { display: flex; flex-direction: column; height: 100%; }
+.rules-modal .modal-surface > div { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; flex: 1; gap: 10px; }
+.rules-reading { padding: 4px; }

@@ -148,8 +148,9 @@ button { cursor: pointer; }
     background: var(--track);
 }
 
-.table-phase { flex: 1 1 min(140px, 35%); font-size: calc(clamp(12px, 2.5vw, 15px) * var(--text-scale)); }
-.table-toolbar .danger-zone-label { order: 1; }
+.table-status { display: flex; flex: 1 1 min(140px, 35%); flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.table-phase { font-size: calc(clamp(12px, 2.5vw, 15px) * var(--text-scale)); }
+.table-toolbar > button .icon { display: none; }
 
 .table-tools {
     display: flex;
@@ -158,7 +159,15 @@ button { cursor: pointer; }
 }
 
 .table-tools button { min-width: 44px; }
-.table-tools > button { border-radius: 50%; font-weight: 700; }
+.table-tools > button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; font-weight: 700; }
+
+@media (max-width: 700px), (max-height: 500px) and (orientation: landscape) {
+    .table-toolbar { column-gap: 6px; }
+    .table-toolbar > button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+    .table-toolbar > button .icon { display: block; }
+    .table-toolbar > button > span { display: none; }
+    .table-status { order: 1; flex-basis: 100%; justify-content: center; text-align: center; }
+}
 
 .layout {
     display: grid;
@@ -729,7 +738,7 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 }
 
 .seat-bid-overlay[data-visible="true"] { opacity: 1; visibility: visible; }
-.seat-info:has(> .seat-bid-overlay[data-visible="true"]) :is(.seat-score, .seat-round) { opacity: .36; }
+.seat-info:has(> .seat-bid-overlay[data-visible="true"]) :is(.seat-score, .seat-round) { opacity: .15; }
 .seat-info:has(> .seat-bid-overlay[data-visible="true"]) :is(.seat-avatar, .seat-details > strong, .seat-status) { z-index: 2; }
 :root[data-reduced-motion="game"] .seat-bid-overlay { transition: none; }
 
@@ -1172,13 +1181,27 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 
 .bidding-summary {
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
+    justify-content: center;
+    align-items: stretch;
+    text-align: center;
     padding: 12px;
     background: var(--track);
     border-radius: 10px;
 }
+
+.bidding-summary > div {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    gap: 2px;
+    overflow-wrap: anywhere;
+}
+
+.known-talon { border-inline-start: 1px solid var(--seam); padding-inline-start: 6px; }
+.known-talon .playing-card { width: min(100%, calc(40px * var(--text-scale))); margin-top: 4px; }
 
 .bidding-summary strong {
     font-size: calc(32px * var(--text-scale));
@@ -1197,6 +1220,8 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 .table-notices { padding: 3px 8px; }
 .bidding-controls[data-compact="true"] { gap: 4px; }
 .bidding-controls[data-compact="true"] .bidding-summary { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 3px 8px; padding: 2px 6px; }
+.bidding-controls[data-compact="true"] .bidding-summary > div { flex: 0 1 auto; flex-flow: row wrap; gap: 4px; }
+.bidding-controls[data-compact="true"] .known-talon .playing-card { width: 28px; margin: 0; }
 .bidding-controls[data-compact="true"] .bidding-summary strong { font-size: calc(16px * var(--text-scale)); }
 .table-notices .challenge-result { gap: 2px; padding: 4px 6px; }
 

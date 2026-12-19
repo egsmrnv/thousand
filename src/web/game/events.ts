@@ -51,10 +51,9 @@ export type GameEvent =
     | { readonly kind: "dangerZonePenalty"; readonly dealAttempt: number; readonly playerId: number; readonly points: number }
     | { readonly kind: "dealAttemptStarted"; readonly previousDealAttempt: number; readonly dealAttempt: number };
 
-const CANCELLATION_ALERTS = ["banana", "jacks", "nines", "bluff", "foreignTrump", "followSuit", "mustTrump", "mustBeat"] as const;
-const ALERT_KINDS = [...CANCELLATION_ALERTS, "bolt", "bolts", "barrel", "simultaneous"] as const;
+const ALERT_KINDS = ["banana", "jacks", "nines", "bluff", "foreignTrump", "followSuit", "mustTrump", "mustBeat", "bolt", "bolts", "barrel", "simultaneous"] as const;
 
-export const NOTICE_KINDS = [...ALERT_KINDS, "attempt", "cut", "cutRetry", "dealerChange", "dealt", "handRedeal", "talonRedeal", "opening", "bid", "pass", "challenge", "justified", "talon", "exchange", "contract", "resignation", "marriage", "aceMarriage", "trump", "trick", "remainingTalon", "enteredBarrel", "staysOnBarrel", "scoreReset", "victory"] as const;
+const NOTICE_KINDS = [...ALERT_KINDS, "attempt", "cut", "cutRetry", "dealerChange", "dealt", "handRedeal", "talonRedeal", "opening", "bid", "pass", "challenge", "justified", "talon", "exchange", "contract", "resignation", "marriage", "aceMarriage", "trump", "trick", "remainingTalon", "enteredBarrel", "staysOnBarrel", "scoreReset", "victory"] as const;
 
 export type GameNotice = {
     readonly kind: typeof NOTICE_KINDS[number];
@@ -70,12 +69,6 @@ export function copyNotice({ roundNumber, dealAttempt, playerId, kind, value }: 
 
 export function isAlert(item: GameNotice): boolean {
     return ALERT_KINDS.some(kind => kind === item.kind);
-}
-
-// (!) A v2 archive may end a round's log with a cancellation and no record of the next deal.
-// (!) В архиве v2 последней записью раздачи могла быть отмена без записи о следующей сдаче.
-export function isCancellationAlert(item: GameNotice): boolean {
-    return CANCELLATION_ALERTS.some(kind => kind === item.kind);
 }
 
 export function isPersonalNotice(item: GameNotice, playerId: number): boolean {

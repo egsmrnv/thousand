@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isCancellationAlert } from "../src/web/game/events.ts";
 import { groupHistory, getHistoryRounds, readGameArchive, storeGameArchive } from "../src/web/game/archive.ts";
 
 function withStorage(storage, run) {
@@ -24,7 +23,6 @@ const entry = {
         { playerId: 0, name: { ru: "Вы", en: "You" }, symbol: "●", points: 1000 },
         { playerId: 1, name: { ru: "Овен", en: "Aries" }, symbol: "♈", points: 350 }
     ],
-    notices: [],
     rounds: []
 };
 
@@ -37,24 +35,24 @@ test("Archive stores and restores public game results", () => {
     });
 });
 
-test("Archive migrates old games and validates compact notice records", () => {
-    const { notices, ...legacy } = entry;
-    let data = JSON.stringify({ version: 1, games: [legacy] });
-    withStorage({ getItem: () => data, setItem: (_, value) => { data = value; } }, () => {
-        assert.deepEqual(readGameArchive(), [entry]);
-        const notice = { kind: "banana", playerId: 0, value: 2, roundNumber: 1, dealAttempt: 3 };
-        const game = { ...entry, id: "current", notices: [notice] };
-        storeGameArchive([{ ...game, notices: [{ ...notice, hand: ["private"] }] }]);
-        const saved = JSON.parse(data);
-        assert.equal(saved.version, 3);
-        assert.deepEqual(saved.games[1].notices, [[1, 3, 0, "banana", 2]]);
-        assert.deepEqual(readGameArchive(), [entry, game]);
-        for (const invalid of [[1, 3, 9, "bolt", 1], [1, 3, 0, "unknown", 1], [1, 3, 0, "banana", -1], [1, 3, 0, "bolt", 4], [1, 3, 0, "bolt", 1, {}]]) {
-            saved.games[1].notices = [invalid];
-            data = JSON.stringify(saved);
-            assert.deepEqual(readGameArchive(), [entry]);
-        }
-    });
+test("Archive restores legacy scores without loading or rewriting detailed logs", () => {
+    const { humanPlayerId, ...legacy } = entry;
+    for (const version of [1, 2, 3]) {
+        const game = version === 1 ? legacy : { ...legacy, notices: [[1, 1, 0, "banana", 2], ["unknown"]] };
+        if (version === 3)
+            game.humanPlayerId = 1;
+        const expected = { ...entry, humanPlayerId: version === 3 ? 1 : humanPlayerId };
+        const raw = JSON.stringify({ version, games: [game] });
+        let data = raw;
+        withStorage({ getItem: () => data, setItem: (_, value) => { data = value; } }, () => {
+            assert.deepEqual(readGameArchive(), [expected]);
+            assert.equal(data, raw);
+            const next = { ...entry, id: "next", finishedAt: entry.finishedAt + 1 };
+            storeGameArchive([{ ...next, notices: [{ kind: "victory" }], hand: ["private"] }]);
+            assert.deepEqual(JSON.parse(data), { version: 4, games: [next, expected] });
+            assert.deepEqual(readGameArchive(), [next, expected]);
+        });
+    }
 });
 
 test("Archive ignores invalid or incompatible stored records", () => {
@@ -94,11 +92,12 @@ test("Archive projects public fields and ignores inconsistent player and round r
     const withExtra = { ...expected, extra: "discard", players: entry.players.map(player => ({ ...player, extra: "discard" })), rounds: [{ ...round, scores: round.scores.map(score => ({ ...score, extra: "discard" })) }] };
     const badPlayers = { ...expected, id: "bad-players", players: [entry.players[0], entry.players[0]] };
     const badRound = { ...expected, id: "bad-round", rounds: [{ ...round, contractorId: 2 }] };
-    let data = JSON.stringify({ version: 1, games: [withExtra, badPlayers, badRound] });
+    const invalidValues = [{ number: 0 }, { number: -1 }, { amount: 0 }, { amount: -100 }].map((fields, index) => ({ ...expected, id: "invalid-" + index, rounds: [{ ...round, ...fields }] }));
+    let data = JSON.stringify({ version: 1, games: [withExtra, badPlayers, badRound, ...invalidValues] });
     withStorage({ getItem: () => data, setItem: (_, value) => { data = value; } }, () => {
         assert.deepEqual(readGameArchive(), [expected]);
         const badName = { ...entry, id: "bad-name", players: entry.players.map(player => ({ ...player, name: { ...player.name, ru: { hand: [] } } })) };
-        storeGameArchive([withExtra, badPlayers, badRound, badName]);
+        storeGameArchive([withExtra, badPlayers, badRound, badName, ...invalidValues]);
         assert.deepEqual(JSON.parse(data).games, [expected]);
     });
 });
@@ -115,23 +114,12 @@ test("Round history uses the engine result instead of recalculating points", () 
     assert.deepEqual(rounds, [{ number: 3, contractorId: 1, amount: 120, outcome: "failed", scores: [{ playerId: 0, total: 145, delta: 45 }, { playerId: 1, total: 80, delta: -120 }] }]);
 });
 
-test("Archive v2 keeps old alerts and v3 stores the local seat separately from the winner", () => {
-    const { humanPlayerId, ...legacy } = entry;
-    let data = JSON.stringify({ version: 2, games: [{ ...legacy, notices: [[1, 1, 0, "banana", 2], [2, 3, 0, "bolt", 1]] }] });
+test("Archive validates the local seat independently of the winner", () => {
+    let data = null;
     withStorage({ getItem: () => data, setItem: (_, value) => { data = value; } }, () => {
-        const [old] = readGameArchive();
-        assert.equal(old.humanPlayerId, 0);
-        assert.equal(old.notices[0].kind, "banana");
-        assert.equal(old.notices[1].kind, "bolt");
-        const groups = groupHistory(old.rounds, old.notices);
-        assert.equal(groups[0].attempts[0].some(isCancellationAlert), true);
-        assert.equal(groups[1].attempts[0].some(isCancellationAlert), false);
-        const current = { ...entry, id: "v3", humanPlayerId: 1, notices: [
-            { roundNumber: 1, dealAttempt: 1, playerId: 1, kind: "pass", value: 0 },
-            { roundNumber: 1, dealAttempt: 2, playerId: 0, kind: "trick", value: 0 }
-        ] };
-        storeGameArchive([current, { ...current, id: "wrong-seat", humanPlayerId: 5 }, { ...current, id: "reversed", notices: [...current.notices].reverse() }]);
-        assert.deepEqual(readGameArchive(), [old, current]);
+        const current = { ...entry, humanPlayerId: 1 };
+        storeGameArchive([current, { ...entry, id: "wrong-seat", humanPlayerId: 5 }]);
+        assert.deepEqual(readGameArchive(), [current]);
     });
 });
 

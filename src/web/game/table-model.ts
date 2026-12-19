@@ -1,7 +1,8 @@
 import type { TableObservation } from "./types.ts";
 import { getBotProfile } from "../../bots/index.ts";
 import type { BotId, PublicPlayerState } from "../../bots/index.ts";
-import { GAME_PHASES, getCardId } from "thousand-game";
+import type { Card } from "thousand-game";
+import { GAME_PHASES, RANKS, SUITS, getCardId, findMarriages } from "thousand-game";
 
 import { DEFAULT_LANGUAGE, translate } from "../i18n.ts";
 import type { Language } from "../i18n.ts";
@@ -122,4 +123,33 @@ export function getTableDecision(observation: TableObservation): "review" | "bid
         return "contract";
 
     return phase === GAME_PHASES.PLAYING && observation.resignationPlayerId === playerId ? "resignation" : null;
+}
+
+// ##############
+// Main menu cards.
+// Карты главного меню.
+// ##############
+
+/** Draw without replacement for the marriage chance, otherwise show contrasting suits.
+ * Для шанса марьяжа тянем без возвращения, иначе показываем карты разных цветов.
+ */
+export function drawMenuCards(random: () => number): readonly [Card, Card] {
+    const ranks = Object.values(RANKS);
+    const suits = Object.values(SUITS);
+    const size = ranks.length * suits.length;
+    const first = Math.floor(random() * size);
+    const second = Math.floor(random() * (size - 1));
+
+    function card(index: number): Card {
+        return { suit: suits[Math.floor(index / ranks.length)], rank: ranks[index % ranks.length] };
+    }
+
+    const pair: [Card, Card] = [card(first), card(second >= first ? second + 1 : second)];
+    if (findMarriages(pair).length > 0)
+        return pair;
+
+    return [
+        { suit: random() < .5 ? SUITS.SPADES : SUITS.CLUBS, rank: ranks[Math.floor(random() * ranks.length)] },
+        { suit: random() < .5 ? SUITS.HEARTS : SUITS.DIAMONDS, rank: ranks[Math.floor(random() * ranks.length)] }
+    ];
 }

@@ -5,7 +5,9 @@ import {
     createGameController
 } from "../src/web/game/controller.ts";
 
+import { RANKS, SUITS } from "thousand-game";
 import {
+    drawMenuCards,
     getTablePlayers
 } from "../src/web/game/table-model.ts";
 
@@ -255,4 +257,24 @@ test("Table pile counts are independent snapshots", () => {
         controller.getObservation().talonCounts,
         [3, 0]
     );
+});
+test("Menu cards keep all eight ordered marriages and otherwise contrast black and red", () => {
+    const marriages = [];
+    for (let i = 0; i < 24; i++) {
+        for (let j = 0; j < 23; j++) {
+            const draws = [(i + .5) / 24, (j + .5) / 23, 0, .02, .9, .99];
+            const [first, second] = drawMenuCards(() => draws.shift());
+            if (first.suit === second.suit) {
+                assert.deepEqual(new Set([first.rank, second.rank]), new Set([RANKS.KING, RANKS.QUEEN]));
+                marriages.push(first.suit);
+            } else {
+                assert.equal(first.suit, SUITS.SPADES);
+                assert.equal(second.suit, SUITS.DIAMONDS);
+                assert.notEqual(first.rank, second.rank);
+            }
+        }
+    }
+    assert.equal(marriages.length, 8);
+    for (const suit of Object.values(SUITS))
+        assert.equal(marriages.filter(value => value === suit).length, 2);
 });

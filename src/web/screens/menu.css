@@ -79,13 +79,17 @@
     color: #f3f3ed;
 }
 
+/* Keep the original black artwork legible on every felt. */
+/* Светлая подложка сохраняет читаемость авторского знака на любом сукне. */
 .menu-title h1 {
-    margin: 0;
-
-    font-size: calc(clamp(36px, 9vw, 64px) * var(--text-scale));
-    font-weight: 500;
-    letter-spacing: .035em;
+    width: min(46vw, clamp(136px, 22dvh, 198px));
+    margin: 0 auto;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: #fafafa;
 }
+
+.menu-title img { display: block; width: 100%; height: auto; }
 
 .menu-title p {
     margin: 4px 0 0;
@@ -224,7 +228,7 @@
     .menu-emblem { width: 130px; height: 85px; }
     .menu-emblem > :is(.playing-card, .card-back) { width: 53px; }
     .menu-actions .settings-trigger { min-height: 44px; }
-    .menu-title h1 { font-size: calc(36px * var(--text-scale)); }
+    .menu-title h1 { width: min(46vw, 116px); padding: 6px 10px; }
     .menu-actions { gap: 6px; }
     .menu-button { min-height: 44px; padding-block: 6px; }
     .menu-content { gap: 6px; }

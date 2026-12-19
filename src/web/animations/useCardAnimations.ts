@@ -81,22 +81,19 @@ export function useCardAnimations(tableRef: RefObject<HTMLElement | null>, sessi
     }, [endPresentation]);
 
     useLayoutEffect(() => {
-        const table = tableRef.current;
         const viewport = window.visualViewport;
         window.addEventListener("resize", cancelEffects);
         viewport?.addEventListener("resize", cancelEffects);
         viewport?.addEventListener("scroll", cancelEffects);
-        table?.addEventListener("scroll", cancelEffects, { capture: true, passive: true });
         document.addEventListener("visibilitychange", cancelEffects);
         return () => {
             window.removeEventListener("resize", cancelEffects);
             viewport?.removeEventListener("resize", cancelEffects);
             viewport?.removeEventListener("scroll", cancelEffects);
-            table?.removeEventListener("scroll", cancelEffects, true);
             document.removeEventListener("visibilitychange", cancelEffects);
             cancelEffects();
         };
-    }, [tableRef, cancelEffects]);
+    }, [cancelEffects]);
 
     useLayoutEffect(() => cancelEffects, [sessionId, paused, appearance, accessibility, botSpeed, language, gameAnimations, cancelEffects]);
 

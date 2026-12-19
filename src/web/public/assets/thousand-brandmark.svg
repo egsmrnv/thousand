@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Main_-_Outlined" data-name="Main - Outlined" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32.23 32.23">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: none;
+        stroke: #202020;
+        stroke-miterlimit: 10;
+        stroke-width: 2.25px;
+      }
+
+      .cls-2 {
+        fill: #ca1c39;
+      }
+    </style>
+  </defs>
+  <path id="Right-Card" class="cls-1" d="M24.94,9.73l.34.19,4.74,2.74c.48.27.64.88.37,1.36l-5.11,8.84"/>
+  <path id="T" class="cls-2" d="M22.07,6.55h-11.89c-.73,0-1.33.59-1.33,1.32v16.5c0,.73.6,1.32,1.33,1.32h11.89c.73,0,1.32-.59,1.32-1.32V7.87c0-.73-.59-1.32-1.32-1.32ZM20.62,13.05h-3.3v8.52h-2.39v-8.52h-3.31v-2.07h9v2.07Z"/>
+  <path id="Left-Card" class="cls-1" d="M7.29,9.73l-.34.19-4.74,2.74c-.48.27-.64.88-.37,1.36l5.11,8.84"/>
+</svg>

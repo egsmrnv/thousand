@@ -5,7 +5,7 @@ import type { ArchiveEntry, HistoryPlayer, HistoryRound } from "../game/archive.
 import { getHistoryPlayers, getHistoryRounds, groupHistory } from "../game/archive.ts";
 import { useTranslation } from "../locale-context.ts";
 import { ScreenFrame } from "./ScreenFrame.tsx";
-import { isAlert, isCancellationAlert } from "../game/events.ts";
+import { isAlert } from "../game/events.ts";
 import type { GameNotice } from "../game/events.ts";
 import { NoticeLine } from "../components/GameNotices.tsx";
 import "./results.css";
@@ -54,7 +54,7 @@ function RoundHistoryTable({ players, rounds, notices, humanPlayerId, finished =
 
     return (
         <section className="results-section">
-            <p className="history-note">{t("roundHistoryNote")}</p>
+            <p className="history-note">{t(notices.length ? "roundHistoryNote" : "archivedScoresNote")}</p>
             <div className="results-table-scroll" tabIndex={0} role="region" aria-label={t("roundHistory")}>
                 <table className="results-table history-table">
                     <thead><tr><th scope="col">№</th><th scope="col">{t("contract")}</th><th scope="col">{t("result")}</th>{players.map(player => (<th key={player.playerId} scope="col" data-human={player.playerId === humanPlayerId}>{player.name[language]}</th>))}</tr></thead>
@@ -77,7 +77,7 @@ function RoundHistoryTable({ players, rounds, notices, humanPlayerId, finished =
                                         </>
                                     )}
                                 </tr>
-                                {attempts.map((items, index) => (<AttemptRow key={items[0].dealAttempt} items={items} players={players} cancelled={index < attempts.length - 1 || items.some(isCancellationAlert)}/>))}
+                                {attempts.map((items, index) => (<AttemptRow key={items[0].dealAttempt} items={items} players={players} cancelled={index < attempts.length - 1}/>))}
                             </tbody>
                         );
                     })}
@@ -97,7 +97,7 @@ export function CurrentRoundHistory({ observation, getBotId, finished = false }:
 // Архив завершённых партий.
 // ##############
 
-function ArchivedGame({ game, dateFormat }: { readonly game: ArchiveEntry; readonly dateFormat: Intl.DateTimeFormat }): ReactElement {
+function ArchivedGame({ game, dateFormat, notices }: { readonly game: ArchiveEntry; readonly notices: readonly GameNotice[]; readonly dateFormat: Intl.DateTimeFormat }): ReactElement {
     const { language, t } = useTranslation();
     const [expanded, setExpanded] = useState(false);
     const winner = game.players.find(player => player.playerId === game.winnerId);
@@ -110,20 +110,20 @@ function ArchivedGame({ game, dateFormat }: { readonly game: ArchiveEntry; reado
                     <div className="results-standings">
                         {game.players.map(player => (<article className="standing-player" key={player.playerId} data-winner={player.playerId === game.winnerId}><span aria-hidden="true">{player.symbol}</span><div className="standing-name">{player.name[language]}</div><strong>{player.points}</strong></article>))}
                     </div>
-                    <RoundHistoryTable players={game.players} rounds={game.rounds} notices={game.notices} humanPlayerId={game.humanPlayerId} finished/>
+                    <RoundHistoryTable players={game.players} rounds={game.rounds} notices={notices} humanPlayerId={game.humanPlayerId} finished/>
                 </>
             )}
         </details>
     );
 }
 
-export function GameHistoryScreen({ archive, onBack }: { readonly archive: readonly ArchiveEntry[]; readonly onBack: () => void }): ReactElement {
+export function GameHistoryScreen({ archive, finishedLog, onBack }: { readonly archive: readonly ArchiveEntry[]; readonly finishedLog: { readonly id: string; readonly notices: readonly GameNotice[] } | null; readonly onBack: () => void }): ReactElement {
     const { language, t } = useTranslation();
     const dateFormat = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" });
 
     return (
         <ScreenFrame title={t("gameHistory")} onBack={onBack}>
-            {archive.length === 0 ? (<p>{t("emptyGameHistory")}</p>) : archive.map(game => (<ArchivedGame key={game.id} game={game} dateFormat={dateFormat}/>))}
+            {archive.length === 0 ? (<p>{t("emptyGameHistory")}</p>) : archive.map(game => (<ArchivedGame key={game.id} game={game} dateFormat={dateFormat} notices={finishedLog?.id === game.id ? finishedLog.notices : []}/>))}
         </ScreenFrame>
     );
 }

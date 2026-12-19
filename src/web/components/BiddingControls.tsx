@@ -5,7 +5,7 @@ import { GAME_PHASES, getMaxBid } from "thousand-game";
 import type { TableObservation } from "../game/types.ts";
 import type { TablePlayer } from "../game/table-model.ts";
 
-import { SuitLabel } from "./TrickControls.tsx";
+import { PlayingCard } from "../PlayingCard.tsx";
 import { toCardFace } from "../game/card-adapter.ts";
 import { usePreferences } from "../preferences/context.ts";
 import { useTranslation } from "../locale-context.ts";
@@ -32,7 +32,7 @@ type BiddingControlsProps = {
 
 export function BiddingControls({ observation, players, decision, onRaise, onPass, onChallenge }: BiddingControlsProps): ReactElement | null {
     const { t, language } = useTranslation();
-    const { preferences: { appearance } } = usePreferences();
+    const { preferences: { appearance, gameplay } } = usePreferences();
     const { revealedCard } = observation.cutting;
     const { bidding, actions, lastChallenge } = observation;
 
@@ -59,10 +59,17 @@ export function BiddingControls({ observation, players, decision, onRaise, onPas
             {isBidding && (
                 <>
                     <div className="bidding-summary">
-                        <small>{t("currentBid")}</small>
-                        <strong>{bidding.currentBid}</strong>
-                        {renderPlayer(bidding.highestBidderId)}
-                        {revealedCard !== null && (<small className="known-talon">{t(observation.players.length === 2 ? "knownEitherTalon" : "knownTalon")} · {toCardFace(revealedCard, language).rank} <SuitLabel suit={revealedCard.suit} style={appearance.style}/></small>)}
+                        <div className="current-bid">
+                            <small>{t("currentBid")}</small>
+                            <strong>{bidding.currentBid}</strong>
+                            {renderPlayer(bidding.highestBidderId)}
+                        </div>
+                        {gameplay.showKnownTalon && revealedCard !== null && (
+                            <div className="known-talon" data-theme={appearance.deck === "auto" ? appearance.theme : appearance.deck}>
+                                <small>{t(observation.players.length === 2 ? "knownEitherTalon" : "knownTalon")}</small>
+                                <PlayingCard {...toCardFace(revealedCard, language)} style={appearance.style} compact/>
+                            </div>
+                        )}
                     </div>
                     {decision === "challenge" && (
                         <div className="bidding-actions">

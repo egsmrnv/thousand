@@ -69,24 +69,26 @@ export function PlayerSeat({ player, activity, awaitingCard, onReceiveCard, onUn
                             <span className="seat-score"><ScoreValue points={player.totalPoints}/></span>
                         </div>
                     </div>
-                    <div className="seat-round">
-                        {progress === null ? (<span>{t("seatRoundPoints")}: <ScoreValue points={player.roundPoints} round/></span>) : (
-                            <>
-                                <div className="seat-contract" data-reached={progress.remaining === 0}>
-                                    <div className="contract-count">
-                                        <span>{t("contract")}</span>
-                                        <strong><ScoreValue points={player.roundPoints} round/> / {progress.amount}</strong>
+                    {player.isActive && (
+                        <div className="seat-round">
+                            {progress === null ? (<span>{t("seatRoundPoints")}: <ScoreValue points={player.roundPoints} round/></span>) : (
+                                <>
+                                    <div className="seat-contract" data-reached={progress.remaining === 0}>
+                                        <div className="contract-count">
+                                            <span>{t("contract")}</span>
+                                            <strong><ScoreValue points={player.roundPoints} round/> / {progress.amount}</strong>
+                                        </div>
+                                        <div className="contract-meter">
+                                            <progress max={progress.amount} value={Math.min(player.roundPoints, progress.amount)} aria-label={t("contractProgress")} aria-valuetext={t("contractPoints", { points: player.roundPoints, amount: progress.amount })}/>
+                                            <span className="contract-fill" aria-hidden="true"/>
+                                        </div>
                                     </div>
-                                    <div className="contract-meter">
-                                        <progress max={progress.amount} value={Math.min(player.roundPoints, progress.amount)} aria-label={t("contractProgress")} aria-valuetext={t("contractPoints", { points: player.roundPoints, amount: progress.amount })}/>
-                                        <span className="contract-fill" aria-hidden="true"/>
-                                    </div>
-                                </div>
-                                <span className="contract-status"><span className="contract-actual">{getContractStatus(language, progress.remaining)}</span><span className="contract-preview" aria-hidden="true"/></span>
-                            </>
-                        )}
-                        <span>{t("tricks")}: {player.tricksWon}</span>
-                    </div>
+                                    <span className="contract-status"><span className="contract-actual">{getContractStatus(language, progress.remaining)}</span><span className="contract-preview" aria-hidden="true"/></span>
+                                </>
+                            )}
+                            <span>{t("tricks")}: {player.tricksWon}</span>
+                        </div>
+                    )}
                     <div className="seat-status">
                         {!player.isActive && (<span>{t("inactivePlayer")}</span>)}
                         {player.isWinner && (<span>{t("winner")}</span>)}

@@ -18,11 +18,8 @@
 .history-entry summary > strong { display: block; margin-block: 4px; }
 .history-entry .results-section { margin-top: 16px; }
 
-/* Personal column and chronological deal entries. / Свой столбец и события раскладок. */
-.history-table { --own-score: color-mix(in srgb, var(--accent) 72%, var(--ink)); }
-.history-table :is(thead, tfoot) [data-human="true"] { color: var(--own-score); font-weight: 700; }
+/* Chronological deal entries. / События раскладок. */
 .history-table .history-score, .history-table tfoot td { font-family: Outfit, system-ui, sans-serif; }
-.history-table [data-human="true"] .history-score { font-weight: 800; }
 .history-table tbody + tbody { border-top: 1px solid var(--seam); }
 .history-table .history-attempt > td { padding-block: 0 6px; white-space: normal; font-weight: 500; }
 .history-table .attempt-content {

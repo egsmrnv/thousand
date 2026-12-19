@@ -18,7 +18,7 @@ export function InformationScreen({ kind, onBack }: { readonly kind: "rules" | "
     return (
         <ScreenFrame title={t("aboutGame")} onBack={onBack}>
             <section className="results-section">
-                <h2>Thousand · v0.5.1-dev.2</h2>
+                <h2>Thousand · v0.5.1-dev.3</h2>
                 <p>{t("aboutDescription")}</p>
                 <a href="https://egsmrnv.com" target="_blank" rel="noopener noreferrer">egsmrnv.com</a>
                 <a href="https://github.com/egsmrnv/thousand" target="_blank" rel="noopener noreferrer">GitHub</a>

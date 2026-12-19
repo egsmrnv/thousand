@@ -100,7 +100,7 @@ export function MainMenu({ activeGame, onContinue, onTraining, onNewGame, onHist
                 </nav>
             </section>
             <footer className="menu-footer">
-                <span>v0.5.1-dev.2 · Browser Edition</span>
+                <span>v0.5.1-dev.3 · Browser Edition</span>
                 <a href="https://egsmrnv.com" target="_blank" rel="noopener noreferrer">egsmrnv.com</a>
             </footer>
         </main>

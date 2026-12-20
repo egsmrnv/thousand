@@ -90,6 +90,8 @@ async function checkTableComposition(page, width, height, count) {
     assert.equal(await dealer.getAttribute("data-active"), String(count !== 4));
     assert.match(await dealer.locator(".dealer-indicator").getAttribute("aria-label"), /^(Dealer|Сдающий)$/);
     await checkGameIcon(dealer.locator(".dealer-indicator .icon"), "gameDealer");
+    assert.equal(await dealer.locator(".seat-info").evaluate(info => getComputedStyle(info).borderTopStyle), "dotted");
+    assert.equal(await seats.locator('.seat-info:not(:has(.dealer-indicator))').evaluateAll(cards => cards.every(card => getComputedStyle(card).borderTopStyle === "solid")), true);
     assert.equal(await dealer.locator(".seat-round").count(), count === 4 ? 0 : 1);
     const scoreSizes = await page.locator(".player-seat[data-active=true]").first().evaluate(seat => [
         parseFloat(getComputedStyle(seat.querySelector(".seat-score")).fontSize),
@@ -757,11 +759,16 @@ async function checkTrainingAndRedeal() {
         assert.match(await attempts.first().innerText(), /раскладка №1/i);
         assert.equal(await attempts.first().locator(".notice-line:visible").count(), 1);
         assert.match(await attempts.first().innerText(), /Осталось 2/);
+        const ownAlert = attempts.first().locator('.notice-line[data-own-alert="true"]');
+        assert.equal(await ownAlert.count(), 1);
+        assert.equal(await ownAlert.locator("strong").textContent(), "Вы");
+        assert.notEqual(await ownAlert.evaluate(line => getComputedStyle(line).backgroundColor), "rgba(0, 0, 0, 0)");
         assert.match(await attempts.last().innerText(), /раскладка №2/i);
         const toggle = attempts.first().getByRole("button");
         await toggle.tap();
         assert.equal(await toggle.getAttribute("aria-expanded"), "true");
         assert.match(await attempts.first().innerText(), /Пересдача по руке/);
+        assert.equal(await ownAlert.count(), 1);
         await toggle.press("Enter");
         assert.equal(await toggle.getAttribute("aria-expanded"), "false");
         await fit(page, "training and cancelled deal", 360);
@@ -1441,7 +1448,9 @@ async function run(config) {
                         el.append(probe);
                         const color = getComputedStyle(probe).color;
                         probe.remove();
-                        return getComputedStyle(el).borderTopColor === color;
+                        const style = getComputedStyle(el);
+                        const expectedStyle = el.dataset.human === "true" && el.dataset.dealer === "true" ? "dotted" : "solid";
+                        return style.borderTopColor === color && style.borderTopStyle === expectedStyle;
                     }));
                 }
                 const boltResults = await page.locator(".round-controls .player-result").evaluateAll(results => results.map(result => ({

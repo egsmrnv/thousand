@@ -24,7 +24,7 @@ type RoundHistoryTableProps = {
     readonly finished?: boolean;
 };
 
-function AttemptRow({ items, players, cancelled }: { readonly items: readonly GameNotice[]; readonly players: readonly HistoryPlayer[]; readonly cancelled: boolean }): ReactElement {
+function AttemptRow({ items, players, cancelled, humanPlayerId }: { readonly items: readonly GameNotice[]; readonly players: readonly HistoryPlayer[]; readonly cancelled: boolean; readonly humanPlayerId: number }): ReactElement {
     const { language, t } = useTranslation();
     const [expanded, setExpanded] = useState(false);
     const first = items[0];
@@ -38,7 +38,7 @@ function AttemptRow({ items, players, cancelled }: { readonly items: readonly Ga
                         <span aria-hidden="true">{expanded ? "▾" : "▸"}</span>
                         {t("noticeAttempt", { attempt: first.dealAttempt })} · {cancelled && <>{t("historyCancelled")} · </>}{t("historyEvents", { count: items.length })}
                     </button>
-                    {visible.map((item, index) => (<NoticeLine key={index} item={item} name={players.find(player => player.playerId === item.playerId)?.name[language] ?? ""}/>))}
+                    {visible.map((item, index) => (<NoticeLine key={index} item={item} name={players.find(player => player.playerId === item.playerId)?.name[language] ?? ""} ownAlert={item.playerId === humanPlayerId && isAlert(item)}/>))}
                 </div>
             </td>
         </tr>
@@ -77,7 +77,7 @@ function RoundHistoryTable({ players, rounds, notices, humanPlayerId, finished =
                                         </>
                                     )}
                                 </tr>
-                                {attempts.map((items, index) => (<AttemptRow key={items[0].dealAttempt} items={items} players={players} cancelled={index < attempts.length - 1}/>))}
+                                {attempts.map((items, index) => (<AttemptRow key={items[0].dealAttempt} items={items} players={players} cancelled={index < attempts.length - 1} humanPlayerId={humanPlayerId}/>))}
                             </tbody>
                         );
                     })}

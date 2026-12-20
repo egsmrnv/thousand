@@ -68,12 +68,12 @@ function noticeIcon(kind: GameNotice["kind"]): ReactElement | string {
     }
 }
 
-export function NoticeLine({ item, name }: { readonly item: GameNotice; readonly name: string }): ReactElement {
+export function NoticeLine({ item, name, ownAlert = false }: { readonly item: GameNotice; readonly name: string; readonly ownAlert?: boolean }): ReactElement {
     const { language, t } = useTranslation();
     const suit = item.kind === "trump" ? Object.values(SUITS).find(value => value === item.value) : undefined;
     const text = t(MESSAGES[item.kind], { value: item.value, limit: BOLT_PENALTY_LIMIT, suit: suit === undefined ? "" : toVisualSuit(suit, language).name });
 
-    return (<span className="notice-line"><span aria-hidden="true">{noticeIcon(item.kind)}</span><span><strong>{name}</strong> · {text}</span></span>);
+    return (<span className="notice-line" data-own-alert={ownAlert || undefined}><span aria-hidden="true">{noticeIcon(item.kind)}</span><span><strong>{name}</strong> · {text}</span></span>);
 }
 
 // (!) A fresh batch can require attention. Reading the history never replays it.

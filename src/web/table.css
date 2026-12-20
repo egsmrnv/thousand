@@ -919,6 +919,7 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 .player-seat[data-winner="true"] .seat-info {
     border-color: var(--gold);
 }
+.player-seat .seat-info:has(.dealer-indicator) { border-style: dotted; }
 
 /* Hidden hands inside player seats. */
 /* Закрытые руки внутри мест игроков. */
@@ -1631,7 +1632,7 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
 .barrel-status:is([data-barrel="enteredBarrel"], [data-barrel="staysOnBarrel"], [data-barrel="gameWinner"]) { background: color-mix(in srgb, var(--gold) 23%, transparent); }
 
 .player-result[data-human="true"] { border-color: var(--accent); }
-.player-result[data-human="true"][data-dealer="true"] { border-color: var(--gold); }
+.player-result[data-human="true"][data-dealer="true"] { border-color: var(--gold); border-style: dotted; }
 
 .scoring-winner {
     display: flex;

@@ -137,6 +137,7 @@
 }
 
 .setup-button:hover:not(:disabled) {
+    --hover-sound: standard;
     background: var(--active);
 }
 
@@ -285,6 +286,7 @@
 }
 
 .opponent-card:hover:not(:disabled) {
+    --hover-sound: standard;
     background: var(--active);
 }
 

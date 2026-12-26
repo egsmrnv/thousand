@@ -213,6 +213,13 @@ test("The exposed talon hint defaults to visible and persists both choices", () 
     }
 });
 
+test("All three sound levels start at 33 percent and keep explicit saved levels", () => {
+    const { audio } = DEFAULT_PREFERENCES;
+    assert.deepEqual([audio.interfaceVolume, audio.cardVolume, audio.eventVolume], [33, 33, 33]);
+    const storage = makeStorage([[key, JSON.stringify({ version: 2, preferences: { audio: { interfaceVolume: 100, cardVolume: 0 } } })]]);
+    assert.deepEqual(readPreferences(storage).audio, { ...audio, interfaceVolume: 100, cardVolume: 0 });
+});
+
 test("Game volume persists, including mute, and rejects invalid storage values", () => {
     for (const volume of [0, 30, 60, 100, -1, 101, "0", null]) {
         const storage = makeStorage([[key, JSON.stringify({ version: 2, preferences: { audio: { volume } } })]]);

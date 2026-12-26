@@ -254,6 +254,12 @@ async function checkPreferences() {
             await checkCardFace(emblem,false,style);
         }
         await option(page,"Синий");
+        const deckAuto = panel.getByRole("radio", { name: "Как у стола" });
+        await deckAuto.locator("..").hover();
+        assert.equal(await deckAuto.evaluate(input => getComputedStyle(input).getPropertyValue("--hover-sound").trim()), "");
+        const audioTab = panel.getByRole("button", { name: "Звук", exact: true });
+        await audioTab.hover();
+        assert.equal(await audioTab.evaluate(button => getComputedStyle(button).getPropertyValue("--hover-sound").trim()), "standard");
         await selectCategory(page,"Звук");
         const defaultVolume = panel.getByRole("radio", { name: "60%", exact: true });
         assert(await defaultVolume.isChecked());
@@ -261,7 +267,10 @@ async function checkPreferences() {
         const cardSounds = panel.getByRole("checkbox", { name: "Звуки карт" });
         const eventSounds = panel.getByRole("checkbox", { name: "Марьяжи и итоги" });
         const previews = panel.locator("[data-audio-preview]");
-        assert.equal(await previews.count(), 12);
+        assert.equal(await previews.count(), 13);
+        const levels = panel.getByRole("slider");
+        assert.deepEqual(await levels.evaluateAll(inputs => inputs.map(input => input.valueAsNumber)), [33, 33, 33]);
+        assert(await panel.locator('[data-audio-preview="hover-soft"]').isEnabled());
         const previewCut = panel.getByRole("button", { name: "Прослушать «Снятие колоды»" });
         assert(await previewCut.isEnabled());
         const cutSample = page.waitForResponse(response => response.url().endsWith("/audio/cut.wav") && response.ok());
@@ -271,8 +280,8 @@ async function checkPreferences() {
         assert.equal(await panel.getByRole("alert").count(), 0);
         const cardLevel = panel.getByRole("slider", { name: "Звуки карт" });
         await press(cardLevel,"ArrowLeft");
-        assert.equal(await cardLevel.inputValue(), "99");
-        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("thousand.preferences")).preferences.audio.cardVolume), 99);
+        assert.equal(await cardLevel.inputValue(), "32");
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("thousand.preferences")).preferences.audio.cardVolume), 32);
         await press(cardLevel,"Home");
         assert(await panel.locator('[data-audio-preview="play"]').isDisabled());
         assert(await panel.locator('[data-audio-preview="marriage"]').isEnabled());
@@ -288,6 +297,7 @@ async function checkPreferences() {
         assert.equal(await panel.getByRole("alert").count(), 0);
         await press(interfaceSounds,"Space");
         assert(await panel.locator('[data-audio-preview="hover"]').isDisabled());
+        assert(await panel.locator('[data-audio-preview="hover-soft"]').isDisabled());
         assert(await panel.locator('[data-audio-preview="play"]').isEnabled());
         assert(!await interfaceSounds.isChecked() && await cardSounds.isChecked());
         await press(cardSounds,"Space");
@@ -299,6 +309,7 @@ async function checkPreferences() {
         await press(panel.getByRole("button", { name: "Сбросить раздел" }));
         assert(await defaultVolume.isChecked());
         assert(await interfaceSounds.isChecked() && await cardSounds.isChecked() && await eventSounds.isChecked());
+        assert.deepEqual(await levels.evaluateAll(inputs => inputs.map(input => input.valueAsNumber)), [33, 33, 33]);
         await selectCategory(page,"Игра");
         const hint = panel.getByRole("checkbox",{name:"Показывать открытую карту прикупа на торгах"});
         assert(await hint.isChecked());

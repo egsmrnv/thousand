@@ -161,6 +161,7 @@ export const MESSAGES = {
     audioUnavailable: { ru: "Браузер не запустил звук. Проверьте разрешение на воспроизведение и попробуйте ещё раз.", en: "Audio could not start. Check the site's autoplay permission and try again." },
     audioLoadFailed: { ru: "Не удалось загрузить или прочитать запись. Попробуйте ещё раз.", en: "Could not load or decode this sound. Try again." },
     soundHover: { ru: "Наведение", en: "Hover" },
+    soundSoftHover: { ru: "Тихое наведение", en: "Soft hover" },
     soundSelect: { ru: "Выбор", en: "Select" },
     soundShuffle: { ru: "Тасовка", en: "Shuffle" },
     soundCut: { ru: "Снятие колоды", en: "Cut the deck" },

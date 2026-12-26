@@ -32,7 +32,7 @@
 .game-guide details p { padding-bottom: 10px; }
 .game-guide button { border: 0; background: transparent; text-align: left; }
 .game-guide :is(button, a) { text-decoration: underline; text-underline-offset: .2em; text-decoration-color: var(--accent); }
-.game-guide :is(button, a):hover { text-decoration-thickness: 2px; }
+.game-guide :is(button, a):hover { --hover-sound: standard; text-decoration-thickness: 2px; }
 .guide-inline-link { font-weight: 700; }
 .game-guide :is(summary, h2, a):focus-visible,
 .game-guide .segments input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }

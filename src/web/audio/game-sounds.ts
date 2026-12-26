@@ -4,7 +4,7 @@ import type { UserPreferences } from "../preferences/types.ts";
 import { CARD_PLAY_UNITS, DEAL_INTERVAL_UNITS, DECK_CUT_UNITS, getAnimationDuration, getDeckReviewDuration } from "../timing.ts";
 import type { BotSpeed } from "../timing.ts";
 
-const INTERFACE_SOUNDS = ["hover", "select"] as const;
+const INTERFACE_SOUNDS = ["hover", "hover-soft", "select"] as const;
 export const CARD_SOUNDS = ["shuffle", "cut", "deal", "play"] as const;
 export const EVENT_SOUNDS = ["marriage", "marriage-own", "round-win", "round-loss", "game-win", "game-loss"] as const;
 export type GameSound = typeof CARD_SOUNDS[number] | typeof EVENT_SOUNDS[number];

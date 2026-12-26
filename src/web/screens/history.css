@@ -42,6 +42,6 @@
     color: inherit;
     text-align: start;
 }
-.attempt-content button:hover { background: var(--track); }
+.attempt-content button:hover { --hover-sound: standard; background: var(--track); }
 .attempt-content .notice-line { align-items: start; padding-inline-start: 4px; }
 .notice-line .icon { width: 1.2em; height: 1.2em; }

@@ -224,7 +224,7 @@ export function useAppAudio(settings: AudioSettings, inGame: boolean): GameAudio
             // A new control under the pointer must not cut off the selection tick.
             // Появившаяся под указателем кнопка не должна обрывать звук выбора.
             const now = performance.now();
-            if (name === "hover" && now < nextHover)
+            if (name !== "select" && now < nextHover)
                 return;
 
             nextHover = now + (name === "select" ? 80 : 55);
@@ -236,8 +236,13 @@ export function useAppAudio(settings: AudioSettings, inGame: boolean): GameAudio
                 return;
 
             const control = activeControl(event.target);
-            if (control && control !== activeControl(event.relatedTarget))
-                tick("hover");
+            if (!control || control === activeControl(event.relatedTarget))
+                return;
+
+            // The hover rule owns the visual highlight and its matching sound.
+            // Стиль подсветки определяет и звук наведения.
+            const highlighted = getComputedStyle(control).getPropertyValue("--hover-sound").trim() === "standard";
+            tick(highlighted ? "hover" : "hover-soft");
         }
 
         function select(event: MouseEvent): void {

@@ -7,7 +7,7 @@ import { createGameEventDelivery } from "../src/web/game/events.ts";
 import { DEAL_INTERVAL_UNITS, DECK_CUT_UNITS, getAnimationDuration, getDeckReviewDuration } from "../src/web/timing.ts";
 
 test("Each preview and game cue follows the master and just its own category", () => {
-    const full = { ...DEFAULT_PREFERENCES.audio, volume: 100 };
+    const full = { ...DEFAULT_PREFERENCES.audio, volume: 100, interfaceVolume: 100, cardVolume: 100, eventVolume: 100 };
     const names = new Set();
     for (const { toggle, level, sounds } of SOUND_GROUPS) {
         for (const name of sounds) {
@@ -21,7 +21,9 @@ test("Each preview and game cue follows the master and just its own category", (
             assert.equal(getSoundGain(name, { ...full, volume: 30, [level]: 50 }), gain * 15 / 100);
         }
     }
-    assert.equal(names.size, 12);
+    assert.equal(names.size, 13);
+    assert.equal(getSoundGain("hover-soft", full), getSoundGain("hover", full));
+    assert.equal(getSoundGain("hover-soft", { ...full, interfaceSounds: false }), 0);
     assert.equal(getSoundGain("play", { ...full, eventVolume: 0, interfaceSounds: false }), getSoundGain("play", full));
     assert.equal(getSoundGain("marriage", { ...full, cardVolume: 0 }), getSoundGain("marriage", full));
 });

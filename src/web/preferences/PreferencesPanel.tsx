@@ -52,6 +52,7 @@ function Choice<T extends string | number>({ name, label, value, options, onChan
 
 const SOUND_LABELS = {
     hover: "soundHover",
+    "hover-soft": "soundSoftHover",
     select: "soundSelect",
     shuffle: "soundShuffle",
     cut: "soundCut",

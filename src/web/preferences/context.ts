@@ -1,9 +1,11 @@
 import { createContext, useContext } from "react";
+import type { AudioPreview } from "../audio/useGameAudio.ts";
 import type { UserPreferences } from "./types.ts";
 import type { MotionPolicy } from "../motion.ts";
 
 type PreferencesContextValue = {
     readonly preferences: UserPreferences;
+    readonly audioPreview: AudioPreview;
     readonly motion: MotionPolicy;
     readonly onChange: (preferences: UserPreferences) => void;
 };

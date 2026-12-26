@@ -16,6 +16,7 @@ import type { GameConfiguration, GameSetup, GameController, TableObservation } f
 import { createGameController } from "./game/controller.ts";
 import { createArchiveEntry, readGameArchive, storeGameArchive } from "./game/archive.ts";
 
+import { useAppAudio } from "./audio/useGameAudio.ts";
 import { PreferencesContext } from "./preferences/context.ts";
 import { readPreferences, storePreferences } from "./preferences/storage.ts";
 import type { UserPreferences } from "./preferences/types.ts";
@@ -94,6 +95,7 @@ export function App(): ReactElement {
     const { general: { language }, accessibility: { reducedMotion, textSize } } = preferences;
     const systemReduced = useSyncExternalStore(subscribeToSystemMotion, readSystemMotion);
     const motion = getMotionPolicy(reducedMotion, systemReduced);
+    const gameAudio = useAppAudio(preferences.audio, screen.kind === "game");
 
     // ##############
     // Document localization.
@@ -248,7 +250,7 @@ export function App(): ReactElement {
                 if (session === null)
                     throw new Error("Game session not found.");
 
-                return (<GameScreen seenLessons={session.seenLessons} key={session.controller.sessionId} controller={session.controller} onExit={openMenu} onReplay={replayGame} onFinished={archiveFinishedGame}/>);
+                return (<GameScreen gameAudio={gameAudio} seenLessons={session.seenLessons} key={session.controller.sessionId} controller={session.controller} onExit={openMenu} onReplay={replayGame} onFinished={archiveFinishedGame}/>);
 
             case "history":
                 return (<GameHistoryScreen archive={archive} finishedLog={finishedLog} onBack={openMenu}/>);
@@ -276,7 +278,7 @@ export function App(): ReactElement {
     }
 
     return (
-        <PreferencesContext.Provider value={{ preferences: visiblePreferences, motion, onChange: changePreferences }}>
+        <PreferencesContext.Provider value={{ preferences: visiblePreferences, motion, audioPreview: gameAudio.preview, onChange: changePreferences }}>
             {renderScreen()}
         </PreferencesContext.Provider>
     );

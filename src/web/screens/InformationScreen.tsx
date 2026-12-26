@@ -23,6 +23,12 @@ export function InformationScreen({ kind, onBack }: { readonly kind: "rules" | "
                 <a href="https://egsmrnv.com" target="_blank" rel="noopener noreferrer">egsmrnv.com</a>
                 <a href="https://github.com/egsmrnv/thousand" target="_blank" rel="noopener noreferrer">GitHub</a>
             </section>
+            <section className="results-section">
+                <h2>{t("soundCredits")}</h2>
+                <p>{t("cardSoundCredits")} <a href="https://anipixels.itch.io/crisp-cards" target="_blank" rel="noopener noreferrer">Crisp Cards · Anipixels</a>. {t("cardSoundDesign")}</p>
+                <p>{t("deckSoundCredits")} <a href="https://breathinghuman.itch.io/tabletop-tactile-50-card-board-game-sfx" target="_blank" rel="noopener noreferrer">Tabletop Tactile · breathinghuman</a>.</p>
+                <p>{t("eventSoundCredits")}</p>
+            </section>
         </ScreenFrame>
     );
 }

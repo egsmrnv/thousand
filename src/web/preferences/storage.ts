@@ -1,6 +1,6 @@
 import { PLAYER_COUNTS } from "../game/types.ts";
 import { DEFAULT_PREFERENCES } from "./defaults.ts";
-import { CARD_LAYOUT_OPTIONS, FELT_OPTIONS, REDUCE_MOTION_OPTIONS, SUIT_STYLE_OPTIONS, TEXT_SIZE_OPTIONS } from "./types.ts";
+import { CARD_LAYOUT_OPTIONS, FELT_OPTIONS, REDUCE_MOTION_OPTIONS, SUIT_STYLE_OPTIONS, TEXT_SIZE_OPTIONS, VOLUME_OPTIONS } from "./types.ts";
 import type { UserPreferences } from "./types.ts";
 
 const STORAGE_KEY = "thousand.preferences";
@@ -26,11 +26,16 @@ function choice<T>(value: unknown, options: readonly T[], fallback: T): T {
     return options.find(option => option === value) ?? fallback;
 }
 
+function percent(value: unknown, fallback: number): number {
+    return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 100 ? value : fallback;
+}
+
 function boolean(value: unknown, fallback: boolean): boolean {
     return typeof value === "boolean" ? value : fallback;
 }
 
 function validatePreferences(value: Record<string, unknown>, legacyMotion = false): UserPreferences {
+    const audio = record(value.audio);
     const appearance = record(value.appearance);
     const gameplay = record(value.gameplay);
     const general = record(value.general);
@@ -45,6 +50,15 @@ function validatePreferences(value: Record<string, unknown>, legacyMotion = fals
         preferredRules[key] = boolean(storedRules?.[key], preferredRules[key] === true);
 
     return {
+        audio: {
+            volume: choice(audio?.volume, VOLUME_OPTIONS, defaults.audio.volume),
+            interfaceSounds: boolean(audio?.interfaceSounds, defaults.audio.interfaceSounds),
+            cardSounds: boolean(audio?.cardSounds, defaults.audio.cardSounds),
+            eventSounds: boolean(audio?.eventSounds, defaults.audio.eventSounds),
+            interfaceVolume: percent(audio?.interfaceVolume, defaults.audio.interfaceVolume),
+            cardVolume: percent(audio?.cardVolume, defaults.audio.cardVolume),
+            eventVolume: percent(audio?.eventVolume, defaults.audio.eventVolume)
+        },
         appearance: {
             felt: FELT_OPTIONS.find(([felt]) => felt === appearance?.felt)?.[0] ?? defaults.appearance.felt,
             theme: choice(appearance?.theme, ["light", "dark"], defaults.appearance.theme),

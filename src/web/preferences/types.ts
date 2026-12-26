@@ -16,6 +16,8 @@ export const CARD_LAYOUT_OPTIONS = [
     ["full", "cardLayoutFull"], ["compact-table", "cardLayoutCompactTable"], ["compact", "cardLayoutCompact"]
 ] as const satisfies readonly (readonly [string, MessageKey])[];
 
+export const VOLUME_OPTIONS = [0, 30, 60, 100] as const;
+
 export const TEXT_SIZE_OPTIONS = [
     [100, "textSizeDefault"], [115, "textSizeLarge"], [130, "textSizeExtraLarge"]
 ] as const satisfies readonly (readonly [number, MessageKey])[];
@@ -29,6 +31,15 @@ export type ReduceMotion = typeof REDUCE_MOTION_OPTIONS[number][0];
 type Theme = "light" | "dark";
 
 export type UserPreferences = {
+    readonly audio: {
+        readonly volume: typeof VOLUME_OPTIONS[number];
+        readonly interfaceSounds: boolean;
+        readonly cardSounds: boolean;
+        readonly eventSounds: boolean;
+        readonly interfaceVolume: number;
+        readonly cardVolume: number;
+        readonly eventVolume: number;
+    };
     readonly appearance: {
         readonly felt: typeof FELT_OPTIONS[number][0];
         readonly theme: Theme;

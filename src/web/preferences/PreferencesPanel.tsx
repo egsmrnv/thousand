@@ -1,6 +1,9 @@
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
+import { SOUND_GROUPS } from "../audio/game-sounds.ts";
+import type { SoundName } from "../audio/game-sounds.ts";
+import type { MessageKey } from "../i18n.ts";
 import { Icon } from "../PlayingCard.tsx";
 import { KeyHint } from "../components/KeyHint.tsx";
 import { RuleOptions } from "../components/RuleOptions.tsx";
@@ -10,7 +13,7 @@ import { useTranslation } from "../locale-context.ts";
 
 import { usePreferences } from "./context.ts";
 import { DEFAULT_PREFERENCES } from "./defaults.ts";
-import { CARD_LAYOUT_OPTIONS, FELT_OPTIONS, REDUCE_MOTION_OPTIONS, SUIT_STYLE_OPTIONS, TEXT_SIZE_OPTIONS } from "./types.ts";
+import { CARD_LAYOUT_OPTIONS, FELT_OPTIONS, REDUCE_MOTION_OPTIONS, SUIT_STYLE_OPTIONS, TEXT_SIZE_OPTIONS, VOLUME_OPTIONS } from "./types.ts";
 import type { UserPreferences } from "./types.ts";
 
 const CATEGORY_LABELS = {
@@ -44,6 +47,101 @@ function Choice<T extends string | number>({ name, label, value, options, onChan
                 </label>
             ))}</div>
         </fieldset>
+    );
+}
+
+const SOUND_LABELS = {
+    hover: "soundHover",
+    select: "soundSelect",
+    shuffle: "soundShuffle",
+    cut: "soundCut",
+    deal: "soundDeal",
+    play: "soundPlay",
+    marriage: "soundMarriage",
+    "marriage-own": "soundOwnMarriage",
+    "round-win": "soundRoundWin",
+    "round-loss": "soundRoundLoss",
+    "game-win": "soundGameWin",
+    "game-loss": "soundGameLoss"
+} as const satisfies Record<SoundName, MessageKey>;
+
+function SoundGroups(): ReactElement {
+    const { preferences, onChange, audioPreview } = usePreferences();
+    const { audio } = preferences;
+    const { t } = useTranslation();
+    const [playing, setPlaying] = useState<SoundName | null>(null);
+    const [error, setError] = useState<{ name: SoundName; message: MessageKey } | null>(null);
+    const pending = useRef<number | null>(null);
+
+    useLayoutEffect(() => {
+        function cancel(): void {
+            if (pending.current !== null)
+                window.clearTimeout(pending.current);
+            pending.current = null;
+            audioPreview.stop();
+        }
+
+        function hide(): void {
+            if (document.hidden) {
+                cancel();
+                setPlaying(null);
+            }
+        }
+
+        setPlaying(null);
+        setError(null);
+        document.addEventListener("visibilitychange", hide);
+        return () => {
+            document.removeEventListener("visibilitychange", hide);
+            cancel();
+        };
+    }, [audioPreview]);
+
+    async function listen(name: SoundName): Promise<void> {
+        if (pending.current !== null)
+            window.clearTimeout(pending.current);
+        setPlaying(name);
+        setError(null);
+
+        // A browser can leave resume() pending without rejecting the request.
+        // Браузер может оставить запрос resume() без ответа.
+        const timer = window.setTimeout(() => {
+            pending.current = null;
+            audioPreview.stop();
+            setPlaying(null);
+            setError({ name, message: "audioUnavailable" });
+        }, 6000);
+        pending.current = timer;
+        const message = await audioPreview.play(name);
+        if (pending.current !== timer)
+            return;
+
+        window.clearTimeout(timer);
+        pending.current = null;
+        setPlaying(null);
+        if (message)
+            setError({ name, message });
+    }
+
+    return (
+        <>
+            {audio.volume === 0 && <p className="preferences-note">{t("audioMuted")}</p>}
+            {SOUND_GROUPS.map(({ toggle, level, sounds }) => (
+                <div className="sound-group" key={toggle}>
+                    <label className="preferences-toggle"><input type="checkbox" checked={audio[toggle]} onChange={event => onChange({ ...preferences, audio: { ...audio, [toggle]: event.target.checked } })}/>{t(toggle)}</label>
+                    <div className="sound-level">
+                        <input type="range" min="0" max="100" value={audio[level]} aria-label={t(toggle)} aria-valuetext={`${audio[level]}%`} onChange={event => onChange({ ...preferences, audio: { ...audio, [level]: event.target.valueAsNumber } })}/>
+                        <span aria-hidden="true">{audio[level]}%</span>
+                    </div>
+                    <div className="sound-previews">
+                        {sounds.map(name => (
+                            <button type="button" key={name} data-audio-preview={name} data-playing={playing === name || undefined} aria-label={t("previewSound", { name: t(SOUND_LABELS[name]) })} disabled={!audio[toggle] || !audio[level] || !audio.volume} onClick={() => void listen(name)}>{t(SOUND_LABELS[name])}</button>
+                        ))}
+                    </div>
+                    {error && sounds.some(name => name === error.name) && <p className="preferences-note" role="alert">{t(error.message)}</p>}
+                </div>
+            ))}
+        </>
     );
 }
 
@@ -113,7 +211,7 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
     const [category, setCategory] = useState<Category>("appearance");
     const [open, setOpen] = useState(false);
     const keyboardCategory = useRef<HTMLButtonElement>(null);
-    const { appearance, gameplay, general, accessibility } = preferences;
+    const { appearance, gameplay, general, accessibility, audio } = preferences;
     const triggerLabel = t(showLabel ? "settings" : "gameSettings");
 
     function update<K extends keyof UserPreferences>(key: K, next: UserPreferences[K]): void {
@@ -184,7 +282,12 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
             case "keyboard":
                 return (<KeyboardGuide/>);
             case "audio":
-                return (<p>{t("audioPlanned")}</p>);
+                return (
+                    <>
+                        <Choice name="game-volume" label={t("gameVolume")} value={audio.volume} options={VOLUME_OPTIONS.map(volume => [volume, volume === 0 ? t("soundOff") : `${volume}%`])} onChange={volume => update("audio", { ...audio, volume })}/>
+                        {open && <SoundGroups/>}
+                    </>
+                );
         }
     }
 
@@ -207,7 +310,7 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
                     {renderCategory()}
                 </section>
                 <footer className="preferences-reset">
-                    {category !== "keyboard" && category !== "audio" && (<button type="button" onClick={() => update(category, DEFAULT_PREFERENCES[category])}>{t("resetPreferenceCategory")}</button>)}
+                    {category !== "keyboard" && (<button type="button" onClick={() => update(category, DEFAULT_PREFERENCES[category])}>{t("resetPreferenceCategory")}</button>)}
                     <button type="button" onClick={() => onChange(DEFAULT_PREFERENCES)}>{t("resetAllPreferences")}</button>
                 </footer>
             </ModalDialog>

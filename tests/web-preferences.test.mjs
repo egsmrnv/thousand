@@ -29,6 +29,7 @@ test("Preferences migrate every saved design value and keep new defaults", () =>
     const preferences = readPreferences(storage);
 
     assert.deepEqual(preferences, {
+        audio: DEFAULT_PREFERENCES.audio,
         appearance: { felt: "violet", theme: "dark", deck: "light", style: "filled", showCardBackPattern: true },
         gameplay: { ...DEFAULT_PREFERENCES.gameplay, botSpeed: "fast" },
         general: { language: "en" },
@@ -50,6 +51,7 @@ test("Preferences restore invalid fields and preserve independent valid values",
     const restored = readPreferences(storage);
 
     assert.deepEqual(restored, {
+        audio: DEFAULT_PREFERENCES.audio,
         appearance: { ...DEFAULT_PREFERENCES.appearance, theme: "dark" },
         gameplay: { ...DEFAULT_PREFERENCES.gameplay, botSpeed: "slow", preferredRules: { ...DEFAULT_PREFERENCES.gameplay.preferredRules, enableBananas: true, mustTrump: false } },
         general: DEFAULT_PREFERENCES.general,
@@ -208,5 +210,33 @@ test("The exposed talon hint defaults to visible and persists both choices", () 
             storePreferences({ ...initial, gameplay: { ...initial.gameplay, showKnownTalon } }, storage);
             assert.equal(readPreferences(storage).gameplay.showKnownTalon, showKnownTalon);
         }
+    }
+});
+
+test("Game volume persists, including mute, and rejects invalid storage values", () => {
+    for (const volume of [0, 30, 60, 100, -1, 101, "0", null]) {
+        const storage = makeStorage([[key, JSON.stringify({ version: 2, preferences: { audio: { volume } } })]]);
+        const preferences = readPreferences(storage);
+        assert.equal(preferences.audio.volume, [0, 30, 60, 100].includes(volume) ? volume : DEFAULT_PREFERENCES.audio.volume);
+        storePreferences(preferences, storage);
+        assert.deepEqual(readPreferences(storage), preferences);
+    }
+});
+
+test("Interface, card and result sounds can be muted independently of the master volume", () => {
+    const storage = makeStorage();
+    for (const interfaceSounds of [false, true]) {
+        for (const cardSounds of [false, true]) {
+            for (const eventSounds of [false, true]) {
+                const audio = { ...DEFAULT_PREFERENCES.audio, volume: 30, interfaceSounds, cardSounds, eventSounds, interfaceVolume: 17, cardVolume: 0, eventVolume: 83 };
+                storePreferences({ ...DEFAULT_PREFERENCES, audio }, storage);
+                assert.deepEqual(readPreferences(storage).audio, audio);
+            }
+        }
+    }
+
+    for (const audio of [{ volume: 30 }, { volume: 30, interfaceSounds: 0, cardSounds: "false", eventSounds: null }, { volume: 30, interfaceVolume: -1, cardVolume: 101, eventVolume: 0.5 }, { volume: 30, interfaceVolume: "50", cardVolume: false, eventVolume: null }]) {
+        storage.setItem(key, JSON.stringify({ version: 2, preferences: { audio } }));
+        assert.deepEqual(readPreferences(storage).audio, { ...DEFAULT_PREFERENCES.audio, volume: 30 });
     }
 });

@@ -9,6 +9,8 @@ import { GameRules } from "./GameRules.tsx";
 import { GameTable } from "../GameTable.tsx";
 import { useCardAnimations } from "../animations/useCardAnimations.ts";
 import { useScoreAnimations } from "../animations/score-motion.ts";
+import { useGameAudio } from "../audio/useGameAudio.ts";
+import type { GameAudioOutput } from "../audio/useGameAudio.ts";
 import { useGame } from "../game/useGame.ts";
 import { getAutomaticPlayerId } from "../game/automation.ts";
 
@@ -74,6 +76,7 @@ const DECISION_TIPS: Record<NonNullable<ReturnType<typeof getTableDecision>>, Me
 };
 
 type GameScreenProps = {
+    readonly gameAudio: GameAudioOutput;
     readonly seenLessons: Set<GamePhase>;
     readonly controller: GameController;
 
@@ -87,7 +90,7 @@ type GameScreenProps = {
 // Игровой экран.
 // ##############
 
-export function GameScreen({ seenLessons, controller, onExit, onReplay, onFinished }: GameScreenProps): ReactElement {
+export function GameScreen({ gameAudio, seenLessons, controller, onExit, onReplay, onFinished }: GameScreenProps): ReactElement {
     const { language, t } = useTranslation();
 
     const { preferences: { gameplay, accessibility } } = usePreferences();
@@ -101,7 +104,8 @@ export function GameScreen({ seenLessons, controller, onExit, onReplay, onFinish
     const { captureEvents, showEffects, cancelEffects, presentation, staticTalon } = useCardAnimations(tableRef, controller.sessionId, controller.humanPlayerId, paused);
     const dealing = presentation === "deal";
     const presenting = presentation !== null;
-    const game = useGame(controller, gameplay.botSpeed, paused || lesson !== null, presenting, [captureScores, captureEvents], notices.receive);
+    const playSounds = useGameAudio(controller.sessionId, panel !== null || preferencesOpen, gameAudio);
+    const game = useGame(controller, gameplay.botSpeed, paused || lesson !== null, presenting, [captureScores, captureEvents, playSounds], notices.receive);
     const { observation, error } = game;
     const showTakenTalon = !paused && (presentation === "talon" || staticTalon === observation);
     const automaticAction = presenting ? null : game.automaticAction;

@@ -267,10 +267,12 @@ async function checkPreferences() {
         const cardSounds = panel.getByRole("checkbox", { name: "Звуки карт" });
         const eventSounds = panel.getByRole("checkbox", { name: "Марьяжи и итоги" });
         const previews = panel.locator("[data-audio-preview]");
-        assert.equal(await previews.count(), 13);
+        assert.equal(await previews.count(), 14);
         const levels = panel.getByRole("slider");
         assert.deepEqual(await levels.evaluateAll(inputs => inputs.map(input => input.valueAsNumber)), [33, 33, 33]);
-        assert(await panel.locator('[data-audio-preview="hover-soft"]').isEnabled());
+        const interfacePreviews = panel.locator(".sound-group").filter({ has: interfaceSounds }).locator("[data-audio-preview]");
+        assert.deepEqual(await interfacePreviews.evaluateAll(buttons => buttons.map(button => button.dataset.audioPreview)), ["hover", "hover-base", "hover-card", "click"]);
+        assert(await interfacePreviews.evaluateAll(buttons => buttons.every(button => !button.disabled)));
         const previewCut = panel.getByRole("button", { name: "Прослушать «Снятие колоды»" });
         assert(await previewCut.isEnabled());
         const cutSample = page.waitForResponse(response => response.url().endsWith("/audio/cut.wav") && response.ok());
@@ -296,8 +298,7 @@ async function checkPreferences() {
         await panel.locator("[data-audio-preview][data-playing]").waitFor({ state: "detached" });
         assert.equal(await panel.getByRole("alert").count(), 0);
         await press(interfaceSounds,"Space");
-        assert(await panel.locator('[data-audio-preview="hover"]').isDisabled());
-        assert(await panel.locator('[data-audio-preview="hover-soft"]').isDisabled());
+        assert(await interfacePreviews.evaluateAll(buttons => buttons.every(button => button.disabled)));
         assert(await panel.locator('[data-audio-preview="play"]').isEnabled());
         assert(!await interfaceSounds.isChecked() && await cardSounds.isChecked());
         await press(cardSounds,"Space");
@@ -673,6 +674,7 @@ async function checkGameGuide() {
                 assert.equal(await footer.locator(".guide-chapter-nav").count(), 0);
                 if (name === "О проекте" || name === "About") {
                     assert(await content.getByRole("heading", { name: ru ? "Авторы звуков" : "Sound credits" }).isVisible());
+                    assert(await content.getByText(ru ? /Егор Смирнов/ : /Egor Smirnov/).isVisible());
                     assert.equal(await content.getByRole("link", { name: /Tabletop Tactile/ }).getAttribute("href"), "https://breathinghuman.itch.io/tabletop-tactile-50-card-board-game-sfx");
                     assert.equal(await content.getByRole("link", { name: /Crisp Cards/ }).getAttribute("href"), "https://anipixels.itch.io/crisp-cards");
                 }

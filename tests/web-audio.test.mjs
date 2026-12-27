@@ -21,9 +21,14 @@ test("Each preview and game cue follows the master and just its own category", (
             assert.equal(getSoundGain(name, { ...full, volume: 30, [level]: 50 }), gain * 15 / 100);
         }
     }
-    assert.equal(names.size, 13);
-    assert.equal(getSoundGain("hover-soft", full), getSoundGain("hover", full));
-    assert.equal(getSoundGain("hover-soft", { ...full, interfaceSounds: false }), 0);
+    assert.equal(names.size, 14);
+    assert(getSoundGain("hover-base", full) < getSoundGain("hover", full));
+    assert(getSoundGain("hover-card", full) < getSoundGain("hover", full));
+    for (const name of ["hover", "hover-base", "hover-card", "click"]) {
+        assert(names.has(name));
+        assert.equal(getSoundGain(name, { ...full, interfaceSounds: false }), 0);
+        assert.equal(getSoundGain(name, { ...full, cardSounds: false }), getSoundGain(name, full));
+    }
     assert.equal(getSoundGain("play", { ...full, eventVolume: 0, interfaceSounds: false }), getSoundGain("play", full));
     assert.equal(getSoundGain("marriage", { ...full, cardVolume: 0 }), getSoundGain("marriage", full));
 });

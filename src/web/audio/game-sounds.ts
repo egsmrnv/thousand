@@ -4,7 +4,7 @@ import type { UserPreferences } from "../preferences/types.ts";
 import { CARD_PLAY_UNITS, DEAL_INTERVAL_UNITS, DECK_CUT_UNITS, getAnimationDuration, getDeckReviewDuration } from "../timing.ts";
 import type { BotSpeed } from "../timing.ts";
 
-const INTERFACE_SOUNDS = ["hover", "hover-soft", "select"] as const;
+const INTERFACE_SOUNDS = ["hover", "hover-base", "hover-card", "click"] as const;
 export const CARD_SOUNDS = ["shuffle", "cut", "deal", "play"] as const;
 export const EVENT_SOUNDS = ["marriage", "marriage-own", "round-win", "round-loss", "game-win", "game-loss"] as const;
 export type GameSound = typeof CARD_SOUNDS[number] | typeof EVENT_SOUNDS[number];
@@ -13,10 +13,17 @@ export type SoundCue<Name extends string = GameSound> = { readonly name: Name; r
 export type InterfaceSound = typeof INTERFACE_SOUNDS[number];
 export type SoundName = GameSound | InterfaceSound;
 
-// The quiet PCM masters have at least 14 dB of peak headroom.
-// У тихих исходных записей до пика остаётся не менее 14 дБ.
+// Match the short UI transients without changing the original recordings.
+// Выравниваем громкость коротких тиков, сохраняя исходные записи.
+const SAMPLE_GAIN: Partial<Record<SoundName, number>> = {
+    hover: 4,
+    "hover-base": 1.25,
+    "hover-card": .5,
+    click: 2.5
+};
+
 export const SOUND_GROUPS = [
-    { toggle: "interfaceSounds", level: "interfaceVolume", sounds: INTERFACE_SOUNDS, gain: 3 },
+    { toggle: "interfaceSounds", level: "interfaceVolume", sounds: INTERFACE_SOUNDS, gain: 1 },
     { toggle: "cardSounds", level: "cardVolume", sounds: CARD_SOUNDS, gain: 2 },
     { toggle: "eventSounds", level: "eventVolume", sounds: EVENT_SOUNDS, gain: 2 }
 ] as const;
@@ -27,7 +34,7 @@ export function getGroupGain(group: typeof SOUND_GROUPS[number], audio: UserPref
 
 export function getSoundGain(name: SoundName, audio: UserPreferences["audio"]): number {
     const group = SOUND_GROUPS.find(group => group.sounds.some(sound => sound === name));
-    return group ? getGroupGain(group, audio) : 0;
+    return group ? getGroupGain(group, audio) * (SAMPLE_GAIN[name] ?? 1) : 0;
 }
 
 const CUT_SWEEP_MS = 390;

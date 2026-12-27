@@ -224,11 +224,21 @@ export function useAppAudio(settings: AudioSettings, inGame: boolean): GameAudio
             // A new control under the pointer must not cut off the selection tick.
             // Появившаяся под указателем кнопка не должна обрывать звук выбора.
             const now = performance.now();
-            if (name !== "select" && now < nextHover)
+            if (name !== "click" && now < nextHover)
                 return;
 
-            nextHover = now + (name === "select" ? 80 : 55);
+            nextHover = now + (name === "click" ? 80 : 55);
             void player.current?.ui.play([{ name, delay: 0, rate: 1 }], settings).catch(() => {});
+        }
+
+        function hoverSound(control: Element, keyboardFocus = false): InterfaceSound {
+            if (control.matches(".hand-slot"))
+                return "hover-card";
+
+            // The hover rule owns the visual highlight and its matching sound.
+            // Стиль подсветки определяет и звук наведения.
+            const highlighted = keyboardFocus || getComputedStyle(control).getPropertyValue("--hover-sound").trim() === "standard";
+            return highlighted ? "hover" : "hover-base";
         }
 
         function hover(event: PointerEvent): void {
@@ -239,10 +249,7 @@ export function useAppAudio(settings: AudioSettings, inGame: boolean): GameAudio
             if (!control || control === activeControl(event.relatedTarget))
                 return;
 
-            // The hover rule owns the visual highlight and its matching sound.
-            // Стиль подсветки определяет и звук наведения.
-            const highlighted = getComputedStyle(control).getPropertyValue("--hover-sound").trim() === "standard";
-            tick(highlighted ? "hover" : "hover-soft");
+            tick(hoverSound(control));
         }
 
         function select(event: MouseEvent): void {
@@ -255,12 +262,12 @@ export function useAppAudio(settings: AudioSettings, inGame: boolean): GameAudio
             if (control instanceof HTMLInputElement && event.target !== control)
                 return;
 
-            tick("select");
+            tick("click");
         }
 
         function change(event: Event): void {
             if (activeControl(event.target)?.matches("select, input[type=range]"))
-                tick("select");
+                tick("click");
         }
 
         function keyboard(event: KeyboardEvent): void {
@@ -269,10 +276,11 @@ export function useAppAudio(settings: AudioSettings, inGame: boolean): GameAudio
             if (!event.defaultPrevented || event.repeat || event.isComposing)
                 return;
 
-            if (event.key.startsWith("Arrow"))
-                tick(document.activeElement === event.target ? "select" : "hover");
-            else if (event.key === "Escape" || event.code === "KeyP" || (event.key === "Enter" && activeControl(event.target)?.closest(".hand-zone, .cut-controls, .contract-amount")))
-                tick("select");
+            if (event.key.startsWith("Arrow")) {
+                const focused = activeControl(document.activeElement);
+                tick(focused && focused !== event.target ? hoverSound(focused, true) : "click");
+            } else if (event.key === "Escape" || event.code === "KeyP" || (event.key === "Enter" && activeControl(event.target)?.closest(".hand-zone, .cut-controls, .contract-amount")))
+                tick("click");
         }
 
         document.addEventListener("pointerover", hover, true);

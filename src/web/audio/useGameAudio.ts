@@ -7,6 +7,8 @@ import type { UserPreferences } from "../preferences/types.ts";
 import { getGameSounds, getGroupGain, getSoundGain, SOUND_GROUPS } from "./game-sounds.ts";
 import type { InterfaceSound, SoundCue, SoundName } from "./game-sounds.ts";
 
+const SELECT_SOUND: InterfaceSound = "hover";
+
 type AudioSettings = UserPreferences["audio"];
 type PreviewError = "audioUnavailable" | "audioLoadFailed";
 
@@ -169,7 +171,7 @@ function activeControl(target: EventTarget | null): Element | null {
 export function useAppAudio(settings: AudioSettings, inGame: boolean): GameAudioOutput & { readonly preview: AudioPreview } {
     const player = useRef<ReturnType<typeof createPlayer> | null>(null);
     const enabled = SOUND_GROUPS.some(group => getGroupGain(group, settings) > 0);
-    const interfaceEnabled = getSoundGain("hover", settings) > 0;
+    const interfaceEnabled = getSoundGain(SELECT_SOUND, settings) > 0;
 
     useLayoutEffect(() => {
         if (!enabled || typeof AudioContext === "undefined")
@@ -220,25 +222,25 @@ export function useAppAudio(settings: AudioSettings, inGame: boolean): GameAudio
             return;
 
         let nextHover = 0;
-        function tick(name: InterfaceSound): void {
+        function tick(name: InterfaceSound | null): void {
             // A new control under the pointer must not cut off the selection tick.
             // Появившаяся под указателем кнопка не должна обрывать звук выбора.
             const now = performance.now();
-            if (name !== "click" && now < nextHover)
+            if (name === null || (name !== SELECT_SOUND && now < nextHover))
                 return;
 
-            nextHover = now + (name === "click" ? 80 : 55);
+            nextHover = now + (name === SELECT_SOUND ? 80 : 55);
             void player.current?.ui.play([{ name, delay: 0, rate: 1 }], settings).catch(() => {});
         }
 
-        function hoverSound(control: Element, keyboardFocus = false): InterfaceSound {
+        function hoverSound(control: Element, keyboardFocus = false): InterfaceSound | null {
             if (control.matches(".hand-slot"))
                 return "hover-card";
 
             // The hover rule owns the visual highlight and its matching sound.
             // Стиль подсветки определяет и звук наведения.
             const highlighted = keyboardFocus || getComputedStyle(control).getPropertyValue("--hover-sound").trim() === "standard";
-            return highlighted ? "hover" : "hover-base";
+            return highlighted ? "hover-base" : null;
         }
 
         function hover(event: PointerEvent): void {
@@ -262,12 +264,12 @@ export function useAppAudio(settings: AudioSettings, inGame: boolean): GameAudio
             if (control instanceof HTMLInputElement && event.target !== control)
                 return;
 
-            tick("click");
+            tick(SELECT_SOUND);
         }
 
         function change(event: Event): void {
             if (activeControl(event.target)?.matches("select, input[type=range]"))
-                tick("click");
+                tick(SELECT_SOUND);
         }
 
         function keyboard(event: KeyboardEvent): void {
@@ -278,9 +280,9 @@ export function useAppAudio(settings: AudioSettings, inGame: boolean): GameAudio
 
             if (event.key.startsWith("Arrow")) {
                 const focused = activeControl(document.activeElement);
-                tick(focused && focused !== event.target ? hoverSound(focused, true) : "click");
+                tick(focused && focused !== event.target ? hoverSound(focused, true) : SELECT_SOUND);
             } else if (event.key === "Escape" || event.code === "KeyP" || (event.key === "Enter" && activeControl(event.target)?.closest(".hand-zone, .cut-controls, .contract-amount")))
-                tick("click");
+                tick(SELECT_SOUND);
         }
 
         document.addEventListener("pointerover", hover, true);

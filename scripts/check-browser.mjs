@@ -267,11 +267,11 @@ async function checkPreferences() {
         const cardSounds = panel.getByRole("checkbox", { name: "Звуки карт" });
         const eventSounds = panel.getByRole("checkbox", { name: "Марьяжи и итоги" });
         const previews = panel.locator("[data-audio-preview]");
-        assert.equal(await previews.count(), 14);
+        assert.equal(await previews.count(), 13);
         const levels = panel.getByRole("slider");
         assert.deepEqual(await levels.evaluateAll(inputs => inputs.map(input => input.valueAsNumber)), [33, 33, 33]);
         const interfacePreviews = panel.locator(".sound-group").filter({ has: interfaceSounds }).locator("[data-audio-preview]");
-        assert.deepEqual(await interfacePreviews.evaluateAll(buttons => buttons.map(button => button.dataset.audioPreview)), ["hover", "hover-base", "hover-card", "click"]);
+        assert.deepEqual(await interfacePreviews.evaluateAll(buttons => buttons.map(button => button.dataset.audioPreview)), ["hover-base", "hover-card", "hover"]);
         assert(await interfacePreviews.evaluateAll(buttons => buttons.every(button => !button.disabled)));
         const previewCut = panel.getByRole("button", { name: "Прослушать «Снятие колоды»" });
         assert(await previewCut.isEnabled());

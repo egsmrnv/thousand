@@ -127,7 +127,7 @@ The CLI and browser use the same opponent profiles, strategies and rules engine.
 | v0.4.0 | Browser Edition | React-based browser client and interactive game interface | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.4.0) |
 | v0.5.0 | Visual Design | Final card and table design, interface, accessibility, preferences, game history, illustrated guide and event support for future effects | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.5.0) |
 | v0.6.0 | Animations & Audio | Animate game actions and add sound effects | In progress |
-| v0.7.0 | Multiplayer | [Server profiles, private rooms and state synchronization](./MULTIPLAYER.md) | Planned |
+| v0.7.0 | Multiplayer | [Email sign-in, optional Yandex ID, private rooms, synchronized play, temporary avatars and shared table backgrounds with host permissions](./MULTIPLAYER.md) | Planned |
 | v0.9.0 | Beta | Comprehensive testing, optimization and bug fixes | Planned |
 | v1.0.0 | Release | First stable public release | Planned |
 
@@ -305,7 +305,7 @@ CLI и браузер используют общие профили, страт
 | v0.4.0 | Browser Edition | Браузерный клиент на React и интерактивный игровой интерфейс | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.4.0) |
 | v0.5.0 | Visual Design | Завершение оформления карт и стола, интерфейса, доступности, настроек, истории и иллюстрированного руководства. Подготовка событий для игровых эффектов | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.5.0) |
 | v0.6.0 | Animations & Audio | Анимации игровых действий и звуковое сопровождение | В работе |
-| v0.7.0 | Multiplayer | [Сетевые профили, закрытые комнаты и синхронизация партии](./MULTIPLAYER.md) | Запланировано |
+| v0.7.0 | Multiplayer | [Вход по почте и через Яндекс ID, закрытые комнаты, синхронизация партии, временные аватары и смена общего фона с разрешения хоста](./MULTIPLAYER.md) | Запланировано |
 | v0.9.0 | Beta | Комплексное тестирование, оптимизация и исправление ошибок | Запланировано |
 | v1.0.0 | Release | Первая стабильная публичная версия | Запланировано |
 

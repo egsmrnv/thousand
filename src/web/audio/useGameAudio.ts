@@ -144,7 +144,7 @@ function createPlayer(context: AudioContext) {
         void context.close().catch(() => {});
     }
 
-    return { game, ui, preview, sample, resume, stop, dispose };
+    return { game, ui, preview, sample, resume, stop, dispose, get state() { return context.state; } };
 }
 
 // ##############
@@ -177,40 +177,57 @@ export function useAppAudio(settings: AudioSettings, inGame: boolean): GameAudio
         if (!enabled || typeof AudioContext === "undefined")
             return;
 
-        function activate(): void {
+        // A suspended context can decode the ticks before the first gesture.
+        // Подготавливаем тики до первого нажатия, даже если воспроизведение ещё заблокировано.
+        function prepare(): void {
             if (document.hidden)
                 return;
             try {
-                const first = !player.current;
-                player.current ??= createPlayer(new AudioContext());
-                player.current.resume();
-                if (first)
-                    preload(player.current, settings, inGame);
+                if (player.current?.state === "closed") {
+                    player.current.dispose();
+                    player.current = null;
+                }
+                player.current ??= createPlayer(new AudioContext({ latencyHint: "interactive" }));
+                preload(player.current, settings, inGame);
             } catch {
-                // Audio can be unavailable. / Браузер может запретить звук.
+                // Retry on a user gesture. / Повторяем при действии пользователя.
             }
         }
 
-        function stop(): void {
-            player.current?.stop();
+        function activate(): void {
+            if (document.hidden)
+                return;
+            if (!player.current || player.current.state === "closed")
+                prepare();
+            if (navigator.userActivation?.hasBeenActive !== false)
+                player.current?.resume();
         }
 
-        if (player.current)
-            preload(player.current, settings, inGame);
-        else if (navigator.userActivation?.hasBeenActive)
-            activate();
+        function visibilityChanged(): void {
+            if (document.hidden) {
+                player.current?.stop();
+                return;
+            }
+
+            if (interfaceEnabled || inGame || player.current)
+                prepare();
+            if (navigator.userActivation?.hasBeenActive)
+                player.current?.resume();
+        }
+
+        visibilityChanged();
         document.addEventListener("pointerdown", activate, true);
         document.addEventListener("keydown", activate, true);
         document.addEventListener("click", activate, true);
-        document.addEventListener("visibilitychange", stop);
+        document.addEventListener("visibilitychange", visibilityChanged);
 
         return () => {
             document.removeEventListener("pointerdown", activate, true);
             document.removeEventListener("keydown", activate, true);
             document.removeEventListener("click", activate, true);
-            document.removeEventListener("visibilitychange", stop);
+            document.removeEventListener("visibilitychange", visibilityChanged);
         };
-    }, [enabled, settings, inGame]);
+    }, [enabled, interfaceEnabled, settings, inGame]);
 
     useLayoutEffect(() => () => {
         player.current?.dispose();
@@ -221,16 +238,28 @@ export function useAppAudio(settings: AudioSettings, inGame: boolean): GameAudio
         if (!interfaceEnabled)
             return;
 
-        let nextHover = 0;
+        let protectClickUntil = 0;
         function tick(name: InterfaceSound | null): void {
+            const current = player.current;
+            if (!name || !current || document.hidden)
+                return;
+
             // A new control under the pointer must not cut off the selection tick.
             // Появившаяся под указателем кнопка не должна обрывать звук выбора.
             const now = performance.now();
-            if (name === null || (name !== SELECT_SOUND && now < nextHover))
+            if (name === SELECT_SOUND)
+                protectClickUntil = now + 80;
+            else if (now < protectClickUntil)
                 return;
+            else if (current.state !== "running") {
+                // Never queue a blocked hover to play after a later click.
+                // Не откладываем заблокированное наведение до следующего нажатия.
+                if (!navigator.userActivation?.hasBeenActive)
+                    return;
+                current.resume();
+            }
 
-            nextHover = now + (name === SELECT_SOUND ? 80 : 55);
-            void player.current?.ui.play([{ name, delay: 0, rate: 1 }], settings).catch(() => {});
+            void current.ui.play([{ name, delay: 0, rate: 1 }], settings).catch(() => {});
         }
 
         function hoverSound(control: Element, keyboardFocus = false): InterfaceSound | null {

@@ -222,7 +222,8 @@ async function checkPreferences() {
     const errors = [];
     page.on("pageerror", error=>errors.push(error.message));
     try {
-        await page.goto(base);
+        const ticks = ["hover-base", "hover-card", "hover"].map(name => page.waitForResponse(response => response.url().endsWith(`/audio/${name}.wav`) && response.ok()));
+        await Promise.all([page.goto(base), ...ticks]);
         await page.getByRole("button",{name:"New game",exact:true}).waitFor();
         assert.equal(await page.locator("html").getAttribute("lang"),"en");
         await page.locator(".menu-language select").selectOption("ru");

@@ -134,15 +134,6 @@ button { cursor: pointer; }
     font: inherit;
 }
 
-.table-toolbar button:hover,
-.game-controls button:hover:not(:disabled, .primary-table-action),
-.center-actions button:hover:not(.primary-table-action),
-.exchange-guide button:hover:not(.primary-table-action),
-.card-actions button:hover:not(.primary-table-action) {
-    --hover-sound: standard;
-    background: var(--active);
-}
-
 .table-toolbar .settings-trigger {
     position: static;
     color: var(--ink);
@@ -249,14 +240,6 @@ button { cursor: pointer; }
 
 .primary-table-action:focus-visible {
     box-shadow: 0 0 0 1px var(--highlight), 0 0 16px color-mix(in srgb, var(--highlight) 52%, transparent);
-}
-
-@media (hover: hover) and (pointer: fine) {
-    .primary-table-action:hover {
-        --hover-sound: standard;
-        background: color-mix(in srgb, var(--table-accent) 94%, black);
-        box-shadow: 0 0 0 1px var(--highlight), 0 0 16px color-mix(in srgb, var(--highlight) 52%, transparent);
-    }
 }
 
 .key-hint { font: inherit; font-size: .78em; white-space: nowrap; }
@@ -531,7 +514,6 @@ button { cursor: pointer; }
     background: color-mix(in srgb, var(--pigment) 34%, #101010);
     border: 1px solid #e5efdd57;
 }
-.settings-trigger:hover { --hover-sound: standard; background: color-mix(in srgb, var(--pigment) 52%, #101010); }
 .modal-overlay {
     position: fixed;
     inset: 0;
@@ -593,7 +575,6 @@ button { cursor: pointer; }
     border-radius: 9px;
 }
 .modal-close { flex: 0 0 auto; }
-.modal-close:hover { --hover-sound: standard; background: var(--active); }
 .decision-controls { width: 100%; max-width: none; padding: 0; overflow-wrap: anywhere; }
 .preferences-choice { margin: 16px 0 0; padding: 0; border: none; min-width: 0; }
 .preferences-choice legend { margin-bottom: 5px; padding: 0; font-size: calc(14px * var(--text-scale)); font-weight: 600; }
@@ -610,7 +591,36 @@ button { cursor: pointer; }
 .swatches input { position: absolute; opacity: 0; }
 .swatches span { width: 23px; height: 23px; background: var(--pigment); border: 1px solid #80808066; border-radius: 50%; }
 .swatches input:checked + span { outline: 2px solid var(--ink); outline-offset: 2px; }
-button:focus-visible, select:focus-visible, .preferences-choice input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* Shared pointer feedback. Cards keep their own lift and sound. */
+/* Общая реакция на указатель. У карт остаются свои подъём и звук. */
+.rule-option, .preferences-toggle, summary, .sound-level input { border-radius: 7px; }
+@media (hover: hover) and (pointer: fine) {
+    :is(button:enabled:not(.hand-slot), .cut-controls select:enabled, summary, .sound-level input:enabled, label:has(input:enabled, select:enabled)):hover {
+        --hover-sound: standard;
+    }
+
+    :is(button:enabled:not(.hand-slot), .cut-controls select:enabled, summary, .sound-level input:enabled, .menu-language):hover:not(:focus-visible),
+    :is(.segments, .swatches) label:hover input:enabled:not(:focus-visible) + span,
+    :is(.rule-option, .preferences-toggle):hover:has(input:enabled) {
+        outline: 1px solid color-mix(in srgb, currentColor 68%, transparent);
+        outline-offset: -1px;
+    }
+
+    :is(.rule-option, .preferences-toggle):hover:has(input:enabled), summary:hover:not(:focus-visible) { outline-offset: 3px; }
+    .swatches label:hover input:checked + span { box-shadow: inset 0 0 0 2px var(--panel); }
+}
+
+.game-table button:enabled:active:not(.hand-slot),
+.game-table :is(.cut-controls select:enabled, summary, .menu-language, .rule-option:has(input:enabled), .preferences-toggle:has(input:enabled)):active,
+.game-table .segments label:active input:enabled + span {
+    background-color: var(--press-fill, color-mix(in srgb, var(--ink) 9%, var(--track)));
+}
+
+.primary-table-action { --press-fill: color-mix(in srgb, var(--table-accent) 90%, var(--table-accent-ink)); }
+.settings-trigger:not(.menu-button, .table-toolbar *) { --press-fill: color-mix(in srgb, var(--pigment) 52%, #101010); }
+.seat-transfer-target { --press-fill: color-mix(in srgb, var(--highlight) 14%, transparent); color: var(--table-text); }
+.swatches label:active input:enabled + span { box-shadow: inset 0 0 0 3px var(--panel); }
+button:focus-visible, select:focus-visible, summary:focus-visible, :is(.segments, .swatches) input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
 .hand-slot:focus-visible { outline: none; }
 .hand-slot:focus-visible:not(:disabled, [data-assigned="true"]) .playing-card { outline: 2px solid var(--highlight); outline-offset: -2px; }
 .hand-slot[data-assigned="true"]:focus-visible .hand-assignment { outline: 2px dashed var(--highlight); }
@@ -635,7 +645,6 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     font-size: calc(13px * var(--text-scale));
 }
 
-.preferences-categories button:hover, .preferences-reset button:hover, .sound-previews button:enabled:hover { --hover-sound: standard; background: var(--active); }
 .preferences-categories button[aria-pressed="true"] { background: var(--active); border-color: var(--accent); font-weight: 700; }
 .preferences-category .preferences-choice:first-child, .preferences-category .preferences-toggle:first-child { margin-top: 0; }
 .preferences-category > p { margin-block: 0; }
@@ -1321,7 +1330,6 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     border-radius: inherit;
     background: transparent;
 }
-.seat-transfer-target:hover { --hover-sound: standard; box-shadow: inset 0 0 0 1px var(--highlight); }
 
 .seat-transfer-undo {
     justify-self: center;
@@ -1331,7 +1339,6 @@ button:focus-visible, select:focus-visible, .preferences-choice input:focus-visi
     border: 1px solid var(--seam);
     border-radius: 6px;
 }
-.seat-transfer-undo:hover { --hover-sound: standard; background: var(--active); }
 .seat-transfer-undo span { color: var(--table-green); }
 
 /* ############## */

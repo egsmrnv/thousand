@@ -18,6 +18,38 @@
 .history-entry summary > strong { display: block; margin-block: 4px; }
 .history-entry .results-section { margin-top: 16px; }
 
+/* Local statistics. / Личная статистика. */
+.profile-stats {
+    font-size: calc(14px * var(--text-scale));
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.profile-stats :is(dl, dd) { margin: 0; }
+.profile-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    padding: 14px;
+    background: var(--track);
+    border-radius: 12px;
+}
+.profile-summary dd { font: 600 calc(26px * var(--text-scale))/1.2 Outfit, system-ui, sans-serif; }
+.profile-summary [data-stat="score"] { color: var(--table-green); }
+.profile-summary [data-negative="true"] { color: var(--table-red); }
+.profile-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+.profile-metrics div { display: flex; justify-content: space-between; gap: 12px; padding-block: 6px; border-bottom: 1px solid var(--seam); }
+.profile-metrics dd { font-weight: 600; }
+.profile-marriages { border-collapse: collapse; }
+.profile-marriages :is(th, td) { padding: 4px 6px; text-align: right; }
+.profile-marriages th:first-child { text-align: left; }
+.profile-marriages thead { background: var(--track); }
+.profile-marriages tbody th { font-weight: 500; }
+@media (max-width: 600px) {
+    .profile-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .profile-metrics { grid-template-columns: minmax(0, 1fr); }
+    .profile-marriages :is(th, td) { padding-inline: 2px; }
+}
+
 /* Chronological deal entries. / События раскладок. */
 .history-table .history-score, .history-table tfoot td { font-family: Outfit, system-ui, sans-serif; }
 .history-table tbody + tbody { border-top: 1px solid var(--seam); }
@@ -42,6 +74,5 @@
     color: inherit;
     text-align: start;
 }
-.attempt-content button:hover { --hover-sound: standard; background: var(--track); }
 .attempt-content .notice-line { align-items: start; padding-inline-start: 4px; }
 .notice-line .icon { width: 1.2em; height: 1.2em; }

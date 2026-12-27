@@ -23,7 +23,7 @@ const SAMPLE_GAIN: Partial<Record<SoundName, number>> = {
 
 export const SOUND_GROUPS = [
     { toggle: "interfaceSounds", level: "interfaceVolume", sounds: INTERFACE_SOUNDS, gain: 1 },
-    { toggle: "cardSounds", level: "cardVolume", sounds: CARD_SOUNDS, gain: 2 },
+    { toggle: "cardSounds", level: "cardVolume", sounds: CARD_SOUNDS, gain: 1.25 },
     { toggle: "eventSounds", level: "eventVolume", sounds: EVENT_SOUNDS, gain: 2 }
 ] as const;
 

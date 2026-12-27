@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { groupHistory, getHistoryRounds, readGameArchive, storeGameArchive } from "../src/web/game/archive.ts";
+import { GAME_PHASES, SUITS } from "thousand-game";
+import { createArchiveEntry, getLocalProfile, groupHistory, getHistoryRounds, readGameArchive, storeGameArchive } from "../src/web/game/archive.ts";
 
 function withStorage(storage, run) {
     const descriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
@@ -30,18 +31,18 @@ test("Archive stores and restores public game results", () => {
     const data = new Map();
     withStorage({ getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) }, () => {
         assert.deepEqual(readGameArchive(), []);
-        storeGameArchive([entry]);
+        assert.equal(storeGameArchive([entry]), true);
         assert.deepEqual(readGameArchive(), [entry]);
     });
 });
 
 test("Archive restores legacy scores without loading or rewriting detailed logs", () => {
     const { humanPlayerId, ...legacy } = entry;
-    for (const version of [1, 2, 3]) {
+    for (const version of [1, 2, 3, 4]) {
         const game = version === 1 ? legacy : { ...legacy, notices: [[1, 1, 0, "banana", 2], ["unknown"]] };
-        if (version === 3)
+        if (version >= 3)
             game.humanPlayerId = 1;
-        const expected = { ...entry, humanPlayerId: version === 3 ? 1 : humanPlayerId };
+        const expected = { ...entry, humanPlayerId: version >= 3 ? 1 : humanPlayerId };
         const raw = JSON.stringify({ version, games: [game] });
         let data = raw;
         withStorage({ getItem: () => data, setItem: (_, value) => { data = value; } }, () => {
@@ -49,10 +50,60 @@ test("Archive restores legacy scores without loading or rewriting detailed logs"
             assert.equal(data, raw);
             const next = { ...entry, id: "next", finishedAt: entry.finishedAt + 1 };
             storeGameArchive([{ ...next, notices: [{ kind: "victory" }], hand: ["private"] }]);
-            assert.deepEqual(JSON.parse(data), { version: 4, games: [next, expected] });
+            assert.deepEqual(JSON.parse(data), { version: 5, games: [next, expected] });
             assert.deepEqual(readGameArchive(), [next, expected]);
         });
     }
+});
+
+test("Local profile counts each finished game once, preserves negative scores and distinguishes missing details", () => {
+    const observation = {
+        phase: GAME_PHASES.FINISHED, playerId: 1, winnerId: 0, currentTrick: [], contract: null, bidding: null,
+        players: [{ playerId: 0, totalPoints: 1000 }, { playerId: 1, totalPoints: -1140 }],
+        roundHistory: [
+            { contractPlayerId: 1, contractAmount: 160, result: { roundNumber: 1, contractDone: true, players: [{ playerId: 0, previousPoints: 900, totalPoints: 950 }, { playerId: 1, isActive: true, previousPoints: -1200, totalPoints: -1040 }] },
+                players: [{ playerId: 0, roundPoints: 50, tricksWon: 4 }, { playerId: 1, roundPoints: 170, tricksWon: 7 }],
+                ownMarriages: [{ kind: SUITS.HEARTS, declared: true }, { kind: "ace", declared: false }] },
+            { contractPlayerId: 1, contractAmount: 100, result: { roundNumber: 2, resigned: true, players: [{ playerId: 0, previousPoints: 950, totalPoints: 1000 }, { playerId: 1, isActive: true, previousPoints: -1040, totalPoints: -1140 }] },
+                players: [{ playerId: 0, roundPoints: 0, tricksWon: 0 }, { playerId: 1, roundPoints: 0, tricksWon: 0 }], ownMarriages: [] }
+        ]
+    };
+    assert.throws(() => createArchiveEntry("live", { ...observation, phase: GAME_PHASES.PLAYING }, () => undefined));
+    const game = createArchiveEntry("finished", observation, () => undefined);
+    assert.equal(game.details.tricksWon, 7);
+    assert.equal(game.details.tricksPlayed, 11);
+    assert.equal(game.details.roundPoints, 170);
+    assert.deepEqual(game.details.marriages.map(({ received, declared }) => [received, declared]), [[1, 1], [0, 0], [0, 0], [0, 0], [1, 0]]);
+    let data = JSON.stringify({ version: 4, games: [{ ...entry, details: game.details }] });
+    withStorage({ getItem: () => data, setItem: (_, value) => { data = value; } }, () => {
+        assert.deepEqual(readGameArchive(), [entry]);
+        storeGameArchive([game, game]);
+        const games = readGameArchive();
+        const profile = getLocalProfile(games);
+        assert.equal(profile.games, 2);
+        assert.equal(profile.wins, 1);
+        assert.equal(profile.score, -140);
+        assert.equal(profile.talonsTaken, 2);
+        assert.equal(profile.contractsDone, 1);
+        assert.equal(profile.bestContract, 160);
+        assert.equal(profile.detailedGames, 1);
+        assert.deepEqual(profile.marriages, game.details.marriages);
+        profile.marriages[0].received++;
+        assert.equal(getLocalProfile(games).marriages[0].received, 1);
+    });
+});
+
+test("Invalid local statistics never erase scores or persist unexpected fields", () => {
+    const details = { tricksWon: 2, tricksPlayed: 8, roundPoints: 20, marriages: [0, 1, 2, 3, "ace"].map(kind => ({ kind, received: 0, declared: 0 })) };
+    for (const invalid of [null, { ...details, tricksWon: 9 }, { ...details, tricksWon: -1 }, { ...details, roundPoints: 2.5 }, { ...details, marriages: [] }, { ...details, marriages: details.marriages.map(m => ({ ...m, declared: 1 })) }]) {
+        const data = JSON.stringify({ version: 5, games: [{ ...entry, details: invalid }] });
+        withStorage({ getItem: () => data }, () => assert.deepEqual(readGameArchive(), [entry]));
+    }
+    let data = null;
+    withStorage({ getItem: () => data, setItem: (_, value) => { data = value; } }, () => {
+        storeGameArchive([{ ...entry, details: { ...details, hand: [], marriages: details.marriages.map(m => ({ ...m, token: "secret" })) } }]);
+        assert.deepEqual(JSON.parse(data).games, [{ ...entry, details }]);
+    });
 });
 
 test("Archive ignores invalid or incompatible stored records", () => {
@@ -68,7 +119,7 @@ test("Archive leaves records written by a newer version intact", () => {
     let data = saved;
     withStorage({ getItem: () => data, setItem: (_, value) => { data = value; } }, () => {
         assert.deepEqual(readGameArchive(), []);
-        storeGameArchive([entry]);
+        assert.equal(storeGameArchive([entry]), false);
         assert.equal(data, saved);
     });
 });
@@ -105,8 +156,9 @@ test("Archive projects public fields and ignores inconsistent player and round r
 test("Archive handles unavailable browser storage", () => {
     withStorage({ getItem: () => { throw new Error("Unavailable"); }, setItem: () => { throw new Error("Unavailable"); } }, () => {
         assert.deepEqual(readGameArchive(), []);
-        assert.doesNotThrow(() => storeGameArchive([entry]));
+        assert.equal(storeGameArchive([entry]), false);
     });
+    withStorage({ getItem: () => null, setItem: () => { throw new Error("Quota exceeded"); } }, () => assert.equal(storeGameArchive([entry]), false));
 });
 
 test("Round history uses the engine result instead of recalculating points", () => {

@@ -2,7 +2,9 @@ import { useState } from "react";
 import type { ReactElement } from "react";
 import type { GameController, TableObservation } from "../game/types.ts";
 import type { ArchiveEntry, HistoryPlayer, HistoryRound } from "../game/archive.ts";
-import { getHistoryPlayers, getHistoryRounds, groupHistory } from "../game/archive.ts";
+import { getHistoryPlayers, getHistoryRounds, getLocalProfile, groupHistory } from "../game/archive.ts";
+import { usePreferences } from "../preferences/context.ts";
+import { SuitLabel } from "../components/TrickControls.tsx";
 import { useTranslation } from "../locale-context.ts";
 import { ScreenFrame } from "./ScreenFrame.tsx";
 import { isAlert } from "../game/events.ts";
@@ -93,6 +95,57 @@ export function CurrentRoundHistory({ observation, getBotId, finished = false }:
 }
 
 // ##############
+// Local profile.
+// Локальный профиль.
+// ##############
+
+function ProfileStatistics({ archive }: { readonly archive: readonly ArchiveEntry[] }): ReactElement {
+    const { language, t } = useTranslation();
+    const { preferences: { appearance } } = usePreferences();
+    const profile = getLocalProfile(archive);
+    const number = new Intl.NumberFormat(language).format;
+    const percentage = new Intl.NumberFormat(language, { style: "percent", maximumFractionDigits: 1 });
+    const metrics = [
+        ["talonsTaken", profile.talonsTaken],
+        ["tricksPlayed", profile.detailedGames ? profile.tricksPlayed : null],
+        ["contractsDone", profile.contractsDone],
+        ["tricksWon", profile.detailedGames ? profile.tricksWon : null],
+        ["bestContract", profile.bestContract],
+        ["roundPoints", profile.detailedGames ? profile.roundPoints : null]
+    ] as const;
+
+    return (
+        <section className="results-section profile-stats">
+            <header><h2>{t("localProfile")}</h2><p className="history-note">{t("profileScope")}</p></header>
+            <dl className="profile-summary">
+                <div><dt>{t("gamesPlayed")}</dt><dd>{number(profile.games)}</dd></div>
+                <div><dt>{t("gamesWon")}</dt><dd>{number(profile.wins)}</dd></div>
+                <div><dt>{t("winRate")}</dt><dd>{percentage.format(profile.wins / profile.games)}</dd></div>
+                <div><dt>{t("careerScore")}</dt><dd data-stat="score" data-negative={profile.score < 0}>{number(profile.score)}</dd></div>
+            </dl>
+            <dl className="profile-metrics">
+                {metrics.map(([key, value]) => (<div key={key}><dt>{t(key)}</dt><dd>{value === null ? "—" : number(value)}</dd></div>))}
+            </dl>
+            {profile.detailedGames > 0 && (
+                <table className="profile-marriages">
+                    <thead><tr><th scope="col">{t("marriageStats")}</th><th scope="col">{t("heldMarriages")}</th><th scope="col">{t("declaredMarriages")}</th></tr></thead>
+                    <tbody>
+                        {profile.marriages.map(({ kind, received, declared }) => (
+                            <tr key={kind}>
+                                <th scope="row">{kind === "ace" ? t("fourAces") : <SuitLabel suit={kind} style={appearance.style}/>}</th>
+                                <td>{number(received)}</td><td>{number(declared)}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            )}
+            {profile.detailedGames < profile.games && <p className="history-note">{t("profileDetailsNote", { count: number(profile.detailedGames), total: number(profile.games) })}</p>}
+            <p className="history-note">{t("profileCounting")}</p>
+        </section>
+    );
+}
+
+// ##############
 // Finished game archive.
 // Архив завершённых партий.
 // ##############
@@ -117,13 +170,22 @@ function ArchivedGame({ game, dateFormat, notices }: { readonly game: ArchiveEnt
     );
 }
 
-export function GameHistoryScreen({ archive, finishedLog, onBack }: { readonly archive: readonly ArchiveEntry[]; readonly finishedLog: { readonly id: string; readonly notices: readonly GameNotice[] } | null; readonly onBack: () => void }): ReactElement {
+export function GameHistoryScreen({ archive, saved, finishedLog, onBack }: { readonly archive: readonly ArchiveEntry[]; readonly saved: boolean; readonly finishedLog: { readonly id: string; readonly notices: readonly GameNotice[] } | null; readonly onBack: () => void }): ReactElement {
     const { language, t } = useTranslation();
     const dateFormat = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" });
 
     return (
         <ScreenFrame title={t("gameHistory")} onBack={onBack}>
-            {archive.length === 0 ? (<p>{t("emptyGameHistory")}</p>) : archive.map(game => (<ArchivedGame key={game.id} game={game} dateFormat={dateFormat} notices={finishedLog?.id === game.id ? finishedLog.notices : []}/>))}
+            {!saved && <p role="alert">{t("archiveNotSaved")}</p>}
+            {archive.length === 0 ? (<p>{t("emptyGameHistory")}</p>) : (
+                <>
+                    <ProfileStatistics archive={archive}/>
+                    <section className="results-section">
+                        <h2>{t("finishedGames")}</h2>
+                        {archive.map(game => (<ArchivedGame key={game.id} game={game} dateFormat={dateFormat} notices={finishedLog?.id === game.id ? finishedLog.notices : []}/>))}
+                    </section>
+                </>
+            )}
         </ScreenFrame>
     );
 }

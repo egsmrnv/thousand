@@ -1522,6 +1522,59 @@ function randomForOpeningHand(requiredCards, playerId = 0) {
     return () => samples.shift() ?? 0.99;
 }
 
+for (const allowAceMarriage of [false, true]) {
+    test(`Only the local player's scored marriages count, including a transferred pair, allowAceMarriage=${allowAceMarriage}`, () => {
+        const cards = createDeck().filter(card => card.rank === RANKS.ACE || ([SUITS.HEARTS, SUITS.SPADES].includes(card.suit) && [RANKS.KING, RANKS.QUEEN].includes(card.rank)));
+        const controller = createExchangeController(2, trickStrategy, { allowAceMarriage, requireTrickBeforeMarriage: false }, randomForOpeningHand(cards));
+        controller.take(0);
+        controller.exchange([{ recipientId: 1, card: { suit: SUITS.SPADES, rank: RANKS.QUEEN } }]);
+        controller.order(controller.getObservation().actions.minContract);
+        controller.reviewResignation(false);
+        controller.play({ suit: SUITS.HEARTS, rank: RANKS.KING }, true);
+        for (let step = 0; step < 35; step++) {
+            const state = controller.getObservation();
+            if (state.lastTrick)
+                controller.continueTrick();
+            else if (state.phase !== GAME_PHASES.PLAYING)
+                break;
+            else if (state.currentPlayerId === state.playerId)
+                controller.play(state.actions.legalMoves[0]);
+            else
+                controller.playBot();
+        }
+        assert.deepEqual(controller.getObservation().roundHistory, []);
+        const { ownMarriages } = controller.score().observation.roundHistory[0];
+        assert.deepEqual(ownMarriages.filter(m => m.kind === SUITS.HEARTS), [{ kind: SUITS.HEARTS, declared: true }]);
+        assert.deepEqual(ownMarriages.filter(m => m.kind === SUITS.SPADES), [{ kind: SUITS.SPADES, declared: false }]);
+        assert.equal(ownMarriages.some(m => m.kind === "ace"), allowAceMarriage);
+        ownMarriages[0].declared = false;
+        assert.equal(controller.getObservation().roundHistory[0].ownMarriages[0].declared, true);
+    });
+}
+
+test("A defender counts a marriage completed by a transfer without learning the bidder's other pair", () => {
+    const queen = { suit: SUITS.HEARTS, rank: RANKS.QUEEN };
+    const random = randomForOpeningHand([queen, { suit: SUITS.CLUBS, rank: RANKS.KING }, { suit: SUITS.CLUBS, rank: RANKS.QUEEN }], 1);
+    const strategy = (observation, profile, stage) => {
+        if (stage === "resignation")
+            return { kind: "resignContract" };
+        if (stage === "turn" && observation.phase === GAME_PHASES.EXCHANGING && !observation.actions.talonChoices.length)
+            return { kind: "exchangeCards", transfers: [{ recipientId: 0, card: queen }] };
+        return exchangeStrategy(observation, profile, stage);
+    };
+    const controller = createExchangeController(2, strategy, {}, random);
+    const before = controller.getObservation();
+    assert(before.hand.some(card => card.suit === SUITS.HEARTS && card.rank === RANKS.KING));
+    assert(!before.hand.some(card => getCardId(card) === getCardId(queen)));
+    controller.exchangeBot();
+    controller.exchangeBot();
+    controller.orderBot();
+    controller.reviewBotResignation();
+    const { ownMarriages } = controller.score().observation.roundHistory[0];
+    assert.deepEqual(ownMarriages.filter(pair => pair.kind === SUITS.HEARTS), [{ kind: SUITS.HEARTS, declared: false }]);
+    assert(!ownMarriages.some(pair => pair.kind === SUITS.CLUBS));
+});
+
 test("Playing a marriage card without declaring leaves no trick marker", () => {
     const card = { suit: SUITS.HEARTS, rank: RANKS.KING };
     const random = randomForOpeningHand([card, { suit: SUITS.HEARTS, rank: RANKS.QUEEN }]);

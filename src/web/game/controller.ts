@@ -1,4 +1,4 @@
-import { GAME_PHASES, BOLT_PENALTY_LIMIT, BARREL_PENALTY_POINTS, RANKS, getPenaltyPoints, createGame, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards, declareContract, canResignContract, resignContract, getResignationBaseScores, playCard, copyCard, getCardId, getCardsPoints, scoreRound } from "thousand-game";
+import { GAME_PHASES, BOLT_PENALTY_LIMIT, BARREL_PENALTY_POINTS, RANKS, getPenaltyPoints, createGame, startRound, cutDeck, dealRound, getActivePlayers, requestRedeal, startBidding, raiseBid, passBid, canChallengeBid, challengeBid, takeTalon, requestTalonRedeal, exchangeCards, findMarriages, findAceMarriage, declareContract, canResignContract, resignContract, getResignationBaseScores, playCard, copyCard, getCardId, getCardsPoints, scoreRound } from "thousand-game";
 import type { CutResult, CardTransfer, Card, PlayedCard, MarriageDeclaration, TrickResult, PlayCardResult, RoundResult, TrumpState } from "thousand-game";
 
 import { createBotSession, createPlayerObservation } from "../../bots/index.ts";
@@ -52,6 +52,7 @@ function copyCompletedRound(round: CompletedRound): CompletedRound {
     return {
         ...round,
         result: copyRoundResult(round.result),
+        ownMarriages: round.ownMarriages.map(marriage => ({ ...marriage })),
         players: round.players.map(player => ({ ...player }))
     };
 }
@@ -141,6 +142,7 @@ export function createGameController(configuration: GameConfiguration, random: G
     // ##############
     const noticeHistory: GameNotice[] = [];
     const roundHistory: CompletedRound[] = [];
+    let ownMarriages: CompletedRound["ownMarriages"] = [];
 
     // ##############
     // Player observation.
@@ -247,6 +249,7 @@ export function createGameController(configuration: GameConfiguration, random: G
 
     function completeShuffle(previousDealAttempt: number, preceding: readonly GameEvent[] = [], notices: readonly GameNotice[] = []): GameUpdate {
         confirmedBids.clear();
+        ownMarriages = [];
         const events = [...preceding];
         if (previousDealAttempt !== game.dealAttempt)
             events.push(dealAttemptStarted(previousDealAttempt));
@@ -588,10 +591,21 @@ export function createGameController(configuration: GameConfiguration, random: G
     // Получение прикупа и обмен картами.
     // ##############
 
+    // Sample the largest hand once, before giving cards away or after receiving them.
+    // Проверяем самую полную руку один раз, до передачи карт или после их получения.
+    function recordOwnMarriages(): void {
+        const hand = game.players[humanPlayerId].hand;
+        const pairs = findMarriages(hand).map(kind => ({ kind, declared: false }));
+        ownMarriages = game.rules.allowAceMarriage && findAceMarriage(hand) ? [...pairs, { kind: "ace", declared: false }] : pairs;
+    }
+
     function completeTalon(playerId: number): GameUpdate {
         const talon = game.exchange;
         if (talon === null)
             throw new Error("Missing confirmed talon.");
+
+        if (playerId === humanPlayerId)
+            recordOwnMarriages();
 
         return completeWithEvents([{ kind: "talonTaken", playerId, talonIndex: talon.talonIndex, count: talon.selectedTalon.length }]);
     }
@@ -600,6 +614,9 @@ export function createGameController(configuration: GameConfiguration, random: G
         const opponents = getActivePlayers(game).filter(player => player.id !== playerId);
         const handSizes = opponents.map(player => player.hand.length);
         apply();
+        if (playerId !== humanPlayerId)
+            recordOwnMarriages();
+
         const recipients = opponents.map((player, index) => ({ playerId: player.id, count: player.hand.length - handSizes[index] })).filter(({ count }) => count > 0);
         return completeWithEvents([{ kind: "cardsExchanged", playerId, recipients }]);
     }
@@ -740,6 +757,11 @@ export function createGameController(configuration: GameConfiguration, random: G
         const marriage = result.marriage;
         if (marriage !== null)
         {
+            if (playerId === humanPlayerId) {
+                const kind = marriage.kind === "ace" ? "ace" : marriage.suit;
+                ownMarriages = ownMarriages.map(pair => pair.kind === kind ? { kind, declared: true } : pair);
+            }
+
             lastMarriage = { ...copyPlayedCard(result.played), ...copyMarriage(marriage) };
             trickMarriageCardId = getCardId(card);
             events.push({ kind: "marriageDeclared", playerId, marriage: copyMarriage(marriage) });
@@ -843,6 +865,7 @@ export function createGameController(configuration: GameConfiguration, random: G
         // (!) Записываем историю только после успешного начисления очков.
         roundHistory.push({
             result,
+            ownMarriages,
             contractPlayerId: contract.playerId,
             contractAmount: contract.amount,
             players: game.players.map(player => ({

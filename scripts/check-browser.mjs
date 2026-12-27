@@ -295,10 +295,19 @@ async function checkPreferences() {
         await option(page,"Синий");
         const deckAuto = panel.getByRole("radio", { name: "Как у стола" });
         await deckAuto.locator("..").hover();
-        assert.equal(await deckAuto.evaluate(input => getComputedStyle(input).getPropertyValue("--hover-sound").trim()), "");
+        assert.equal(await deckAuto.evaluate(input => getComputedStyle(input).getPropertyValue("--hover-sound").trim()), "standard");
+        assert.equal(await deckAuto.evaluate(input => getComputedStyle(input.nextElementSibling).outlineStyle), "solid");
         const audioTab = panel.getByRole("button", { name: "Звук", exact: true });
+        const background = () => audioTab.evaluate(button => getComputedStyle(button).backgroundColor);
+        const resting = await background();
         await audioTab.hover();
         assert.equal(await audioTab.evaluate(button => getComputedStyle(button).getPropertyValue("--hover-sound").trim()), "standard");
+        assert.equal(await audioTab.evaluate(button => getComputedStyle(button).outlineStyle), "solid");
+        assert.equal(await background(), resting);
+        await page.mouse.down();
+        assert.notEqual(await background(), resting);
+        await page.mouse.up();
+        assert.equal(await audioTab.getAttribute("aria-pressed"), "true");
         await selectCategory(page,"Звук");
         const defaultVolume = panel.getByRole("radio", { name: "60%", exact: true });
         assert(await defaultVolume.isChecked());
@@ -308,8 +317,8 @@ async function checkPreferences() {
         const previews = panel.locator("[data-audio-preview]");
         assert.equal(await previews.count(), 13);
         const levels = panel.getByRole("slider");
-        assert.deepEqual(await levels.evaluateAll(inputs => inputs.map(input => input.valueAsNumber)), [33, 33, 33]);
-        const interfacePreviews = panel.locator(".sound-group").filter({ has: interfaceSounds }).locator("[data-audio-preview]");
+        assert.deepEqual(await levels.evaluateAll(inputs => inputs.map(input => input.valueAsNumber)), [40, 40, 40]);
+        const interfacePreviews = panel.locator(".sound-group").filter({ has: page.getByRole("checkbox", { name: "Звуки интерфейса" }) }).locator("[data-audio-preview]");
         assert.deepEqual(await interfacePreviews.evaluateAll(buttons => buttons.map(button => button.dataset.audioPreview)), ["hover-base", "hover-card", "hover"]);
         assert(await interfacePreviews.evaluateAll(buttons => buttons.every(button => !button.disabled)));
         const previewCut = panel.getByRole("button", { name: "Прослушать «Снятие колоды»" });
@@ -321,8 +330,8 @@ async function checkPreferences() {
         assert.equal(await panel.getByRole("alert").count(), 0);
         const cardLevel = panel.getByRole("slider", { name: "Звуки карт" });
         await press(cardLevel,"ArrowLeft");
-        assert.equal(await cardLevel.inputValue(), "32");
-        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("thousand.preferences")).preferences.audio.cardVolume), 32);
+        assert.equal(await cardLevel.inputValue(), "39");
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("thousand.preferences")).preferences.audio.cardVolume), 39);
         await press(cardLevel,"Home");
         assert(await panel.locator('[data-audio-preview="play"]').isDisabled());
         assert(await panel.locator('[data-audio-preview="marriage"]').isEnabled());
@@ -349,7 +358,7 @@ async function checkPreferences() {
         await press(panel.getByRole("button", { name: "Сбросить раздел" }));
         assert(await defaultVolume.isChecked());
         assert(await interfaceSounds.isChecked() && await cardSounds.isChecked() && await eventSounds.isChecked());
-        assert.deepEqual(await levels.evaluateAll(inputs => inputs.map(input => input.valueAsNumber)), [33, 33, 33]);
+        assert.deepEqual(await levels.evaluateAll(inputs => inputs.map(input => input.valueAsNumber)), [40, 40, 40]);
         await selectCategory(page,"Игра");
         const hint = panel.getByRole("checkbox",{name:"Показывать открытую карту прикупа на торгах"});
         assert(await hint.isChecked());
@@ -705,7 +714,7 @@ async function checkGameGuide() {
             await page.keyboard.press("Escape");
             await page.keyboard.press("q");
             await page.locator(".main-menu").waitFor();
-            for (const name of ru ? ["История игр", "О проекте"] : ["Game history", "About"]) {
+            for (const name of ru ? ["История и статистика", "О проекте"] : ["History & stats", "About"]) {
                 await press(page.getByRole("button", { name, exact: true }));
                 assert(await panel.locator("header h1").isVisible());
                 assert(await content.isVisible());
@@ -716,9 +725,15 @@ async function checkGameGuide() {
                     assert(await content.getByText(ru ? /Егор Смирнов/ : /Egor Smirnov/).isVisible());
                     assert.equal(await content.getByRole("link", { name: /Tabletop Tactile/ }).getAttribute("href"), "https://breathinghuman.itch.io/tabletop-tactile-50-card-board-game-sfx");
                     assert.equal(await content.getByRole("link", { name: /Crisp Cards/ }).getAttribute("href"), "https://anipixels.itch.io/crisp-cards");
+                    // Credits need scrolling on a narrow phone. Also check the natural panel height on desktop.
+                    // На узком телефоне список авторов прокручивается. На большом экране проверяем высоту по содержимому.
+                    await checkFramePlacement(page, name);
+                    await checkWindowScroll(content);
+                    await page.setViewportSize({ width: 1280, height: 1100 });
                 }
                 await checkFramePlacement(page, name, true);
                 await press(back);
+                await page.setViewportSize({ width: 320, height: 680 });
                 await page.locator(".main-menu").waitFor();
             }
         }
@@ -1015,7 +1030,7 @@ async function openSession({count, width, height, language, touch = false, dange
     await page.keyboard.press("Tab");
     assert.equal(await page.getByRole("button",{name:ru?"Начать с обучением":"Start with guidance",exact:true}).evaluate(el=>el === document.activeElement),true);
     await page.keyboard.press("Tab");
-    assert.equal(await page.getByRole("button",{name:ru?"История игр":"Game history",exact:true}).evaluate(el=>el === document.activeElement),true);
+    assert.equal(await page.getByRole("button",{name:ru?"История и статистика":"History & stats",exact:true}).evaluate(el=>el === document.activeElement),true);
     await page.keyboard.press("Tab");
     assert.equal(await menuSettings.evaluate(el=>el === document.activeElement),true);
     await page.keyboard.press("Tab");
@@ -1180,9 +1195,14 @@ async function openSession({count, width, height, language, touch = false, dange
     if (!touch) {
         await start.hover();
         await page.clock.runFor(200);
+        assert.equal(await startBackground(),greenBackground);
+        assert.equal(await start.evaluate(el => getComputedStyle(el).outlineStyle), "solid");
+        assert.equal(await start.evaluate(el => getComputedStyle(el).getPropertyValue("--hover-sound").trim()), "standard");
+        await page.mouse.down();
+        await page.clock.runFor(200);
         assert.notEqual(await startBackground(),greenBackground);
-        assert.notEqual(await start.evaluate(el=>getComputedStyle(el).boxShadow),"none");
         await page.mouse.move(0,0);
+        await page.mouse.up();
     }
     if (mode === "full" && count === 3)
         await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
@@ -1268,11 +1288,17 @@ async function run(config) {
         let checkedDecision = false;
         let checkedScore = false;
         let finished = false;
+        let finalNotice = false;
+        let effectsBeforeReload;
         const maxSteps = mode === "smoke" ? 140 : 3600;
         for (let i = 0; i < maxSteps; i++) {
             const personal = page.locator("#personal-notice[open]");
             if (await personal.count()) {
                 assert(await personal.locator(".notice-line").count());
+                if (await page.locator(".results-screen").count()) {
+                    finalNotice = true;
+                    assert.equal(await page.locator("[data-score-counting], [data-score-accent]").count(), 0);
+                }
                 await press(personal.getByRole("button", { name: /^(Понятно|Got it)$/ }));
                 continue;
             }
@@ -1287,9 +1313,13 @@ async function run(config) {
                 assert.equal(await page.locator(".card-play-effects").count(),0);
                 await page.waitForFunction(() => JSON.parse(localStorage.getItem("thousand.gameArchive"))?.games?.length === 1);
                 const archived = await page.evaluate(() => JSON.parse(localStorage.getItem("thousand.gameArchive")).games[0]);
+                assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("thousand.gameArchive")).games.length), 1);
                 assert.equal(archived.players.find(player => player.playerId === archived.winnerId).points,exactWinner);
                 assert.equal(archived.rounds.at(-1).scores.find(score => score.playerId === archived.winnerId).total,exactWinner);
                 assert(!Object.hasOwn(archived,"notices"));
+                assert(archived.details.tricksPlayed > 0);
+                assert(archived.details.tricksWon <= archived.details.tricksPlayed);
+                assert.equal(archived.details.marriages.length, 5);
                 const attempts = await page.locator(".results-screen .history-attempt").count();
                 assert(attempts >= archived.rounds.length);
                 const ownScore = archived.players.find(player => player.playerId === archived.humanPlayerId).points;
@@ -1300,9 +1330,11 @@ async function run(config) {
                 await page.screenshot({path:`${root}/results-${count}.png`});
                 if (count === 2) {
                     await confirmKeyboardExit(page,true);
-                    await press(page.getByRole("button", { name: /^(История игр|Game history)$/ }));
+                    await press(page.getByRole("button", { name: /^(История и статистика|History & stats)$/ }));
                     await press(page.locator(".history-entry summary").first());
+                    await page.locator(".history-entry[open] .history-table").waitFor();
                     assert.equal(await page.locator(".history-entry[open] .history-attempt").count(), attempts);
+                    effectsBeforeReload = await page.evaluate(() => window.cardPlayCheck);
                     await page.reload();
                 } else {
                     await press(page.getByRole("button",{name:/^(Play again|Играть снова)$/}));
@@ -1311,7 +1343,8 @@ async function run(config) {
                     await confirmKeyboardExit(page,true);
                 }
                 await page.getByRole("heading",{name:"Thousand",exact:true}).waitFor();
-                await press(page.getByRole("button", { name: /^(История игр|Game history)$/ }));
+                await press(page.getByRole("button", { name: /^(История и статистика|History & stats)$/ }));
+                assert.equal(await page.locator(".profile-stats [data-stat=score]").textContent(), new Intl.NumberFormat(ru ? "ru" : "en").format(ownScore));
                 await press(page.locator(".history-entry summary").first());
                 const history = page.locator(".history-entry[open] .history-table");
                 await history.waitFor();
@@ -2105,7 +2138,7 @@ async function run(config) {
                     moved=true;actions++;break;
                 }
             }
-            if (!moved) await page.clock.runFor(mode === "full" && !checkedScore && observedCardAction ? 100 : 2800);
+            if (!moved) await page.clock.runFor(!checkedBidLeader ? 250 : mode === "full" && !checkedScore && observedCardAction ? 100 : 2800);
             if (i === maxSteps - 1) throw new Error(`Never reached goal: ${count}, ${await page.locator("main").innerText()}`);
         }
         assert.equal(errors.length,0,errors.join("\n"));
@@ -2114,14 +2147,19 @@ async function run(config) {
         assert(checkedPause);
         assert(checkedBidLeader);
         if (mode === "full") {
-            const { plays, collections, announcements, deck, deals, transfers, scores } = await page.evaluate(() => window.cardPlayCheck);
+            const { plays, collections, announcements, deck, deals, transfers, scores } = effectsBeforeReload ?? await page.evaluate(() => window.cardPlayCheck);
             assert(deals.length >= 24);
             assert(checkedTransferBarrier);
             assert(checkedScore);
             assert(scores.some(effect => effect.className === "player-result-contract" && effect.duration === 300));
             assert(scores.some(effect => effect.values.some(({ actual, presentation }) => Number(actual) !== Number(presentation))));
             assert(scores.every(effect => !effect.cutMoving && effect.values.every(({ actual, presentation }) => /^-?\d+$/.test(actual) && /^-?\d+$/.test(presentation))));
-            assert(scores.some(effect => effect.className === "winner-avatar" && effect.victory && !effect.cardLayer && effect.duration === 450));
+            // A personal notice pauses presentation. Dismissal must not replay the victory animation.
+            // Личное уведомление приостанавливает показ. Закрытие не повторяет анимацию победы.
+            if (finalNotice)
+                assert.equal(scores.filter(effect => effect.victory).length, 0);
+            else
+                assert(scores.some(effect => effect.className === "winner-avatar" && effect.victory && !effect.cardLayer && effect.duration === 450));
             assert(transfers.some(flight => flight.kind === "talon" && flight.recipientId === "0" && flight.face));
             assert(transfers.some(flight => flight.kind === "exchange"));
             for (const key of new Set(transfers.map(flight => flight.key))) {
@@ -2197,7 +2235,7 @@ async function run(config) {
             if (count === 2) assert.equal(maxHandSize, 12);
         }
         if (mode === "motion") {
-            const { plays, collections, announcements, deck, deals, transfers, scores } = await page.evaluate(() => window.cardPlayCheck);
+            const { plays, collections, announcements, deck, deals, transfers, scores } = effectsBeforeReload ?? await page.evaluate(() => window.cardPlayCheck);
             assert.deepEqual([plays, collections, announcements, deck, deals, transfers, scores],[[],[],[],[],[],[],[]]);
             assert.equal(await page.locator(".card-motion, .deck-motion, .deal-motion, .transfer-flight, [data-transfer-pending], [data-deal-review], [data-deal-pending], [data-card-play-hidden], [data-card-collection-hidden], [data-deck-motion-hidden], [data-score-counting], [data-score-accent]").count(),0);
             assert(finished);

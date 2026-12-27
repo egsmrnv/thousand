@@ -165,11 +165,6 @@
     transition: background var(--motion-duration) ease-out;
 }
 
-.menu-button:hover {
-    --hover-sound: standard;
-    background: var(--active);
-}
-
 .menu-toolbar {
     position: relative;
     z-index: 1;
@@ -197,7 +192,7 @@
     font-size: calc(13px * var(--text-scale));
 }
 
-.menu-language:hover { --hover-sound: standard; background: color-mix(in srgb, var(--table-text) 10%, transparent); }
+.menu-language, .menu-about, .menu-secondary, .menu-button.settings-trigger { --press-fill: color-mix(in srgb, var(--table-text) 15%, transparent); }
 .menu-actions .settings-trigger {
     position: static;
     display: flex;
@@ -231,7 +226,7 @@
     border-color: var(--highlight);
     font-weight: 600;
 }
-.start-menu-button:hover { background: color-mix(in srgb, var(--table-accent) 94%, var(--table-accent-ink)); }
+.start-menu-button { --press-fill: color-mix(in srgb, var(--table-accent) 90%, var(--table-accent-ink)); }
 .menu-action-title { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .menu-session-summary { display: block; margin-top: 5px; font-size: calc(12px * var(--text-scale)); font-weight: 400; opacity: .75; }
 .menu-session-score { font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -241,8 +236,6 @@
     background: color-mix(in srgb, var(--table-text) 8%, transparent);
     border-color: color-mix(in srgb, var(--table-text) 22%, transparent);
 }
-.menu-button:not(.start-menu-button):hover,
-.menu-about:hover { --hover-sound: standard; background: color-mix(in srgb, var(--table-text) 15%, transparent); }
 .menu-secondary { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: 46px; }
 .menu-about { min-height: 44px; color: var(--table-text); background: transparent; border: 0; border-radius: 10px; font-size: calc(13px * var(--text-scale)); }
 

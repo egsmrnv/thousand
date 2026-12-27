@@ -1,4 +1,4 @@
-import type { GameRules, CutResult, CardTransfer, Card, PlayedCard, MarriageDeclaration, TrickResult, ResignationBaseScore, RoundResult } from "thousand-game";
+import type { GameRules, CutResult, CardTransfer, Card, Suit, PlayedCard, MarriageDeclaration, TrickResult, ResignationBaseScore, RoundResult } from "thousand-game";
 import type { BotId, PlayerObservation } from "../../bots/index.ts";
 import type { GameEventBatch, GameNotice } from "./events.ts";
 
@@ -48,6 +48,7 @@ export type RoundPlayerStatistics = {
 
 export type CompletedRound = {
     readonly result: RoundResult;
+    readonly ownMarriages: readonly { readonly kind: Suit | "ace"; readonly declared: boolean }[];
 
     readonly contractPlayerId: number;
     readonly contractAmount: number;

@@ -136,12 +136,8 @@
     border-radius: 10px;
 }
 
-.setup-button:hover:not(:disabled) {
-    --hover-sound: standard;
-    background: var(--active);
-}
-
 .setup-button.primary {
+    --press-fill: color-mix(in srgb, var(--accent) 90%, var(--ink));
     background: var(--accent);
     color: white;
 }
@@ -149,10 +145,6 @@
 .game-table[data-table-theme="dark"]
 .setup-button.primary {
     color: #141616;
-}
-
-.setup-button.primary:hover:not(:disabled) {
-    filter: brightness(1.1);
 }
 
 .setup-button:disabled {
@@ -283,11 +275,6 @@
     border-radius: 12px;
 
     text-align: center;
-}
-
-.opponent-card:hover:not(:disabled) {
-    --hover-sound: standard;
-    background: var(--active);
 }
 
 .opponent-card[aria-pressed="true"] {

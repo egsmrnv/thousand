@@ -90,6 +90,7 @@ export function App(): ReactElement {
     const [setup, setSetup] = useState<GameSetup>(() => createSetup(preferences));
     const [session, setSession] = useState<GameSession | null>(null);
     const [archive, setArchive] = useState(readGameArchive);
+    const [archiveSaved, setArchiveSaved] = useState(true);
     const savedArchive = useRef(archive);
     const [finishedLog, setFinishedLog] = useState<{ id: string; notices: TableObservation["notices"] } | null>(null);
     const { general: { language }, accessibility: { reducedMotion, textSize } } = preferences;
@@ -160,7 +161,7 @@ export function App(): ReactElement {
             return;
 
         savedArchive.current = archive;
-        storeGameArchive(archive);
+        setArchiveSaved(storeGameArchive(archive));
     }, [archive]);
 
     const archiveFinishedGame = useCallback((observation: TableObservation): void => {
@@ -253,7 +254,7 @@ export function App(): ReactElement {
                 return (<GameScreen gameAudio={gameAudio} seenLessons={session.seenLessons} key={session.controller.sessionId} controller={session.controller} onExit={openMenu} onReplay={replayGame} onFinished={archiveFinishedGame}/>);
 
             case "history":
-                return (<GameHistoryScreen archive={archive} finishedLog={finishedLog} onBack={openMenu}/>);
+                return (<GameHistoryScreen archive={archive} saved={archiveSaved} finishedLog={finishedLog} onBack={openMenu}/>);
 
             case "rules":
             case "about":

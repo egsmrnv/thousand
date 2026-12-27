@@ -217,6 +217,44 @@ async function confirmKeyboardExit(page, accept) {
     assert(confirmed);
 }
 
+async function checkAudioReturn() {
+    const page = await browser.newPage();
+    try {
+        await page.addInitScript(() => {
+            window.AudioContext = class extends AudioContext {
+                constructor(...args) {
+                    super(...args);
+                    window.audio = this;
+                }
+            };
+        });
+        await page.goto(base);
+        await page.locator(".start-menu-button").waitFor();
+        await page.keyboard.press("Tab");
+        await page.waitForFunction(() => window.audio.currentTime > 0);
+
+        // Switching applications can restore focus without changing page visibility.
+        // При смене приложения фокус может вернуться без изменения видимости страницы.
+        await page.evaluate(async () => {
+            window.originalAudio = window.audio;
+            await window.audio.suspend();
+            window.dispatchEvent(new Event("focus"));
+        });
+        await page.waitForFunction(() => window.audio.state === "running");
+        assert(await page.evaluate(() => window.audio === window.originalAudio));
+
+        await page.evaluate(async () => {
+            await window.audio.suspend();
+            window.audio.resume = () => new Promise(() => {});
+            window.dispatchEvent(new Event("focus"));
+        });
+        await page.waitForFunction(() => window.audio !== window.originalAudio && window.audio.currentTime > 0);
+        assert.equal(await page.evaluate(() => window.originalAudio.state), "closed");
+    } finally {
+        await page.close();
+    }
+}
+
 async function checkPreferences() {
     const page = await browser.newPage({viewport:{width:320,height:680}, reducedMotion:"no-preference"});
     const errors = [];
@@ -2187,6 +2225,7 @@ try {
             await run({ ...table, reducedMotion: mode === "motion" ? (table.count === 3 ? "all" : "game") : "off" });
     } else {
         await checkStaticMetadata();
+        await checkAudioReturn();
         await checkPreferences();
         await checkGameGuide();
         await checkTrainingAndRedeal();

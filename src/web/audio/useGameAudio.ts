@@ -38,10 +38,17 @@ async function loadSound(context: AudioContext, name: SoundName, signal: AbortSi
     return null;
 }
 
-function createPlayer(context: AudioContext) {
+function createAudioContext(): AudioContext {
+    return new AudioContext({ latencyHint: "interactive" });
+}
+
+function createPlayer() {
+    let context = createAudioContext();
     const loading = new AbortController();
     const buffers = new Map<SoundName, Promise<AudioBuffer | null>>();
     let unlocking: Promise<void> | undefined;
+    let recoveryTimer: number | undefined;
+    let paused = false;
 
     function sample(name: SoundName): Promise<AudioBuffer | null> {
         const loaded = buffers.get(name);
@@ -138,13 +145,62 @@ function createPlayer(context: AudioContext) {
         preview.stop();
     }
 
+    function pause(): void {
+        if (paused)
+            return;
+        paused = true;
+        window.clearTimeout(recoveryTimer);
+        stop();
+        if (context.state !== "running")
+            return;
+
+        // A quick return can precede completion of suspend().
+        // При быстром возврате страница может появиться до завершения suspend().
+        const current = context;
+        void current.suspend().then(() => {
+            if (!paused && !document.hidden && !loading.signal.aborted && current === context)
+                resume();
+        }).catch(() => {});
+    }
+
+    function restore(): void {
+        paused = false;
+        const time = context.currentTime;
+        if (time === 0 && !navigator.userActivation?.hasBeenActive)
+            return;
+
+        resume();
+        window.clearTimeout(recoveryTimer);
+        if (time === 0)
+            return;
+
+        // Safari may leave resume() pending or report "running" with a stalled audio clock.
+        // После возврата проверяем ход аудиочасов один раз. Сохраняем декодированные записи.
+        recoveryTimer = window.setTimeout(() => {
+            if (document.hidden || (context.state === "running" && context.currentTime > time))
+                return;
+
+            const previous = context;
+            try {
+                context = createAudioContext();
+            } catch {
+                return;
+            }
+            stop();
+            unlocking = undefined;
+            void previous.close().catch(() => {});
+            resume();
+        }, 500);
+    }
+
     function dispose(): void {
+        window.clearTimeout(recoveryTimer);
         loading.abort();
         stop();
         void context.close().catch(() => {});
     }
 
-    return { game, ui, preview, sample, resume, stop, dispose, get state() { return context.state; } };
+    return { game, ui, preview, sample, resume, pause, restore, dispose, get state() { return context.state; } };
 }
 
 // ##############
@@ -187,7 +243,7 @@ export function useAppAudio(settings: AudioSettings, inGame: boolean): GameAudio
                     player.current.dispose();
                     player.current = null;
                 }
-                player.current ??= createPlayer(new AudioContext({ latencyHint: "interactive" }));
+                player.current ??= createPlayer();
                 preload(player.current, settings, inGame);
             } catch {
                 // Retry on a user gesture. / Повторяем при действии пользователя.
@@ -203,29 +259,41 @@ export function useAppAudio(settings: AudioSettings, inGame: boolean): GameAudio
                 player.current?.resume();
         }
 
-        function visibilityChanged(): void {
+        function pause(): void {
+            player.current?.pause();
+        }
+
+        function restore(): void {
             if (document.hidden) {
-                player.current?.stop();
+                pause();
                 return;
             }
 
             if (interfaceEnabled || inGame || player.current)
                 prepare();
-            if (navigator.userActivation?.hasBeenActive)
-                player.current?.resume();
+            player.current?.restore();
         }
 
-        visibilityChanged();
+        if (interfaceEnabled || inGame || player.current)
+            prepare();
+        if (!document.hidden && navigator.userActivation?.hasBeenActive)
+            player.current?.resume();
         document.addEventListener("pointerdown", activate, true);
         document.addEventListener("keydown", activate, true);
         document.addEventListener("click", activate, true);
-        document.addEventListener("visibilitychange", visibilityChanged);
+        document.addEventListener("visibilitychange", restore);
+        window.addEventListener("pagehide", pause);
+        window.addEventListener("pageshow", restore);
+        window.addEventListener("focus", restore);
 
         return () => {
             document.removeEventListener("pointerdown", activate, true);
             document.removeEventListener("keydown", activate, true);
             document.removeEventListener("click", activate, true);
-            document.removeEventListener("visibilitychange", visibilityChanged);
+            document.removeEventListener("visibilitychange", restore);
+            window.removeEventListener("pagehide", pause);
+            window.removeEventListener("pageshow", restore);
+            window.removeEventListener("focus", restore);
         };
     }, [enabled, interfaceEnabled, settings, inGame]);
 

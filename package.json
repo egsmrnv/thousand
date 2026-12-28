@@ -14,19 +14,24 @@
     "cli": "node src/cli/index.ts",
     "simulate:bots": "node scripts/simulate-bots.mjs",
     "evaluate:bots": "node scripts/evaluate-strategies.mjs",
+    "lan": "vite build src/web --mode lan --outDir dist-lan && node --env-file-if-exists=.env src/server/start.ts",
     "web": "vite src/web",
     "build:web": "vite build src/web --base ./",
     "web:studio": "vite tools/card-studio --port 5174"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
     "typescript": "6.0.3",
     "vite": "^8.4.1"
   },
   "dependencies": {
+    "nodemailer": "^11.4.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "ws": "^8.23.4"
   }
 }

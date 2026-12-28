@@ -14,6 +14,7 @@ import type { GameAudioOutput } from "../audio/useGameAudio.ts";
 import { useGame } from "../game/useGame.ts";
 import { getAutomaticPlayerId } from "../game/automation.ts";
 
+import type { DuelController } from "../../multiplayer/protocol.ts";
 import type { GameController, TableObservation } from "../game/types.ts";
 import { usePreferences } from "../preferences/context.ts";
 
@@ -78,11 +79,11 @@ const DECISION_TIPS: Record<NonNullable<ReturnType<typeof getTableDecision>>, Me
 type GameScreenProps = {
     readonly gameAudio: GameAudioOutput;
     readonly seenLessons: Set<GamePhase>;
-    readonly controller: GameController;
+    readonly controller: GameController | DuelController;
 
     readonly onExit: () => void;
-    readonly onReplay: () => void;
-    readonly onFinished: (observation: TableObservation) => void;
+    readonly onReplay?: () => void;
+    readonly onFinished?: (observation: TableObservation) => void;
 };
 
 // ##############
@@ -137,8 +138,16 @@ export function GameScreen({ gameAudio, seenLessons, controller, onExit, onRepla
     const maxCutCount = observation.actions.maxCutCount;
 
     const players = getTablePlayers(observation, game.getBotId, language);
+    const seatLabel = "send" in controller ? t("player", { number: observation.playerId + 1 }) : null;
     const isHumanReviewing = observation.handReviewPlayerId === observation.playerId;
     const humanPlayer = players.find(player => player.isHuman);
+
+    const needsInput = decisionKind !== null || handInteraction.canPlay || isHumanReviewing || maxCutCount !== null;
+    const tabTitle = seatLabel && [needsInput && t("duelYourTurn"), seatLabel, "Thousand"].filter(Boolean).join(" · ");
+    useEffect(() => {
+        if (tabTitle)
+            document.title = tabTitle;
+    }, [tabTitle]);
 
     useLayoutEffect(() => {
         if (gameplay.training && !paused && !presenting && !seenLessons.has(observation.phase))
@@ -152,7 +161,7 @@ export function GameScreen({ gameAudio, seenLessons, controller, onExit, onRepla
 
     useEffect(() => {
         if (observation.phase === GAME_PHASES.FINISHED)
-            onFinished(observation);
+            onFinished?.(observation);
     }, [observation, onFinished]);
 
     useLayoutEffect(() => {
@@ -306,7 +315,7 @@ export function GameScreen({ gameAudio, seenLessons, controller, onExit, onRepla
         const active = observation.phase !== GAME_PHASES.WAITING && observation.phase !== GAME_PHASES.FINISHED;
         // Keyboard activation and shortcut clicks have a click count of zero.
         // При активации с клавиатуры или через шорткат счётчик кликов равен нулю.
-        if ((!active && event.detail > 0) || window.confirm(t(active ? "confirmExit" : "confirmReturnToMenu")))
+        if ((!active && event.detail > 0) || window.confirm(t(active ? ("send" in controller ? "confirmLeaveDuel" : "confirmExit") : "confirmReturnToMenu")))
             onExit();
     }
 
@@ -396,7 +405,7 @@ export function GameScreen({ gameAudio, seenLessons, controller, onExit, onRepla
 
     const tableStatus = (
         <div className="table-status">
-            <div className="table-phase">{t("roundNumber", { number: observation.roundNumber })} · {phaseName}</div>
+            <div className="table-phase">{seatLabel && <>{seatLabel} · </>}{t("roundNumber", { number: observation.roundNumber })} · {phaseName}</div>
             {handInteraction.dangerZone && (<strong className="danger-zone-label"><span aria-hidden="true">⚠</span> {t("dangerActive")}</strong>)}
         </div>
     );

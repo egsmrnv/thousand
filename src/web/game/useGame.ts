@@ -1,5 +1,6 @@
 import { useState, useLayoutEffect, useRef, useCallback } from "react";
 import type { CardTransfer, Card } from "thousand-game";
+import type { DuelController, PlayerCommand } from "../../multiplayer/protocol.ts";
 
 import { getAutomaticAction, getAutomaticDelay, runAutomaticAction } from "./automation.ts";
 import { createGameEventDelivery } from "./events.ts";
@@ -24,7 +25,7 @@ type PresentEvents = (batch: GameEventBatch, before: TableObservation, after: Ta
  * (!) The complete GameState remains inside the controller.
  * (!) Полное состояние партии остаётся внутри контроллера.
  */
-export function useGame(controller: GameController, botSpeed: BotSpeed = "normal", paused = false, presenting = false, presenters: readonly PresentEvents[] = [], ...consumers: GameEventConsumer[]) {
+export function useGame(controller: GameController | DuelController, botSpeed: BotSpeed = "normal", paused = false, presenting = false, presenters: readonly PresentEvents[] = [], ...consumers: GameEventConsumer[]) {
     const { motion: { gameAnimations } } = usePreferences();
     const [observation, setObservation] = useState(() => controller.getObservation());
     const [error, setError] = useState<string | null>(null);
@@ -98,6 +99,31 @@ export function useGame(controller: GameController, botSpeed: BotSpeed = "normal
         }
     }, [controller, deliverEvents]);
 
+    const pendingTransfers = useRef<readonly CardTransfer[] | undefined>(undefined);
+
+    useLayoutEffect(() => {
+        if ("subscribe" in controller)
+            return controller.subscribe(snapshot => {
+                const expected = observationRef.current;
+                const transfers = pendingTransfers.current;
+                pendingTransfers.current = undefined;
+                if (expected !== null)
+                    execute(expected, () => snapshot.batch ? { observation: snapshot.observation, batch: snapshot.batch } : undefined, transfers);
+            });
+    }, [controller, execute]);
+
+    function dispatch(command: PlayerCommand, local: (game: GameController) => GameUpdate | void): void {
+        if (!active.current || observationRef.current !== observation)
+            return;
+
+        const transfers = command.kind === "exchange" ? command.transfers : undefined;
+        if ("send" in controller) {
+            pendingTransfers.current = transfers;
+            controller.send(command);
+        } else
+            execute(observation, () => local(controller), transfers);
+    }
+
     // ##############
     // Automatic game progression.
     // Автоматическое продвижение партии.
@@ -106,7 +132,7 @@ export function useGame(controller: GameController, botSpeed: BotSpeed = "normal
     const automaticAction = error === null ? getAutomaticAction(observation) : null;
 
     useLayoutEffect(() => {
-        if (paused || automaticAction === null)
+        if ("send" in controller || paused || automaticAction === null)
         {
             freshBatch.current = false;
             presentationStart.current = null;
@@ -146,17 +172,17 @@ export function useGame(controller: GameController, botSpeed: BotSpeed = "normal
         getBotId: controller.getBotId,
         error,
         automaticAction,
-        start: () => execute(observation, () => controller.start()),
-        cut: (count: number) => execute(observation, () => controller.cut(count)),
-        reviewHand: (redeal: boolean) => execute(observation, () => controller.reviewHand(redeal)),
-        raise: (amount: number) => execute(observation, () => controller.raise(amount)),
-        pass: () => execute(observation, () => controller.pass()),
-        challenge: (check: boolean) => execute(observation, () => controller.challenge(check)),
-        take: (index: 0 | 1) => execute(observation, () => controller.take(index)),
-        redealTalon: () => execute(observation, () => controller.redealTalon()),
-        exchange: (transfers: readonly CardTransfer[]) => execute(observation, () => controller.exchange(transfers), transfers),
-        order: (amount: number) => execute(observation, () => controller.order(amount)),
-        reviewResignation: (resign: boolean) => execute(observation, () => controller.reviewResignation(resign)),
-        play: (card: Card, declareMarriage: boolean = false) => execute(observation, () => controller.play(card, declareMarriage))
+        start: () => dispatch({ kind: "start" }, game => game.start()),
+        cut: (count: number) => dispatch({ kind: "cut", count }, game => game.cut(count)),
+        reviewHand: (redeal: boolean) => dispatch({ kind: "reviewHand", redeal }, game => game.reviewHand(redeal)),
+        raise: (amount: number) => dispatch({ kind: "raise", amount }, game => game.raise(amount)),
+        pass: () => dispatch({ kind: "pass" }, game => game.pass()),
+        challenge: (check: boolean) => dispatch({ kind: "challenge", check }, game => game.challenge(check)),
+        take: (index: 0 | 1) => dispatch({ kind: "take", index }, game => game.take(index)),
+        redealTalon: () => dispatch({ kind: "redealTalon" }, game => game.redealTalon()),
+        exchange: (transfers: readonly CardTransfer[]) => dispatch({ kind: "exchange", transfers }, game => game.exchange(transfers)),
+        order: (amount: number) => dispatch({ kind: "order", amount }, game => game.order(amount)),
+        reviewResignation: (resign: boolean) => dispatch({ kind: "reviewResignation", resign }, game => game.reviewResignation(resign)),
+        play: (card: Card, declareMarriage: boolean = false) => dispatch({ kind: "play", card, declareMarriage }, game => game.play(card, declareMarriage))
     };
 }

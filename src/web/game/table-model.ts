@@ -18,6 +18,7 @@ export type TablePlayer = PublicPlayerState & {
     readonly seat: TableSeat;
     readonly name: string;
     readonly symbol: string;
+    readonly photo?: string;
 
     readonly isHuman: boolean;
     readonly isDealer: boolean;
@@ -59,14 +60,16 @@ export function getTablePlayers(observation: TableObservation, getBotId: (player
     return orderedPlayers.map((player, index) => {
         const isHuman = player.playerId === observation.playerId;
         const contract = observation.contract?.playerId === player.playerId ? observation.contract : null;
+        const member = observation.profiles?.[player.playerId];
         const botId = getBotId(player.playerId);
         const profile = botId === undefined ? undefined : getBotProfile(botId);
 
         return {
             ...player,
             seat: seats[index],
-            name: isHuman ? translate(language, "you") : profile?.name[language] ?? translate(language, "player", { number: player.playerId + 1 }),
-            symbol: isHuman ? "●" : profile?.symbol ?? "●",
+            name: isHuman ? translate(language, "you") : member?.nickname ?? profile?.name[language] ?? translate(language, "player", { number: player.playerId + 1 }),
+            symbol: member?.avatar ?? profile?.symbol ?? "●",
+            ...(member?.photo ? { photo: member.photo } : {}),
             isHuman,
             isDealer: player.playerId === observation.dealerId,
             isCurrent: observation.lastTrick === null && player.playerId === (observation.handReviewPlayerId ?? observation.challengePlayerId ?? observation.resignationPlayerId ?? observation.currentPlayerId),

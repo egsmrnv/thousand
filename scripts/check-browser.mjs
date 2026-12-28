@@ -3,6 +3,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { getCardId } from "thousand-game";
 import { BOT_IDS, getBotProfile } from "../src/bots/index.ts";
 
 const playwrightPath = process.env.THOUSAND_PLAYWRIGHT;
@@ -1030,6 +1031,11 @@ async function openSession({count, width, height, language, touch = false, dange
     await page.keyboard.press("Tab");
     assert.equal(await page.getByRole("button",{name:ru?"Начать с обучением":"Start with guidance",exact:true}).evaluate(el=>el === document.activeElement),true);
     await page.keyboard.press("Tab");
+    const duel = page.getByRole("button",{name:ru?"Игра по сети":"Multiplayer",exact:true});
+    if (await duel.count()) {
+        assert.equal(await duel.evaluate(el=>el === document.activeElement),true);
+        await page.keyboard.press("Tab");
+    }
     assert.equal(await page.getByRole("button",{name:ru?"История и статистика":"History & stats",exact:true}).evaluate(el=>el === document.activeElement),true);
     await page.keyboard.press("Tab");
     assert.equal(await menuSettings.evaluate(el=>el === document.activeElement),true);
@@ -2250,8 +2256,202 @@ async function run(config) {
     }
 }
 
+async function playRoomDeal(tabs) {
+    const host = tabs[0];
+    const deadline = Date.now() + 90000;
+    const next = ".next-round-button";
+    const choices = [
+        ".cut-controls button",
+        "#game-decision[open] .bidding-controls button:last-child",
+        "#game-decision[open] .exchange-controls button",
+        "#game-decision[open] .contract-controls button[aria-keyshortcuts=Enter]",
+        "#game-decision[open] .contract-controls .primary-table-action",
+        "#game-decision[open] .center-actions button:last-child",
+        ".center-actions:not([inert]) button[aria-keyshortcuts=Enter]",
+        ".card-actions button.primary-table-action",
+        ".seat-transfer-target",
+        ".hand-slot:enabled:not([data-assigned=true])"
+    ];
+    while (!(await Promise.all(tabs.map(page => page.locator(next).isVisible()))).every(Boolean)) {
+        assert(Date.now() < deadline, "Room game stalled");
+        for (const page of tabs) {
+            if (!/Ваш ход|Your turn/.test(await page.title())) continue;
+            for (const selector of choices) {
+                const button = page.locator(selector).first();
+                if (!await button.isVisible() || await button.evaluate(element => !!element.closest("[inert]"))) continue;
+                await press(button);
+                break;
+            }
+        }
+        await host.waitForTimeout(100);
+    }
+}
+
+async function checkLocalDuel() {
+    const context = await browser.newContext({ viewport: { width: 1180, height: 820 }, reducedMotion: "reduce" });
+    const errors = [];
+    context.on("page", page => {
+        page.on("pageerror", error => errors.push(error.message));
+        page.on("console", message => {
+            if (message.type() === "error") errors.push(message.text());
+        });
+    });
+
+    try {
+        const host = await context.newPage();
+        await host.goto(base);
+        await host.locator(".menu-language select").selectOption("ru");
+        await host.getByRole("button", { name: "Игра по сети" }).click();
+        await host.getByRole("button", { name: "Создать комнату" }).click();
+        const open = host.getByRole("button", { name: "Открыть вторую вкладку" });
+        await open.waitFor();
+        await host.screenshot({ path: join(root, "duel-lobby.png"), animations: "disabled" });
+        const [guest] = await Promise.all([context.waitForEvent("page"), open.click()]);
+        await guest.setViewportSize({ width: 390, height: 844 });
+        const tabs = [host, guest];
+        for (const [index, page] of tabs.entries()) {
+            await page.locator(".play-screen").waitFor();
+            assert.match(await page.title(), new RegExp("Игрок " + (index + 1)));
+            assert.equal(await page.locator("vite-error-overlay").count(), 0);
+        }
+
+        // Repeated cuts are possible before a valid deal.
+        // До успешной раздачи возможны повторные снятия.
+        const deadline = Date.now() + 90000;
+        while (await host.locator(".hand-slot").count() === 0) {
+            assert(Date.now() < deadline, "No deal in the two-tab game");
+            for (const page of tabs) {
+                const cut = page.locator(".cut-controls button");
+                if (await cut.isVisible()) await cut.click();
+            }
+            await host.waitForTimeout(120);
+        }
+        const hands = [];
+        for (const [i, page] of tabs.entries()) {
+            await page.locator(".hand-slot").nth(9).waitFor();
+            const cards = await page.locator(".hand-slot").evaluateAll(slots => slots.map(slot => slot.dataset.cardId));
+            assert.equal(cards.length, 10);
+            hands.push(cards);
+            await page.screenshot({ path: join(root, "duel-player-" + (i + 1) + ".png"), animations: "disabled" });
+        }
+        assert.equal(new Set(hands.flat()).size, 20);
+        await guest.reload();
+        await guest.locator(".hand-slot").nth(9).waitFor();
+        assert.deepEqual(await guest.locator(".hand-slot").evaluateAll(slots => slots.map(slot => slot.dataset.cardId)), hands[1]);
+
+        await playRoomDeal(tabs);
+        await host.locator(".next-round-button").click();
+        for (const page of tabs)
+            await page.locator(".table-phase").filter({ hasText: "№2" }).waitFor();
+        guest.once("dialog", dialog => dialog.accept());
+        await guest.locator(".exit-trigger").click();
+        await guest.locator(".main-menu").waitFor();
+        await host.getByText("Стол закрыт", { exact: false }).waitFor();
+        assert.deepEqual(errors, []);
+        console.log("Local duel: two private hands, reload, scoring, next round and exit OK");
+    } finally {
+        await context.close();
+    }
+}
+
+async function checkLanRoom(count) {
+    const pages = [];
+    const snapshots = [];
+    const errors = [];
+    async function open(url, width) {
+        const seat = pages.length;
+        const page = await browser.newPage({ viewport: { width, height: 844 }, hasTouch: seat !== 0, reducedMotion: "reduce" });
+        pages.push(page);
+        page.on("pageerror", error => errors.push(error.message));
+        page.on("console", message => {
+            if (message.type() === "error") errors.push(message.text());
+        });
+        page.on("websocket", socket => {
+            if (!socket.url().endsWith("/__thousand/rooms")) return;
+            socket.on("framereceived", ({ payload }) => {
+                const message = JSON.parse(payload);
+                if (message.kind === "game") snapshots[seat] = message.snapshot;
+            });
+        });
+        await page.goto(url);
+        return page;
+    }
+    try {
+        const host = await open(base, 1180);
+        await host.locator(".menu-language select").selectOption("ru");
+        await host.getByRole("button", { name: "Игра по сети" }).click();
+        await host.getByRole("button", { name: String(count), exact: true }).click();
+        const nickname = await host.locator(".room-form input").inputValue();
+        await host.screenshot({ path: join(root, "room-setup.png") });
+        await host.locator(".room-form button[type=submit]").click();
+        const link = await host.locator(".room-link input").inputValue();
+        assert.match(link, /^http:\/\/[0-9.]+:\d+\/#room=[a-f0-9-]+$/);
+        assert.notEqual(new URL(link).origin, new URL(base).origin);
+        for (let seat = 1; seat < count; seat++) {
+            const guest = await open(link, seat === 1 ? 320 : 390);
+            const submit = guest.locator(".room-form button[type=submit]");
+            await submit.waitFor();
+            assert.equal(await guest.locator(".room-form input").count(), 1);
+            await fit(guest, "join", guest.viewportSize().width);
+            if (seat === 1) {
+                await guest.locator(".room-form input").fill(nickname.toUpperCase());
+                await submit.click();
+                await guest.locator(".room-form [role=alert]").waitFor();
+                await guest.locator(".room-form input").fill("ДлинныйНик" + nickname.slice(-5));
+                await guest.locator(".room-options button").nth(2).click();
+                await guest.screenshot({ path: join(root, "room-join.png") });
+            }
+            await submit.click();
+            if (seat < count - 1) {
+                await guest.locator(".duel-lobby").waitFor();
+                await fit(guest, "lobby", guest.viewportSize().width);
+                await guest.screenshot({ path: join(root, "room-wait.png") });
+            }
+        }
+        for (const page of pages) await page.locator(".play-screen").waitFor();
+        const deadline = Date.now() + 45000;
+        while (!snapshots.some(view => view.observation.hand.length)) {
+            assert(Date.now() < deadline, "No deal in LAN room");
+            for (const page of pages) {
+                const cut = page.locator(".cut-controls button");
+                if (await cut.isVisible()) await cut.click();
+            }
+            await host.waitForTimeout(120);
+        }
+        await pages[snapshots.findIndex(view => view.observation.hand.length)].locator(".hand-slot").first().waitFor();
+        assert.equal(new Set(snapshots.map(view => view.gameId)).size, 1);
+        assert.deepEqual(snapshots.map(view => view.observation.playerId), pages.map((_, seat) => seat));
+        assert.deepEqual(snapshots.map(view => view.observation.hand.length).sort(), count === 3 ? [7, 7, 7] : [0, 7, 7, 7]);
+        assert.equal(new Set(snapshots.flatMap(view => view.observation.hand.map(getCardId))).size, 21);
+        const first = snapshots[1];
+        await pages[1].reload();
+        await pages[1].locator(".play-screen").waitFor();
+        assert.deepEqual(snapshots[1].observation.hand, first.observation.hand);
+        assert.equal(snapshots[1].observation.playerId, 1);
+        for (const [seat, page] of pages.entries()) {
+            await fit(page, "LAN", page.viewportSize().width);
+            await page.screenshot({ path: join(root, "lan-" + count + "-" + seat + ".png") });
+        }
+        await playRoomDeal(pages);
+        for (const view of snapshots)
+            assert.deepEqual(view.observation.roundResult, snapshots[0].observation.roundResult);
+        host.once("dialog", dialog => dialog.accept());
+        await host.locator(".exit-trigger").click();
+        await pages[1].locator(".play-screen").waitFor({ state: "detached" });
+        assert.deepEqual(errors, []);
+        console.log("LAN room OK", count, "independent clients, guest nickname collision, private hands, reconnect and scoring");
+    } finally {
+        await Promise.all(pages.map(page => page.close()));
+    }
+}
+
 try {
-    if (mode === "training") {
+    if (mode === "lan") {
+        await checkLanRoom(3);
+        await checkLanRoom(4);
+    } else if (mode === "duel") {
+        await checkLocalDuel();
+    } else if (mode === "training") {
         await checkTrainingAndRedeal();
     } else if (mode === "full" || mode === "motion") {
         const tables = [

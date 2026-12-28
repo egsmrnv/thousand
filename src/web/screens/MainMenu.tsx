@@ -23,6 +23,7 @@ type MainMenuProps = {
     readonly activeGame: { readonly playerCount: number; readonly roundNumber: number; readonly score: number } | null;
     readonly onContinue: () => void;
     readonly onTraining: () => void;
+    readonly onDuel?: () => void;
     readonly onNewGame: () => void;
     readonly onHistory: () => void;
     readonly onRules: () => void;
@@ -34,7 +35,7 @@ type MainMenuProps = {
 // Главное меню.
 // ##############
 
-export function MainMenu({ activeGame, onContinue, onTraining, onNewGame, onHistory, onRules, onAbout }: MainMenuProps): ReactElement {
+export function MainMenu({ activeGame, onContinue, onTraining, onDuel, onNewGame, onHistory, onRules, onAbout }: MainMenuProps): ReactElement {
     const { t } = useTranslation();
     const [cards] = useState(() => drawMenuCards(() => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32));
     const { preferences, onChange } = usePreferences();
@@ -93,6 +94,7 @@ export function MainMenu({ activeGame, onContinue, onTraining, onNewGame, onHist
                     </div>
                     {activeGame !== null && (<button type="button" className="menu-button menu-secondary" onClick={onNewGame}><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>{t("newGame")}</button>)}
                     <button type="button" className="menu-button menu-secondary" onClick={onTraining}><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="m2 9 10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v7"/></svg>{t("startTraining")}</button>
+                    {onDuel && (<button type="button" className="menu-button menu-secondary" onClick={onDuel}><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><circle cx="8" cy="8" r="3.5"/><path d="M2 20v-1a6 6 0 0 1 12 0v1M15 5a3.5 3.5 0 0 1 0 7m2 2c3 .5 5 2.5 5 6"/></svg>{t("localDuel")}</button>)}
                     <button type="button" className="menu-button menu-secondary" onClick={onHistory}><Icon name="history"/>{t("gameHistory")}</button>
                     <PreferencesPanel showLabel/>
                     <button type="button" className="menu-button menu-secondary" onClick={onRules}><Icon name="rules"/>{t("gameRules")}</button>

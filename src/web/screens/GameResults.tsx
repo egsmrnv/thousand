@@ -33,7 +33,7 @@ type GameResultsProps = {
 
     readonly overlays: ReactNode;
     readonly getBotId: GameController["getBotId"];
-    readonly onReplay: () => void;
+    readonly onReplay?: () => void;
     readonly onExit: (event: MouseEvent<HTMLButtonElement>) => void;
 };
 
@@ -146,7 +146,7 @@ export function GameResults({ overlays, getBotId, headingRef, tableRef, observat
 
                 <footer className="setup-actions">
                     <button type="button" className="setup-button" aria-keyshortcuts={accessibility.enableLetterShortcuts ? "Q" : undefined} onClick={onExit}>{t("returnToMenu")}<KeyHint keyName="Q"/></button>
-                    <button type="button" className="setup-button primary" onClick={onReplay}>{t("replay")}</button>
+                    {onReplay && <button type="button" className="setup-button primary" onClick={onReplay}>{t("replay")}</button>}
                 </footer>
 
             </section>

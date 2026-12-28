@@ -1,3 +1,4 @@
+import type { PublicProfile } from "../../multiplayer/profile.ts";
 import type { GameRules, CutResult, CardTransfer, Card, Suit, PlayedCard, MarriageDeclaration, TrickResult, ResignationBaseScore, RoundResult } from "thousand-game";
 import type { BotId, PlayerObservation } from "../../bots/index.ts";
 import type { GameEventBatch, GameNotice } from "./events.ts";
@@ -62,6 +63,7 @@ export type CompletedRound = {
 // ##############
 
 export type TableObservation = PlayerObservation & {
+    readonly profiles?: readonly PublicProfile[];
     readonly dealAttempt: number;
     readonly deckCount: number;
     readonly talonCounts: readonly [number, number];

@@ -27,6 +27,8 @@ Pass the terminal to the named player before pressing Enter to view their hand. 
 
 Run `npm ci` and `npm run web`, then open the local URL printed in the terminal. The browser client supports complete local games for two, three or four players against computer opponents. New games default to four players. The setup screen shows the initial hands, talons and whether the dealer sits out.
 
+**Play over Wi-Fi.** Run `npm run lan` and open `http://localhost:8080/`. Choose **Multiplayer**, select 2–4 players, create a room and share its link with friends on the same trusted Wi-Fi. Guests join by nickname. The game starts when all seats fill. Reload the original tab to rejoin. Rooms live in memory and stay separate from the solo archive. For a two-tab game on one computer, `npm run web` also works. Accounts are available on localhost only. Email verification uses a test file until SMTP is configured. Yandex ID requires app credentials. [Setup](./MULTIPLAYER.md) · [Environment example](./.env.example)
+
 Run `npm run build:web` for a production build in `src/web/dist`. The [Vite configuration](./src/web/vite.config.ts) bundles React and React DOM separately so browsers can cache them across game updates.
 
 The English title, description and social preview are available in the initial HTML. Switching the browser interface to Russian updates the tab title and localized metadata. Crawlers and link preview services may read only the initial HTML. The favicon uses the original SVG brand mark. The Apple touch icon and social preview use its PNG version. The menu displays the primary SVG logo and a random black and red pair with a chance of a marriage. The relative build base keeps the asset paths portable. Canonical URLs, `og:url`, robots and sitemap entries depend on the public deployment address. [HTML metadata](./src/web/index.html)
@@ -127,7 +129,7 @@ The CLI and browser use the same opponent profiles, strategies and rules engine.
 | v0.4.0 | Browser Edition | React-based browser client and interactive game interface | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.4.0) |
 | v0.5.0 | Visual Design | Final card and table design, interface, accessibility, preferences, game history, illustrated guide and event support for future effects | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.5.0) |
 | v0.6.0 | Animations & Audio | Animate game actions and add sound effects | In progress |
-| v0.7.0 | Multiplayer | [Email sign-in, optional Yandex ID, private rooms, synchronized play, temporary avatars and shared table backgrounds with host permissions](./MULTIPLAYER.md) | Planned |
+| v0.7.0 | Multiplayer | [WebSocket rooms for 2–4 people on Wi-Fi, local profiles, email and Yandex ID setup, planned shared backgrounds](./MULTIPLAYER.md) | Local prototype |
 | v0.9.0 | Beta | Comprehensive testing, optimization and bug fixes | Planned |
 | v1.0.0 | Release | First stable public release | Planned |
 
@@ -136,7 +138,7 @@ and may evolve as the project progresses.
 
 ### Where to work
 
-The architecture guide traces a move from the interface to the engine, explains who owns the game state, and shows how to connect another client. [Architecture guide (in Russian)](./SCHEME.md) · [Local profile and archive](./src/web/game/archive.ts) · [Multiplayer proposal](./MULTIPLAYER.md)
+The architecture guide traces a move from the interface to the engine, explains who owns the game state, and shows how to connect another client. [Architecture guide (in Russian)](./SCHEME.md) · [Local profile and archive](./src/web/game/archive.ts) · [Multiplayer](./MULTIPLAYER.md) · [Local server](./src/server/rooms.ts) · [Protocol](./src/multiplayer/protocol.ts)
 
 Game rules live in [src/engine](./src/engine). The [CLI controller](./src/cli/game.ts) dispatches game phases to their handlers. The [Hot Seat screen](./src/cli/hotseat.ts) handles terminal handoffs. [render.ts](./src/cli/render.ts) draws the table and cards, and [results.ts](./src/cli/results.ts) displays round scores and the game winner. The [language catalogs](./src/cli/locales) contain the CLI messages and card labels. Clients and the simulator access the engine through one public entry point. From a module in this project:
 
@@ -203,6 +205,8 @@ npm run cli
 ### Игровой стол в браузере
 
 Выполните `npm ci` и `npm run web`, затем откройте локальный адрес из терминала. В браузере можно сыграть полную партию с компьютером за столом на двоих, троих или четверых. По умолчанию выбраны четыре игрока. На экране настройки видно, кому раздают карты, сколько прикупов и пропускает ли сдающий розыгрыш.
+
+**Игра по Wi-Fi.** Запустите `npm run lan` и откройте `http://localhost:8080/`. Выберите «Игра по сети», укажите 2–4 игрока, создайте комнату и передайте ссылку друзьям в той же доверенной сети Wi-Fi. Гости входят по нику. Партия начинается после заполнения стола. Чтобы вернуться, обновите исходную вкладку. Столы хранятся в памяти отдельно от архива игр с ботами. Для игры в двух вкладках также подходит `npm run web`. Аккаунты доступны на localhost. До настройки SMTP код регистрации попадает в тестовый файл. Для входа с Яндекс ID нужны ключи приложения. [Инструкция](./MULTIPLAYER.md) · [Настройки сервера](./.env.example)
 
 Команда `npm run build:web` создаёт сборку в `src/web/dist`. [Конфигурация Vite](./src/web/vite.config.ts) выносит React и React DOM в отдельный файл, который браузер может использовать из кэша при обновлении игры.
 
@@ -305,7 +309,7 @@ CLI и браузер используют общие профили, страт
 | v0.4.0 | Browser Edition | Браузерный клиент на React и интерактивный игровой интерфейс | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.4.0) |
 | v0.5.0 | Visual Design | Завершение оформления карт и стола, интерфейса, доступности, настроек, истории и иллюстрированного руководства. Подготовка событий для игровых эффектов | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.5.0) |
 | v0.6.0 | Animations & Audio | Анимации игровых действий и звуковое сопровождение | В работе |
-| v0.7.0 | Multiplayer | [Вход по почте и через Яндекс ID, закрытые комнаты, синхронизация партии, временные аватары и смена общего фона с разрешения хоста](./MULTIPLAYER.md) | Запланировано |
+| v0.7.0 | Multiplayer | [Комнаты WebSocket на 2–4 человека по Wi-Fi, локальные профили, настройка почты и Яндекс ID. В планах общие фоны](./MULTIPLAYER.md) | Локальный прототип |
 | v0.9.0 | Beta | Комплексное тестирование, оптимизация и исправление ошибок | Запланировано |
 | v1.0.0 | Release | Первая стабильная публичная версия | Запланировано |
 
@@ -314,7 +318,7 @@ CLI и браузер используют общие профили, страт
 
 ### Файлы проекта
 
-Архитектурная схема показывает, где хранится состояние партии, как ход человека или бота попадает в движок и как подключить другой интерфейс. [Схема проекта](./SCHEME.md) · [Локальный профиль и архив](./src/web/game/archive.ts) · [Проект сетевой игры](./MULTIPLAYER.md)
+Архитектурная схема показывает, где хранится состояние партии, как ход человека или бота попадает в движок и как подключить другой интерфейс. [Схема проекта](./SCHEME.md) · [Локальный профиль и архив](./src/web/game/archive.ts) · [Сетевая игра](./MULTIPLAYER.md) · [Локальный сервер](./src/server/rooms.ts) · [Протокол](./src/multiplayer/protocol.ts)
 
 Игровые правила находятся в [src/engine](./src/engine). [Контроллер CLI](./src/cli/game.ts) вызывает обработчик текущей фазы. [Экран Hot Seat](./src/cli/hotseat.ts) отвечает за передачу терминала. [render.ts](./src/cli/render.ts) выводит стол и карты, [results.ts](./src/cli/results.ts) — итог раздачи и победителя партии. [Языковые каталоги](./src/cli/locales) содержат тексты интерфейса и обозначения карт. Клиенты и симулятор обращаются к движку через единую точку входа. Пример для модуля внутри проекта:
 

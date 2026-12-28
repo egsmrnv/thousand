@@ -5,6 +5,9 @@ import type { BotId } from "../bots/index.ts";
 import type { GamePhase } from "thousand-game";
 import { GAME_PHASES } from "thousand-game";
 
+import { DuelScreen } from "./screens/DuelScreen.tsx";
+import { initialDuel, LOCAL_DUELS } from "./game/duel.ts";
+import type { DuelLaunch } from "./game/duel.ts";
 import { MainMenu } from "./screens/MainMenu.tsx";
 import { ConfigurationScreen } from "./screens/ConfigurationScreen.tsx";
 import { OpponentSelection } from "./screens/OpponentSelection.tsx";
@@ -28,7 +31,7 @@ import { getMotionPolicy, readSystemMotion, subscribeToSystemMotion } from "./mo
 // Навигация приложения.
 // ##############
 
-type AppScreen = | { readonly kind: "menu" } | { readonly kind: "configuration" } | { readonly kind: "opponents" } | { readonly kind: "game" } | { readonly kind: "history" } | { readonly kind: "rules" } | { readonly kind: "about" };
+type AppScreen = | { readonly kind: "duel"; readonly launch: DuelLaunch } | { readonly kind: "menu" } | { readonly kind: "configuration" } | { readonly kind: "opponents" } | { readonly kind: "game" } | { readonly kind: "history" } | { readonly kind: "rules" } | { readonly kind: "about" };
 
 type GameSession = {
     readonly training: boolean;
@@ -84,7 +87,10 @@ function handleShortcut(event: KeyboardEvent): void {
 // ##############
 
 export function App(): ReactElement {
-    const [screen, setScreen] = useState<AppScreen>({ kind: "menu" });
+    const [screen, setScreen] = useState<AppScreen>(() => {
+        const launch = initialDuel();
+        return launch ? { kind: "duel", launch } : { kind: "menu" };
+    });
     const [preferences, setPreferences] = useState(readPreferences);
     const [startTraining, setStartTraining] = useState(false);
     const [setup, setSetup] = useState<GameSetup>(() => createSetup(preferences));
@@ -96,7 +102,7 @@ export function App(): ReactElement {
     const { general: { language }, accessibility: { reducedMotion, textSize } } = preferences;
     const systemReduced = useSyncExternalStore(subscribeToSystemMotion, readSystemMotion);
     const motion = getMotionPolicy(reducedMotion, systemReduced);
-    const gameAudio = useAppAudio(preferences.audio, screen.kind === "game");
+    const gameAudio = useAppAudio(preferences.audio, screen.kind === "game" || screen.kind === "duel");
 
     // ##############
     // Document localization.
@@ -121,10 +127,11 @@ export function App(): ReactElement {
         };
 
         document.documentElement.lang = language;
-        document.title = title;
+        if (screen.kind !== "duel")
+            document.title = title;
         for (const [selector, content] of Object.entries(metadata))
             document.head.querySelector(selector)?.setAttribute("content", content);
-    }, [language]);
+    }, [language, screen.kind]);
 
     useLayoutEffect(() => {
         if (motion.gameAnimations)
@@ -238,8 +245,13 @@ export function App(): ReactElement {
                 const observation = session?.controller.getObservation();
                 const humanPlayer = observation?.players.find(player => player.playerId === observation.playerId);
                 const activeGame = observation !== undefined && humanPlayer !== undefined && observation.phase !== GAME_PHASES.FINISHED ? { playerCount: observation.players.length, roundNumber: Math.max(1, observation.roundNumber), score: humanPlayer.totalPoints } : null;
-                return (<MainMenu activeGame={activeGame} onContinue={continueGame} onNewGame={() => openNewGame()} onTraining={() => openNewGame(true)} onHistory={() => setScreen({ kind: "history" })} onRules={() => setScreen({ kind: "rules" })} onAbout={() => setScreen({ kind: "about" })}/>);
+                return (<MainMenu activeGame={activeGame} onDuel={LOCAL_DUELS ? () => setScreen({ kind: "duel", launch: { kind: "setup" } }) : undefined} onContinue={continueGame} onNewGame={() => openNewGame()} onTraining={() => openNewGame(true)} onHistory={() => setScreen({ kind: "history" })} onRules={() => setScreen({ kind: "rules" })} onAbout={() => setScreen({ kind: "about" })}/>);
             }
+
+            case "duel":
+                if (!LOCAL_DUELS)
+                    throw new Error("Local server unavailable.");
+                return (<DuelScreen launch={screen.launch} gameAudio={gameAudio} onBack={openMenu}/>);
 
             case "configuration":
                 return (<ConfigurationScreen setup={setup} onChange={setSetup} onContinue={openOpponents} onBack={openMenu}/>);

@@ -7,9 +7,10 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { createTransport } from "nodemailer";
 import { nicknameKey, validNickname, validAvatar, AVATARS } from "../multiplayer/profile.ts";
 import type { PublicProfile, AccountInfo } from "../multiplayer/profile.ts";
+import { createResults } from "./results.ts";
 import { isRecord } from "./room.ts";
 
-type User = { id: number; nickname: string | null; avatar: string; photo: string | null };
+type User = { id: number; owner: string; nickname: string | null; avatar: string; photo: string | null };
 type Challenge = { email: string; code: string; expires: number; attempts: number };
 
 function secret(): string {
@@ -38,6 +39,8 @@ export function createAccounts(directory = join(homedir(), ".thousand"), env = p
     mkdirSync(directory, { recursive: true, mode: 0o700 });
     const db = new DatabaseSync(join(directory, env.SMTP_URL && env.SMTP_FROM ? "players.sqlite" : "test-players.sqlite"));
     db.exec("CREATE TABLE IF NOT EXISTS players (id INTEGER PRIMARY KEY, email TEXT UNIQUE, password TEXT, yandex TEXT UNIQUE, nickname TEXT, nick_key TEXT UNIQUE, avatar TEXT NOT NULL DEFAULT '♠', photo TEXT)");
+    db.exec("CREATE TABLE IF NOT EXISTS profile_keys (player INTEGER PRIMARY KEY REFERENCES players(id), owner TEXT NOT NULL UNIQUE)");
+    const results = createResults(db);
     const sessions = new Map<string, { id: number; expires: number }>();
     const challenges = new Map<string, Challenge>();
     const pending = new Map<string, { verifier: string; expires: number }>();
@@ -60,7 +63,7 @@ export function createAccounts(directory = join(homedir(), ".thousand"), env = p
         const session = sessions.get(cookie(req, "thousand_session"));
         if (!session || session.expires <= Date.now())
             return;
-        return db.prepare("SELECT id, nickname, avatar, photo FROM players WHERE id=?").get(session.id) as User | undefined;
+        return db.prepare("SELECT id, owner, nickname, avatar, photo FROM players JOIN profile_keys ON player=id WHERE id=?").get(session.id) as User | undefined;
     }
 
     function reserved(key: string): boolean {
@@ -84,6 +87,7 @@ export function createAccounts(directory = join(homedir(), ".thousand"), env = p
             res.end();
         }
         function login(id: number): void {
+            db.prepare("INSERT INTO profile_keys VALUES (?, ?) ON CONFLICT(player) DO NOTHING").run(id, secret());
             sessions.delete(cookie(req, "thousand_session"));
             const key = secret();
             sessions.set(key, { id, expires: Date.now() + 86400000 });
@@ -121,17 +125,28 @@ export function createAccounts(directory = join(homedir(), ".thousand"), env = p
                 res.statusCode = 403;
                 return reply({ error: "invalid" });
             }
+            const saving = url.pathname === "/api/account/solo";
+            if (saving && !who(req)) return reply({ error: "credentials" });
             let body = "";
             req.setEncoding("utf8");
             for await (const chunk of req) {
                 body += chunk;
-                if (body.length > 4096) return reply({ error: "invalid" });
+                if (body.length > (saving ? 1024 * 1024 : 4096)) return reply({ error: "invalid" });
             }
             const input: unknown = JSON.parse(body);
             if (!isRecord(input)) return reply({ error: "invalid" });
             const user = who(req);
+            if (saving || input.kind === "history") {
+                if (!user || input.owner !== user.owner)
+                    return reply({ error: "credentials" });
+                if (saving) {
+                    results.solo(user.id, input.replay);
+                    return reply({ ok: true });
+                }
+                return reply({ games: results.history(user.id) });
+            }
             if (input.kind === "info") {
-                const info: AccountInfo = { profile: profile(user), signedIn: !!user, photo: user?.photo ?? undefined, yandex, localMail: !mail };
+                const info: AccountInfo = { owner: user?.owner, profile: profile(user), signedIn: !!user, photo: user?.photo ?? undefined, yandex, localMail: !mail };
                 return reply(info);
             }
 
@@ -215,5 +230,11 @@ export function createAccounts(directory = join(homedir(), ".thousand"), env = p
         }
     }
 
-    return { handle, account: (req: IncomingMessage) => profile(who(req)), reserved, dispose() { clearInterval(cleanup); db.close(); } };
+    function account(req: IncomingMessage) {
+        const user = who(req);
+        const identity = profile(user);
+        return user && identity ? { id: user.id, profile: identity } : undefined;
+    }
+
+    return { handle, account, reserved, recordRoom: results.room, dispose() { clearInterval(cleanup); db.close(); } };
 }

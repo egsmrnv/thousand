@@ -401,3 +401,8 @@
 .duel-seats div { overflow-wrap: anywhere; }
 .duel-seats span { flex-shrink: 0; }
 .duel-seats img, .seat-avatar > img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+
+@media (max-width: 590px) {
+    .room-identity strong { flex-basis: calc(100% - 56px); }
+    .room-identity button { flex: 1 1 auto; }
+}

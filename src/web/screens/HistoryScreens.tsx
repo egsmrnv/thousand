@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { ReactElement } from "react";
 import type { GameController, TableObservation } from "../game/types.ts";
+import type { AccountGame } from "../../multiplayer/profile.ts";
+import { account, syncResults } from "../game/account.ts";
 import type { ArchiveEntry, HistoryPlayer, HistoryRound } from "../game/archive.ts";
 import { getHistoryPlayers, getHistoryRounds, getLocalProfile, groupHistory } from "../game/archive.ts";
 import { usePreferences } from "../preferences/context.ts";
@@ -99,7 +101,7 @@ export function CurrentRoundHistory({ observation, getBotId, finished = false }:
 // Локальный профиль.
 // ##############
 
-function ProfileStatistics({ archive }: { readonly archive: readonly ArchiveEntry[] }): ReactElement {
+function ProfileStatistics({ archive, personal }: { readonly archive: readonly ArchiveEntry[]; personal?: boolean }): ReactElement {
     const { language, t } = useTranslation();
     const { preferences: { appearance } } = usePreferences();
     const profile = getLocalProfile(archive);
@@ -116,7 +118,7 @@ function ProfileStatistics({ archive }: { readonly archive: readonly ArchiveEntr
 
     return (
         <section className="results-section profile-stats">
-            <header><h2>{t("localProfile")}</h2><p className="history-note">{t("profileScope")}</p></header>
+            <header><h2>{t(personal ? "accountStatistics" : "localProfile")}</h2><p className="history-note">{t(personal ? "accountScope" : "profileScope")}</p></header>
             <dl className="profile-summary">
                 <div><dt>{t("gamesPlayed")}</dt><dd>{number(profile.games)}</dd></div>
                 <div><dt>{t("gamesWon")}</dt><dd>{number(profile.wins)}</dd></div>
@@ -157,7 +159,7 @@ function ArchivedGame({ game, dateFormat, notices }: { readonly game: ArchiveEnt
 
     return (
         <details className="results-details history-entry" onToggle={event => setExpanded(event.currentTarget.open)}>
-            <summary><span>{dateFormat.format(game.finishedAt)}</span><strong>{winner === undefined ? t("gameOver") : t("winnerName", { name: winner.name[language] })}</strong><small>{t("completedRounds", { count: game.rounds.length })}</small></summary>
+            <summary><span>{dateFormat.format(game.finishedAt)}{"mode" in game && " · " + t(game.mode === "solo" ? "accountSolo" : "accountRoom")}</span><strong>{winner === undefined ? t("gameOver") : t("winnerName", { name: winner.name[language] })}</strong><small>{t("completedRounds", { count: game.rounds.length })}</small></summary>
             {expanded && (
                 <>
                     <div className="results-standings">
@@ -170,9 +172,56 @@ function ArchivedGame({ game, dateFormat, notices }: { readonly game: ArchiveEnt
     );
 }
 
-export function GameHistoryScreen({ archive, saved, finishedLog, onBack }: { readonly archive: readonly ArchiveEntry[]; readonly saved: boolean; readonly finishedLog: { readonly id: string; readonly notices: readonly GameNotice[] } | null; readonly onBack: () => void }): ReactElement {
+export function AccountHistory({ owner }: { owner: string }): ReactElement {
+    const { language, t } = useTranslation();
+    const [games, setGames] = useState<AccountGame[]>();
+    const [filter, setFilter] = useState<"all" | "solo" | "room">("all");
+    const [failure, setFailure] = useState(false);
+    const [pending, setPending] = useState(false);
+    useEffect(() => {
+        let active = true;
+        async function load(): Promise<void> {
+            const saved = await syncResults(owner);
+            const data = await account({ kind: "history", owner });
+            if (!active) return;
+            if (!data.games) throw new Error("Missing account history.");
+            setPending(!saved);
+            setGames(data.games);
+        }
+        void load().catch(() => { if (active) setFailure(true); });
+        return () => { active = false; };
+    }, [owner]);
+
+    if (failure) return <p role="alert">{t("accountOffline")}</p>;
+    if (!games) return <p role="status">{t("accountLoading")}</p>;
+    const selected = filter === "all" ? games : games.filter(game => game.mode === filter);
+    const dateFormat = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" });
+
+    return (
+        <div className="account-history">
+            {pending && <p role="alert">{t("accountPending")}</p>}
+            <div className="room-options" role="group" aria-label={t("gameHistory")}>
+                {(["all", "solo", "room"] as const).map(mode => <button key={mode} type="button" aria-pressed={mode === filter} onClick={() => setFilter(mode)}>{t(mode === "all" ? "accountAll" : mode === "solo" ? "accountSolo" : "accountRoom")}</button>)}
+            </div>
+            {selected.length ? (
+                <>
+                    <ProfileStatistics archive={selected} personal/>
+                    <section className="results-section">
+                        <h2>{t("finishedGames")}</h2>
+                        {selected.map(game => <ArchivedGame key={game.id} game={game} dateFormat={dateFormat} notices={[]}/>)}
+                    </section>
+                </>
+            ) : <p>{t("accountEmpty")}</p>}
+        </div>
+    );
+}
+
+export function GameHistoryScreen({ owner, archive, saved, finishedLog, onBack }: { readonly owner?: string; readonly archive: readonly ArchiveEntry[]; readonly saved: boolean; readonly finishedLog: { readonly id: string; readonly notices: readonly GameNotice[] } | null; readonly onBack: () => void }): ReactElement {
     const { language, t } = useTranslation();
     const dateFormat = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" });
+
+    if (owner)
+        return <ScreenFrame title={t("gameHistory")} onBack={onBack}><AccountHistory key={owner} owner={owner}/></ScreenFrame>;
 
     return (
         <ScreenFrame title={t("gameHistory")} onBack={onBack}>

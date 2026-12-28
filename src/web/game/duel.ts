@@ -18,8 +18,6 @@ export function initialDuel(): DuelLaunch | null {
     const invite = /^#(room|quick)=([a-f0-9-]+)$/.exec(location.hash);
     if (invite)
         return { kind: invite[1] === "quick" ? "quick" : "join", invite: invite[2] };
-    if (location.hash === "#profile" || location.hash === "#auth-error")
-        return { kind: "setup" };
 
     try {
         const token = sessionStorage.getItem(STORAGE_KEY);

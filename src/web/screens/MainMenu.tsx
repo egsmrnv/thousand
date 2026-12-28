@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { KeyboardEvent, ReactElement } from "react";
 
+import type { AccountInfo } from "../../multiplayer/profile.ts";
 import { drawMenuCards } from "../game/table-model.ts";
 import { toCardFace } from "../game/card-adapter.ts";
 import { Icon, PlayingCard } from "../PlayingCard.tsx";
@@ -20,6 +21,9 @@ import "./menu.css";
 // ##############
 
 type MainMenuProps = {
+    readonly account?: AccountInfo;
+    readonly onAccount?: () => void;
+    readonly warning?: string;
     readonly activeGame: { readonly playerCount: number; readonly roundNumber: number; readonly score: number } | null;
     readonly onContinue: () => void;
     readonly onTraining: () => void;
@@ -35,7 +39,7 @@ type MainMenuProps = {
 // Главное меню.
 // ##############
 
-export function MainMenu({ activeGame, onContinue, onTraining, onDuel, onNewGame, onHistory, onRules, onAbout }: MainMenuProps): ReactElement {
+export function MainMenu({ account, onAccount, warning, activeGame, onContinue, onTraining, onDuel, onNewGame, onHistory, onRules, onAbout }: MainMenuProps): ReactElement {
     const { t } = useTranslation();
     const [cards] = useState(() => drawMenuCards(() => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32));
     const { preferences, onChange } = usePreferences();
@@ -62,8 +66,15 @@ export function MainMenu({ activeGame, onContinue, onTraining, onDuel, onNewGame
     return (
         <main className="game-table main-menu" data-table-theme={appearance.theme} data-felt={appearance.felt} aria-label={t("mainMenu")}>
             <header className="menu-toolbar">
+                {onAccount && (
+                    <button className="menu-account" type="button" onClick={onAccount} title={t(account?.signedIn ? "accountTitle" : "accountLogin")}>
+                        {account?.profile?.photo ? <img src={account.profile.photo} referrerPolicy="no-referrer" alt=""/> : account?.profile ? <span aria-hidden="true">{account.profile.avatar}</span> : <svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg>}
+                        <strong>{account?.profile?.nickname ?? t(account?.signedIn ? "accountTitle" : "roomLogin")}</strong>
+                    </button>
+                )}
                 <label className="menu-language">
                     <svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+                    {onAccount && <span className="menu-locale" aria-hidden="true">{general.language.toUpperCase()}</span>}
                     <select aria-label={t("language")} value={general.language} onChange={event => onChange({ ...preferences, general: { language: event.target.value === "en" ? "en" : "ru" } })}>
                         <option value="ru">Русский (Russian)</option>
                         <option value="en">English (Английский)</option>
@@ -71,6 +82,7 @@ export function MainMenu({ activeGame, onContinue, onTraining, onDuel, onNewGame
                 </label>
             </header>
             <section className="menu-content">
+                {warning && <p className="menu-warning" role="alert">{warning}</p>}
                 <header className="menu-title">
                     <h1>
                         <picture>

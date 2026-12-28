@@ -3,6 +3,7 @@ import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer } from "ws";
 import { DEFAULT_GAME_RULES, createGameRules } from "thousand-game";
+import type { GameRandomSources } from "../web/game/types.ts";
 import type { GameRules } from "thousand-game";
 import { DUEL_PATH, DUEL_VERSION } from "../multiplayer/protocol.ts";
 import type { RoomMessage } from "../multiplayer/protocol.ts";
@@ -10,7 +11,7 @@ import { nicknameKey, validAvatar, validNickname } from "../multiplayer/profile.
 import type { PublicProfile } from "../multiplayer/profile.ts";
 import { createRoom, isRecord } from "./room.ts";
 
-type Member = { token: string; profile: PublicProfile; socket: WebSocket; index: number; revision: number };
+type Member = { owner?: number; token: string; profile: PublicProfile; socket: WebSocket; index: number; revision: number };
 type Table = {
     invite: string;
     count: 2 | 3 | 4;
@@ -19,11 +20,13 @@ type Table = {
     game?: ReturnType<typeof createRoom>;
     timer?: NodeJS.Timeout;
     expires?: NodeJS.Timeout;
+    retry?: NodeJS.Timeout;
 };
 
 type Access = {
     allowed: (request: IncomingMessage) => boolean;
-    account: (request: IncomingMessage) => PublicProfile | undefined;
+    account: (request: IncomingMessage) => { id: number; profile: PublicProfile } | undefined;
+    recordRoom: (game: ReturnType<typeof createRoom>, owners: readonly (number | undefined)[]) => void;
     reserved: (key: string) => boolean;
     lan?: string;
 };
@@ -38,7 +41,7 @@ function send(socket: WebSocket, message: RoomMessage): void {
 // Только сервер назначает места. Приглашение не даёт права на ход.
 // ##############
 
-export function attachRooms(server: Server, access: Access) {
+export function attachRooms(server: Server, access: Access, random?: () => GameRandomSources) {
     const ws = new WebSocketServer({ noServer: true, maxPayload: 8192, perMessageDeflate: false });
     const tables = new Map<string, Table>();
     const seats = new Map<string, { table: Table; member: Member }>();
@@ -68,6 +71,7 @@ export function attachRooms(server: Server, access: Access) {
 
     function close(table: Table): void {
         clearTimeout(table.timer);
+        clearTimeout(table.retry);
         clearTimeout(table.expires);
         tables.delete(table.invite);
         for (const member of table.members)
@@ -97,6 +101,22 @@ export function attachRooms(server: Server, access: Access) {
     }
 
     function advance(table: Table): void {
+        // Capture every owner before publishing victory, even if a player is offline.
+        // Фиксируем все места до показа победы, включая отключившихся игроков.
+        const game = table.game;
+        if (game?.finished) {
+            const owners = table.members.map(member => member?.owner);
+            function save(): void {
+                if (!game) return;
+                try {
+                    access.recordRoom(game, owners);
+                } catch {
+                    console.error("Could not save room results. Retrying while the room is open.");
+                    table.retry = setTimeout(save, 5000).unref();
+                }
+            }
+            if (owners.some(owner => owner !== undefined)) save();
+        }
         publish(table);
         const step = table.game?.pendingStep();
         if (step)
@@ -180,7 +200,8 @@ export function attachRooms(server: Server, access: Access) {
                         table.expires = undefined;
                     }
                 } else {
-                    const profile = input.account === true ? access.account(request) : undefined;
+                    const account = input.account === true ? access.account(request) : undefined;
+                    const profile = account?.profile;
                     if (input.account === true && !profile)
                         return reject("invalid");
                     if (!profile && (!validNickname(input.nickname) || !validAvatar(input.avatar)))
@@ -211,13 +232,13 @@ export function attachRooms(server: Server, access: Access) {
                     if (index < 0)
                         return reject("closed");
 
-                    const member = { index, token: randomUUID(), profile: identity, revision: -1, socket };
+                    const member = { index, owner: account?.id, token: randomUUID(), profile: identity, revision: -1, socket };
                     binding = { table, member };
                     table.members[index] = member;
                     active.add(key);
                     seats.set(member.token, binding);
                     if (table.members.every(Boolean))
-                        table.game = createRoom(table.rules, {}, table.count);
+                        table.game = createRoom(table.rules, random?.(), table.count);
                 }
 
                 clearTimeout(hello);

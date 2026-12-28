@@ -29,8 +29,8 @@ async function setup(t, provider) {
         accounts.dispose();
         rmSync(directory, { recursive: true, force: true });
     });
-    async function post(data, cookie = "", source = origin) {
-        const response = await fetch(url, { method: "POST", headers: { origin: source, cookie, "content-type": "application/json" }, body: JSON.stringify(data) });
+    async function post(data, cookie = "", source = origin, path = "") {
+        const response = await fetch(url + path, { method: "POST", headers: { origin: source, cookie, "content-type": "application/json" }, body: JSON.stringify(data) });
         return { status: response.status, cookie: response.headers.get("set-cookie")?.split(";")[0], ...await response.json() };
     }
     return { post, directory, restart, url, reserved: key => accounts.reserved(key) };
@@ -51,6 +51,10 @@ test("Email registration verifies a single-use code and reserves a persistent ni
     assert.equal((await post({ ...register, password: "short" })).error, "invalid");
     const { cookie } = await post(register);
     assert(cookie);
+    const { owner } = await post({ kind: "info" }, cookie);
+    assert(owner);
+    assert.deepEqual((await post({ kind: "history", owner }, cookie)).games, []);
+    assert.equal((await post({ kind: "history", owner })).error, "credentials");
     assert.equal((await post(register)).error, "code");
     const save = { kind: "save", nickname: "Иван_7", avatar: "♦" };
     assert.equal((await post({ ...save, nickname: "Guest" }, cookie)).error, "taken");
@@ -69,6 +73,10 @@ test("Email registration verifies a single-use code and reserves a persistent ni
     const another = "another@example.org";
     const next = await post({ ...request, email: another });
     const second = await post({ ...register, id: next.id, email: another, code: readFileSync(join(directory, "test-code.txt"), "utf8") });
+    assert.equal((await post({ kind: "info" }, session.cookie)).owner, owner);
+    assert.notEqual((await post({ kind: "info" }, second.cookie)).owner, owner);
+    assert.equal((await post({ kind: "history", owner }, second.cookie)).error, "credentials");
+    assert.equal((await post({ owner, replay: {} }, second.cookie, undefined, "/solo")).error, "credentials");
     assert.equal((await post({ ...save, nickname: "ИВАН_7" }, second.cookie)).error, "taken");
     assert.equal((await post({ ...save, nickname: "Иван_8" }, session.cookie)).ok, true);
     assert(!reserved("иван_7"));

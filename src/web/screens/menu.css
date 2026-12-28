@@ -6,6 +6,7 @@
 .main-menu {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
     place-items: center;
 
     --menu-inset: calc(var(--gutter) + clamp(16px, 2.5vmin, 28px));
@@ -176,6 +177,26 @@
     color: var(--table-text);
 }
 
+.menu-account {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 44px;
+    margin-right: auto;
+    padding: 6px 12px;
+    background: color-mix(in srgb, var(--table-text) 10%, transparent);
+    color: var(--table-text);
+    border: 1px solid var(--seam);
+    border-radius: 12px;
+    font-size: calc(15px * var(--text-scale));
+}
+.menu-account strong { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.menu-account img { width: 28px; height: 28px; border-radius: 50%; }
+.menu-account span { font-size: 20px; }
+.menu-warning { max-width: 34ch; color: var(--table-text); font-size: 14px; }
+.menu-locale { display: none; }
+
 .menu-language {
     position: static;
     display: flex;
@@ -192,7 +213,7 @@
     font-size: calc(13px * var(--text-scale));
 }
 
-.menu-language, .menu-about, .menu-secondary, .menu-button.settings-trigger { --press-fill: color-mix(in srgb, var(--table-text) 15%, transparent); }
+.menu-account, .menu-language, .menu-about, .menu-secondary, .menu-button.settings-trigger { --press-fill: color-mix(in srgb, var(--table-text) 15%, transparent); }
 .menu-actions .settings-trigger {
     position: static;
     display: flex;
@@ -265,4 +286,12 @@
     .menu-content { gap: 6px; }
     .menu-about { min-height: 44px; }
     .menu-footer { font-size: calc(11px * var(--text-scale)); }
+}
+
+
+@media (max-width: 510px) {
+    .menu-account + .menu-language { position: relative; }
+    .menu-locale { display: block; }
+    .menu-locale + select { position: absolute; inset: 0; width: 100%; opacity: 0; }
+    .menu-language:has(select:focus-visible) { outline: 2px solid currentColor; }
 }

@@ -121,7 +121,11 @@ export function useGame(controller: GameController | DuelController, botSpeed: B
             pendingTransfers.current = transfers;
             controller.send(command);
         } else
-            execute(observation, () => local(controller), transfers);
+            execute(observation, () => {
+                const update = local(controller);
+                controller.record?.(command);
+                return update;
+            }, transfers);
     }
 
     // ##############

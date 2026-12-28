@@ -76,3 +76,6 @@
 }
 .attempt-content .notice-line { align-items: start; padding-inline-start: 4px; }
 .notice-line .icon { width: 1.2em; height: 1.2em; }
+
+.account-history { display: grid; gap: 16px; margin-bottom: 16px; grid-template-columns: minmax(0, 1fr); }
+.account-history .room-options button { font-size: calc(14px * var(--text-scale)); padding-inline: 5px; }

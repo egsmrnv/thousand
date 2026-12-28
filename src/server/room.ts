@@ -24,7 +24,7 @@ function integer(value: unknown): value is number {
     return typeof value === "number" && Number.isSafeInteger(value);
 }
 
-function execute(controller: GameController, command: unknown): GameUpdate | void {
+export function execute(controller: GameController, command: unknown): GameUpdate | void {
     if (!isRecord(command))
         throw new Error("Missing command.");
 

@@ -1,3 +1,4 @@
+import type { PlayerCommand } from "../../multiplayer/protocol.ts";
 import type { PublicProfile } from "../../multiplayer/profile.ts";
 import type { GameRules, CutResult, CardTransfer, Card, Suit, PlayedCard, MarriageDeclaration, TrickResult, ResignationBaseScore, RoundResult } from "thousand-game";
 import type { BotId, PlayerObservation } from "../../bots/index.ts";
@@ -100,6 +101,7 @@ export type GameUpdate = {
 // ##############
 
 export type GameController = {
+    readonly record?: (command: PlayerCommand) => void;
     readonly humanPlayerId: number;
     readonly sessionId: string;
 

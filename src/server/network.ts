@@ -17,6 +17,7 @@ export function attachNetwork(server: Server, lan?: string, directory?: string) 
         lan,
         allowed: req => req.headers.origin === "http://" + req.headers.host && (local(req) || (!!lan && req.socket.localAddress === address && req.headers.origin + "/" === lan)),
         account: req => local(req) ? accounts.account(req) : undefined,
+        recordRoom: accounts.recordRoom,
         reserved: accounts.reserved
     });
 

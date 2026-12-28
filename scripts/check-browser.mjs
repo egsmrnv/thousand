@@ -577,6 +577,7 @@ async function checkGameGuide() {
             assert.equal(await guide.locator(":scope > section:last-of-type > h2").getAttribute("id"), "guide-tips");
             assert(await guide.getByRole("radio", { name: ru ? "4 игрока" : "4 players" }).isChecked());
             assert.equal(await guide.locator(".guide-table > span").count(), 4);
+            assert.deepEqual(await guide.locator(".guide-table > span").evaluateAll(items => items.map(item => getComputedStyle(item).borderStyle)), ["dotted", "solid", "solid", "solid"]);
             await checkGameIcon(guide.locator(".guide-dealer .icon"), "gameDealer");
             await checkGameIcon(guide.locator("#guide-bidding .icon"), "gameBidLeader");
             await checkWindowScroll(content);

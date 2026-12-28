@@ -5,6 +5,12 @@ import type { BotId } from "../bots/index.ts";
 import type { GamePhase } from "thousand-game";
 import { GAME_PHASES } from "thousand-game";
 
+import type { AccountInfo } from "../multiplayer/profile.ts";
+import { soloRandom } from "../multiplayer/solo.ts";
+import type { SoloReplay } from "../multiplayer/solo.ts";
+import { ACCOUNT_ENABLED, account, syncResults } from "./game/account.ts";
+import { RoomSetup } from "./screens/RoomSetup.tsx";
+import { ScreenFrame } from "./screens/ScreenFrame.tsx";
 import { DuelScreen } from "./screens/DuelScreen.tsx";
 import { initialDuel, LOCAL_DUELS } from "./game/duel.ts";
 import type { DuelLaunch } from "./game/duel.ts";
@@ -31,16 +37,24 @@ import { getMotionPolicy, readSystemMotion, subscribeToSystemMotion } from "./mo
 // Навигация приложения.
 // ##############
 
-type AppScreen = | { readonly kind: "duel"; readonly launch: DuelLaunch } | { readonly kind: "menu" } | { readonly kind: "configuration" } | { readonly kind: "opponents" } | { readonly kind: "game" } | { readonly kind: "history" } | { readonly kind: "rules" } | { readonly kind: "about" };
+type AppScreen = | { readonly kind: "account" } | { readonly kind: "duel"; readonly launch: DuelLaunch } | { readonly kind: "menu" } | { readonly kind: "configuration" } | { readonly kind: "opponents" } | { readonly kind: "game" } | { readonly kind: "history" } | { readonly kind: "rules" } | { readonly kind: "about" };
 
 type GameSession = {
+    readonly personal?: { readonly owner: string; readonly replay: SoloReplay };
     readonly training: boolean;
     readonly seenLessons: Set<GamePhase>;
     readonly configuration: GameConfiguration;
     readonly controller: GameController;
 };
 
-function createSession(configuration: GameConfiguration, training = false): GameSession {
+function createSession(configuration: GameConfiguration, owner?: string, training = false): GameSession {
+    if (owner) {
+        const [deck, bots] = crypto.getRandomValues(new Uint32Array(2));
+        const game = createGameController(configuration, soloRandom(deck, bots));
+        const replay: SoloReplay = { id: game.sessionId, configuration, deck, bots, commands: [] };
+        const controller: GameController = { ...game, record: command => replay.commands.push(command) };
+        return { training, configuration, controller, seenLessons: new Set(), personal: { owner, replay } };
+    }
     return { configuration, training, seenLessons: new Set(), controller: createGameController(configuration) };
 }
 
@@ -88,9 +102,35 @@ function handleShortcut(event: KeyboardEvent): void {
 
 export function App(): ReactElement {
     const [screen, setScreen] = useState<AppScreen>(() => {
+        if (ACCOUNT_ENABLED && (location.hash === "#profile" || location.hash === "#auth-error"))
+            return { kind: "account" };
         const launch = initialDuel();
         return launch ? { kind: "duel", launch } : { kind: "menu" };
     });
+    const [identity, setIdentity] = useState<AccountInfo>();
+    const [warning, setWarning] = useState<"accountOffline" | "accountPending">();
+    useEffect(() => {
+        if (!ACCOUNT_ENABLED || screen.kind !== "menu") return;
+        let active = true;
+        async function refresh(): Promise<void> {
+            try {
+                const info = await account({ kind: "info" });
+                if (!active) return;
+                setIdentity(info);
+                const saved = await syncResults(info.owner);
+                if (active) setWarning(saved ? undefined : "accountPending");
+            } catch {
+                if (active) setWarning("accountOffline");
+            }
+        }
+        void refresh();
+        window.addEventListener("focus", refresh);
+        return () => {
+            active = false;
+            window.removeEventListener("focus", refresh);
+        };
+    }, [screen.kind]);
+
     const [preferences, setPreferences] = useState(readPreferences);
     const [startTraining, setStartTraining] = useState(false);
     const [setup, setSetup] = useState<GameSetup>(() => createSetup(preferences));
@@ -175,6 +215,13 @@ export function App(): ReactElement {
         if (session === null || observation.phase !== GAME_PHASES.FINISHED)
             return;
 
+        if (session.personal) {
+            void syncResults(session.personal.owner, session.personal.replay).then(saved => {
+                if (!saved) setWarning("accountPending");
+            });
+            return;
+        }
+
         const entry = createArchiveEntry(session.controller.sessionId, observation, session.controller.getBotId);
         setFinishedLog({ id: entry.id, notices: observation.notices });
         setArchive(current => current.some(game => game.id === entry.id) ? current : [entry, ...current]);
@@ -186,6 +233,8 @@ export function App(): ReactElement {
     // ##############
 
     function openMenu(): void {
+        if (screen.kind === "account")
+            history.replaceState(null, "", location.pathname);
         if (session?.controller.getObservation().phase === GAME_PHASES.FINISHED)
             setSession(null);
 
@@ -193,7 +242,7 @@ export function App(): ReactElement {
     }
 
     function continueGame(): void {
-        if (session !== null && session.controller.getObservation().phase !== GAME_PHASES.FINISHED)
+        if (session !== null && session.personal?.owner === identity?.owner && session.controller.getObservation().phase !== GAME_PHASES.FINISHED)
             setScreen({ kind: "game" });
     }
 
@@ -217,7 +266,7 @@ export function App(): ReactElement {
         if (session !== null && session.controller.getObservation().phase !== GAME_PHASES.FINISHED && !window.confirm(translate(language, "confirmReplaceGame")))
             return;
 
-        setSession(createSession({ playerCount: setup.playerCount, rules: { ...setup.rules }, opponents: [...opponents] }, startTraining && !preferences.gameplay.training));
+        setSession(createSession({ playerCount: setup.playerCount, rules: { ...setup.rules }, opponents: [...opponents] }, identity?.owner, startTraining && !preferences.gameplay.training));
         setFinishedLog(null);
         setScreen({ kind: "game" });
     }
@@ -230,7 +279,7 @@ export function App(): ReactElement {
         if (session === null)
             return;
 
-        setSession(createSession(session.configuration));
+        setSession(createSession(session.configuration, identity?.owner));
         setFinishedLog(null);
     }
 
@@ -242,11 +291,14 @@ export function App(): ReactElement {
     function renderScreen(): ReactElement {
         switch (screen.kind) {
             case "menu": {
-                const observation = session?.controller.getObservation();
+                const observation = session?.personal?.owner === identity?.owner ? session?.controller.getObservation() : undefined;
                 const humanPlayer = observation?.players.find(player => player.playerId === observation.playerId);
                 const activeGame = observation !== undefined && humanPlayer !== undefined && observation.phase !== GAME_PHASES.FINISHED ? { playerCount: observation.players.length, roundNumber: Math.max(1, observation.roundNumber), score: humanPlayer.totalPoints } : null;
-                return (<MainMenu activeGame={activeGame} onDuel={LOCAL_DUELS ? () => setScreen({ kind: "duel", launch: { kind: "setup" } }) : undefined} onContinue={continueGame} onNewGame={() => openNewGame()} onTraining={() => openNewGame(true)} onHistory={() => setScreen({ kind: "history" })} onRules={() => setScreen({ kind: "rules" })} onAbout={() => setScreen({ kind: "about" })}/>);
+                return (<MainMenu account={identity} warning={warning && translate(language, warning)} onAccount={ACCOUNT_ENABLED ? () => setScreen({ kind: "account" }) : undefined} activeGame={activeGame} onDuel={LOCAL_DUELS ? () => setScreen({ kind: "duel", launch: { kind: "setup" } }) : undefined} onContinue={continueGame} onNewGame={() => openNewGame()} onTraining={() => openNewGame(true)} onHistory={() => setScreen({ kind: "history" })} onRules={() => setScreen({ kind: "rules" })} onAbout={() => setScreen({ kind: "about" })}/>);
             }
+
+            case "account":
+                return (<ScreenFrame title={translate(language, identity?.signedIn ? "accountTitle" : "accountLogin")} onBack={openMenu}><RoomSetup previous={null} onIdentity={setIdentity}/></ScreenFrame>);
 
             case "duel":
                 if (!LOCAL_DUELS)
@@ -266,7 +318,7 @@ export function App(): ReactElement {
                 return (<GameScreen gameAudio={gameAudio} seenLessons={session.seenLessons} key={session.controller.sessionId} controller={session.controller} onExit={openMenu} onReplay={replayGame} onFinished={archiveFinishedGame}/>);
 
             case "history":
-                return (<GameHistoryScreen archive={archive} saved={archiveSaved} finishedLog={finishedLog} onBack={openMenu}/>);
+                return (<GameHistoryScreen owner={identity?.owner} archive={archive} saved={archiveSaved} finishedLog={finishedLog} onBack={openMenu}/>);
 
             case "rules":
             case "about":

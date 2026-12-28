@@ -225,7 +225,7 @@ function isHistoryRound(value: unknown): value is HistoryRound {
     return isRecord(value) && isInteger(value.number) && value.number > 0 && isInteger(value.contractorId) && isInteger(value.amount) && value.amount > 0 && (value.outcome === "fulfilled" || value.outcome === "failed" || value.outcome === "resigned") && Array.isArray(value.scores) && value.scores.every(isHistoryScore);
 }
 
-function isArchiveEntry(value: unknown): value is ArchiveEntry {
+export function isArchiveEntry(value: unknown): value is ArchiveEntry {
     if (!isRecord(value))
         return false;
 

@@ -100,7 +100,7 @@
     border: 1px solid var(--seam);
     background: color-mix(in srgb, var(--table-text) 8%, transparent);
 }
-.guide-table .guide-dealer { grid-column: 1 / -1; border-color: var(--gold); }
+.guide-table .guide-dealer { grid-column: 1 / -1; border-color: var(--gold); border-style: dotted; }
 .guide-dealer .icon { color: var(--gold); }
 .guide-table[data-count="2"] span:last-child { grid-column: 1 / -1; }
 .guide-table[data-count="4"] span:nth-child(3) { grid-column: 1 / -1; grid-row: 3; }

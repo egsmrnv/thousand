@@ -1,3 +1,7 @@
+import type { ArchiveEntry } from "../web/game/archive.ts";
+
+export type AccountGame = ArchiveEntry & { readonly mode: "solo" | "room" };
+
 export const AVATARS = ["♠", "♥", "♦", "♣", "★", "☀", "☾", "⚓", "✿", "♞"] as const;
 
 export type PublicProfile = {
@@ -7,6 +11,7 @@ export type PublicProfile = {
 };
 
 export type AccountInfo = {
+    readonly owner?: string;
     readonly profile?: PublicProfile;
     readonly signedIn: boolean;
     readonly photo?: string;

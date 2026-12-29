@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -1034,8 +1034,8 @@ async function openSession({count, width, height, language, touch = false, dange
     await page.keyboard.press("Tab");
     const duel = page.getByRole("button",{name:ru?"Игра по сети":"Multiplayer",exact:true});
     if (await duel.count()) {
-        assert.equal(await duel.evaluate(el=>el === document.activeElement),true);
-        await page.keyboard.press("Tab");
+        assert(await duel.isDisabled());
+        assert(await page.locator(".menu-account .login-beam").isVisible());
     }
     assert.equal(await page.getByRole("button",{name:ru?"История и статистика":"History & stats",exact:true}).evaluate(el=>el === document.activeElement),true);
     await page.keyboard.press("Tab");
@@ -1684,6 +1684,8 @@ async function run(config) {
                 }
                 if (!observedCardAction) {
                     const effectsBefore = await humanEffects();
+                    const prompt = page.locator('.hand-prompt:is([data-action="lead"], [data-action="follow"])');
+                    assert(await prompt.isVisible());
                     assert.equal(await page.locator(".hand-slot:focus").count(),0);
                     await page.locator(".round-history-trigger").focus();
                     await page.keyboard.press("ArrowUp");
@@ -1710,6 +1712,8 @@ async function run(config) {
                     assert(await button.isVisible());
                     assert.equal(await button.locator("kbd").textContent(),"Enter");
                     const bounds = await button.boundingBox();
+                    const label = await prompt.boundingBox();
+                    assert(label.y + label.height <= bounds.y + 1 || label.x + label.width <= bounds.x + 1, JSON.stringify({ label, bounds }));
                     const face = await chosen.locator(".playing-card").boundingBox();
                     assert(bounds.y+bounds.height <= face.y+1, JSON.stringify({bounds,face}));
                     assert(bounds.x >= 0 && bounds.x+bounds.width <= width+1);
@@ -2000,6 +2004,8 @@ async function run(config) {
                 const available = exchange.locator(".hand-slot:not(:disabled, [data-assigned=true])");
                 const selected = exchange.locator(".hand-slot[aria-pressed=true]");
                 const recipients = exchange.locator(".seat-transfer-target");
+                const prompt = exchange.locator('.hand-prompt[data-action="exchange"]');
+                assert(await prompt.isVisible());
                 const assigned = exchange.locator(".hand-slot[data-assigned=true]");
                 const redeal = exchange.locator(".exchange-redeal");
                 assert.equal(await page.locator("#game-decision[open]").count(),0);
@@ -2024,6 +2030,7 @@ async function run(config) {
                         assert.match(await redeal.getAttribute("class"),/primary-table-action/);
                         assert(await exchange.locator("#talon-redeal-reason").isVisible());
                     }
+                    assert(await prompt.isVisible());
                     assert.equal(await recipients.count(),count === 2 ? 1 : 2);
                     if (count === 4) assert.equal(await exchange.locator('.player-seat[data-active="false"] .seat-transfer-target').count(),0);
                     if (count > 2) {
@@ -2032,6 +2039,7 @@ async function run(config) {
                         await press(talon.first(),"ArrowUp");
                         const cardId = await selected.getAttribute("data-card-id");
                         await press(recipients.first());
+                        assert.match(await prompt.innerText(), /1 (из|of) 2/);
                         assert.equal(await assigned.getAttribute("data-card-id"),cardId);
                         assert(await assigned.isEnabled());
                         assert(await assigned.locator(".hand-assignment").isVisible());
@@ -2055,6 +2063,7 @@ async function run(config) {
                         assert.equal(await assigned.evaluate(card=>Number(getComputedStyle(card).getPropertyValue("--brightness"))),0.42);
                         await page.locator(".round-history-trigger").click();
                         await page.keyboard.press("Escape");
+                        assert.match(await prompt.innerText(), /1 (из|of) 2/);
                         assert.equal(await assigned.getAttribute("data-card-id"),cardId);
                         assert(await undo.isVisible());
                         await assigned.focus();
@@ -2063,7 +2072,8 @@ async function run(config) {
                             assert(await page.locator("#user-preferences[open]").isVisible());
                             await page.keyboard.press("Escape");
                             assert.equal(await page.locator("#user-preferences[open]").count(),0);
-                            assert.equal(await assigned.getAttribute("data-card-id"),cardId);
+                            assert.match(await prompt.innerText(), /1 (из|of) 2/);
+                        assert.equal(await assigned.getAttribute("data-card-id"),cardId);
                             assert(await assigned.evaluate(card=>card === document.activeElement));
                             assert(await undo.isVisible());
                         }
@@ -2273,9 +2283,15 @@ async function playRoomDeal(tabs) {
         ".seat-transfer-target",
         ".hand-slot:enabled:not([data-assigned=true])"
     ];
-    while (!(await Promise.all(tabs.map(page => page.locator(next).isVisible()))).every(Boolean)) {
+    while (true) {
         assert(Date.now() < deadline, "Room game stalled");
+        let finished = true;
         for (const page of tabs) {
+            const notice = page.locator("#personal-notice[open]");
+            if (await notice.isVisible())
+                await press(notice.getByRole("button", { name: /^(Понятно|Got it)$/ }));
+            if (await page.locator(next).isVisible()) continue;
+            finished = false;
             if (!/Ваш ход|Your turn/.test(await page.title())) continue;
             for (const selector of choices) {
                 const button = page.locator(selector).first();
@@ -2284,31 +2300,94 @@ async function playRoomDeal(tabs) {
                 break;
             }
         }
+        if (finished) return;
         await host.waitForTimeout(100);
     }
 }
 
+// Use a separate server home and test inbox for the browser fixtures.
+// Для браузерных сценариев нужен изолированный сервер с тестовым почтовым ящиком.
+async function registerPlayer(page, duplicate) {
+    const home = process.env.THOUSAND_TEST_HOME;
+    assert(home, "Set THOUSAND_TEST_HOME to the temporary HOME used by the test server.");
+    const id = crypto.randomUUID();
+    const nickname = "Player" + id.slice(0, 8);
+    const email = id + "@example.org";
+    const password = crypto.randomUUID();
+    const form = page.locator(".room-form");
+    const submit = form.locator("button[type=submit]");
+    await form.locator(".room-options button").last().click();
+    await form.getByText(/test-code.txt/).waitFor();
+    await form.locator("[name=email]").fill(email);
+    await submit.click();
+    await form.locator("[name=code]").waitFor();
+    await form.locator("[name=code]").fill(await readFile(join(home, ".thousand/test-code.txt"), "utf8"));
+    await form.locator("[name=password]").fill(password);
+    await submit.click();
+    const name = form.locator("input[autocomplete=off]");
+    if (duplicate) {
+        await name.fill(duplicate.toUpperCase());
+        await submit.click();
+        await form.locator("[role=alert]").waitFor();
+    }
+    await name.fill(nickname);
+    await form.locator(".avatars button").nth(2).click();
+    await submit.click();
+    await form.locator(".room-identity").waitFor();
+    return { nickname, email, password };
+}
+
+async function openRoomSetup(host) {
+    await host.locator(".menu-language select").selectOption("ru");
+    const multiplayer = host.getByRole("button", { name: "Игра по сети", exact: true });
+    assert(await multiplayer.isDisabled());
+    await host.locator(".menu-account").click();
+    const player = await registerPlayer(host);
+    await host.locator(".screen-frame-footer .setup-actions button").first().click();
+    await host.locator(".menu-multiplayer:enabled").waitFor();
+    assert.equal(await host.locator(".login-beam").count(), 0);
+    await multiplayer.click();
+    return player;
+}
+
 async function checkLocalDuel() {
     const context = await browser.newContext({ viewport: { width: 1180, height: 820 }, reducedMotion: "reduce" });
+    const other = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
     const errors = [];
-    context.on("page", page => {
-        page.on("pageerror", error => errors.push(error.message));
-        page.on("console", message => {
-            if (message.type() === "error") errors.push(message.text());
+    for (const client of [context, other]) {
+        client.on("page", page => {
+            page.on("pageerror", error => errors.push(error.message));
+            page.on("console", message => {
+                if (message.type() === "error") errors.push(message.text());
+            });
         });
-    });
+    }
 
     try {
         const host = await context.newPage();
         await host.goto(base);
-        await host.locator(".menu-language select").selectOption("ru");
-        await host.getByRole("button", { name: "Игра по сети" }).click();
+        const player = await openRoomSetup(host);
         await host.getByRole("button", { name: "Создать комнату" }).click();
-        const open = host.getByRole("button", { name: "Открыть вторую вкладку" });
-        await open.waitFor();
+        const invite = new URL(await host.locator(".room-link input").inputValue());
+        const account = await context.newPage();
+        await account.goto(base);
+        await account.locator(".menu-account").click();
+        await account.locator(".room-identity").waitFor();
+        await account.locator(".room-identity button").last().click();
+        await host.locator(".room-form [name=email]").fill(player.email);
+        await host.locator(".room-form [name=password]").fill(player.password);
+        await host.locator(".room-form button[type=submit]").click();
+        await host.getByRole("button", { name: "Вернуться за стол" }).click();
+        assert.equal(await host.locator(".room-link input").inputValue(), invite.href);
+        await account.close();
         await host.screenshot({ path: join(root, "duel-lobby.png"), animations: "disabled" });
-        const [guest] = await Promise.all([context.waitForEvent("page"), open.click()]);
-        await guest.setViewportSize({ width: 390, height: 844 });
+        const guest = await other.newPage();
+        await guest.goto(base);
+        await guest.locator(".menu-language select").selectOption("ru");
+        await guest.goto(new URL(invite.hash, base).href);
+        await guest.reload();
+        await registerPlayer(guest);
+        await guest.locator(".room-form button[type=submit]").click();
         const tabs = [host, guest];
         for (const [index, page] of tabs.entries()) {
             await page.locator(".play-screen").waitFor();
@@ -2352,6 +2431,7 @@ async function checkLocalDuel() {
         console.log("Local duel: two private hands, reload, scoring, next round and exit OK");
     } finally {
         await context.close();
+        await other.close();
     }
 }
 
@@ -2361,7 +2441,7 @@ async function checkLanRoom(count) {
     const errors = [];
     async function open(url, width) {
         const seat = pages.length;
-        const page = await browser.newPage({ viewport: { width, height: 844 }, hasTouch: seat !== 0, reducedMotion: "reduce" });
+        const page = await browser.newPage({ viewport: { width, height: 844 }, hasTouch: seat !== 0, ignoreHTTPSErrors: seat !== 0, reducedMotion: "reduce" });
         pages.push(page);
         page.on("pageerror", error => errors.push(error.message));
         page.on("console", message => {
@@ -2379,29 +2459,22 @@ async function checkLanRoom(count) {
     }
     try {
         const host = await open(base, 1180);
-        await host.locator(".menu-language select").selectOption("ru");
-        await host.getByRole("button", { name: "Игра по сети" }).click();
+        const { nickname } = await openRoomSetup(host);
         await host.getByRole("button", { name: String(count), exact: true }).click();
-        const nickname = await host.locator(".room-form input").inputValue();
         await host.screenshot({ path: join(root, "room-setup.png") });
         await host.locator(".room-form button[type=submit]").click();
         const link = await host.locator(".room-link input").inputValue();
-        assert.match(link, /^http:\/\/[0-9.]+:\d+\/#room=[a-f0-9-]+$/);
+        assert.match(link, /^https:\/\/[0-9.]+:\d+\/#room=[a-f0-9-]+$/);
         assert.notEqual(new URL(link).origin, new URL(base).origin);
         for (let seat = 1; seat < count; seat++) {
             const guest = await open(link, seat === 1 ? 320 : 390);
             const submit = guest.locator(".room-form button[type=submit]");
-            await submit.waitFor();
-            assert.equal(await guest.locator(".room-form input").count(), 1);
+            await guest.locator("input[name=email]").waitFor();
+            assert.equal(await guest.locator(".duel-lobby, .play-screen").count(), 0);
             await fit(guest, "join", guest.viewportSize().width);
-            if (seat === 1) {
-                await guest.locator(".room-form input").fill(nickname.toUpperCase());
-                await submit.click();
-                await guest.locator(".room-form [role=alert]").waitFor();
-                await guest.locator(".room-form input").fill("ДлинныйНик" + nickname.slice(-5));
-                await guest.locator(".room-options button").nth(2).click();
+            await registerPlayer(guest, seat === 1 ? nickname : undefined);
+            if (seat === 1)
                 await guest.screenshot({ path: join(root, "room-join.png") });
-            }
             await submit.click();
             if (seat < count - 1) {
                 await guest.locator(".duel-lobby").waitFor();
@@ -2440,7 +2513,7 @@ async function checkLanRoom(count) {
         await host.locator(".exit-trigger").click();
         await pages[1].locator(".play-screen").waitFor({ state: "detached" });
         assert.deepEqual(errors, []);
-        console.log("LAN room OK", count, "independent clients, guest nickname collision, private hands, reconnect and scoring");
+        console.log("LAN room OK", count, "authenticated clients, nickname collision, private hands, reconnect and scoring");
     } finally {
         await Promise.all(pages.map(page => page.close()));
     }

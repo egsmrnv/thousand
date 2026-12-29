@@ -7,11 +7,11 @@ import type { GameRandomSources } from "../web/game/types.ts";
 import type { GameRules } from "thousand-game";
 import { DUEL_PATH, DUEL_VERSION } from "../multiplayer/protocol.ts";
 import type { RoomMessage } from "../multiplayer/protocol.ts";
-import { nicknameKey, validAvatar, validNickname } from "../multiplayer/profile.ts";
+import { nicknameKey } from "../multiplayer/profile.ts";
 import type { PublicProfile } from "../multiplayer/profile.ts";
 import { createRoom, isRecord } from "./room.ts";
 
-type Member = { owner?: number; token: string; profile: PublicProfile; socket: WebSocket; index: number; revision: number };
+type Member = { owner: number; request: IncomingMessage; token: string; profile: PublicProfile; socket: WebSocket; index: number; revision: number };
 type Table = {
     invite: string;
     count: 2 | 3 | 4;
@@ -27,7 +27,6 @@ type Access = {
     allowed: (request: IncomingMessage) => boolean;
     account: (request: IncomingMessage) => { id: number; profile: PublicProfile } | undefined;
     recordRoom: (game: ReturnType<typeof createRoom>, owners: readonly (number | undefined)[]) => void;
-    reserved: (key: string) => boolean;
     lan?: string;
 };
 
@@ -47,10 +46,24 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
     const seats = new Map<string, { table: Table; member: Member }>();
     const active = new Set<string>();
 
+    function authenticated(member: Member): boolean {
+        if (access.account(member.request)?.id === member.owner)
+            return true;
+        send(member.socket, { kind: "error", reason: "auth" });
+        member.socket.close();
+        return false;
+    }
+
+    function revalidate(): void {
+        for (const { member } of seats.values())
+            if (member.socket.readyState === WebSocket.OPEN) authenticated(member);
+    }
+
     // A sleeping phone can lose Wi-Fi without sending a close frame.
     // При потере Wi-Fi телефон может не отправить кадр закрытия.
     const waiting = new WeakSet<WebSocket>();
     const heartbeat = setInterval(() => {
+        revalidate();
         for (const socket of ws.clients) {
             if (waiting.has(socket))
                 socket.terminate();
@@ -82,7 +95,7 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
         const game = table.game;
         const players = table.members.map(member => member?.profile ?? null);
         for (const member of table.members) {
-            if (!member || member.socket.readyState !== WebSocket.OPEN)
+            if (!member || member.socket.readyState !== WebSocket.OPEN || !authenticated(member))
                 continue;
 
             if (!game) {
@@ -151,7 +164,7 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
                 table.expires = setTimeout(() => close(table), 30 * 60_000).unref();
         });
 
-        function reject(reason: "closed" | "invalid" | "taken"): void {
+        function reject(reason: "auth" | "closed" | "invalid" | "taken"): void {
             send(socket, { kind: "error", reason });
             socket.close();
         }
@@ -161,6 +174,10 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
                 const input: unknown = JSON.parse(data.toString());
                 if (binary || !isRecord(input) || input.protocol !== DUEL_VERSION)
                     return reject("invalid");
+
+                const account = access.account(request);
+                if (!account || (binding && binding.member.owner !== account.id))
+                    return reject("auth");
 
                 if (binding) {
                     const { table, member } = binding;
@@ -184,14 +201,18 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
                     return;
                 }
 
-                if (input.kind === "resume" && typeof input.token === "string") {
-                    binding = seats.get(input.token);
-                    if (!binding)
+                if (input.kind === "resume" && typeof input.token === "string" && Object.keys(input).length === 3) {
+                    const previous = seats.get(input.token);
+                    if (!previous)
                         return reject("closed");
+                    if (previous.member.owner !== account.id)
+                        return reject("auth");
+                    binding = previous;
 
                     const { member, table } = binding;
                     const old = member.socket;
                     member.socket = socket;
+                    member.request = request;
                     member.revision = -1;
                     send(old, { kind: "error", reason: "replaced" });
                     old.close();
@@ -200,16 +221,11 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
                         table.expires = undefined;
                     }
                 } else {
-                    const account = input.account === true ? access.account(request) : undefined;
-                    const profile = account?.profile;
-                    if (input.account === true && !profile)
+                    if (Object.keys(input).length !== (input.kind === "create" ? 4 : 3))
                         return reject("invalid");
-                    if (!profile && (!validNickname(input.nickname) || !validAvatar(input.avatar)))
-                        return reject("invalid");
-
-                    const identity = profile ?? { nickname: String(input.nickname), avatar: String(input.avatar) };
+                    const identity = account.profile;
                     const key = nicknameKey(identity.nickname);
-                    if (active.has(key) || (!profile && access.reserved(key)))
+                    if (active.has(key))
                         return reject("taken");
 
                     let table: Table;
@@ -232,7 +248,7 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
                     if (index < 0)
                         return reject("closed");
 
-                    const member = { index, owner: account?.id, token: randomUUID(), profile: identity, revision: -1, socket };
+                    const member = { index, owner: account.id, request, token: randomUUID(), profile: identity, revision: -1, socket };
                     binding = { table, member };
                     table.members[index] = member;
                     active.add(key);
@@ -273,5 +289,5 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
             client.terminate();
         ws.close();
     }
-    return { dispose, active };
+    return { dispose, active, revalidate, upgrade };
 }

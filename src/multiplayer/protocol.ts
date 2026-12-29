@@ -8,7 +8,7 @@ import type { GameController, TableObservation } from "../web/game/types.ts";
 // Протокол сетевой игры. Команды не задают место или личность.
 // ##############
 
-export const DUEL_VERSION = 2;
+export const DUEL_VERSION = 3;
 export const DUEL_PATH = "/__thousand/rooms";
 
 export type PlayerCommand =
@@ -42,7 +42,7 @@ export type RoomMessage =
     | { kind: "welcome"; token: string }
     | { kind: "lobby"; lobby: Lobby }
     | { kind: "game"; snapshot: DuelSnapshot }
-    | { kind: "error"; reason: "closed" | "taken" | "invalid" | "replaced" };
+    | { kind: "error"; reason: "auth" | "closed" | "taken" | "invalid" | "replaced" };
 
 export type DuelMove = {
     readonly gameId: string;

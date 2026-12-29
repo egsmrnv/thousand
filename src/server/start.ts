@@ -1,4 +1,7 @@
 import { createServer } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { createServer as createSecureServer } from "node:https";
+import { lanCredentials } from "./lan-tls.ts";
 import { networkInterfaces } from "node:os";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -13,7 +16,7 @@ if (!address || !addresses.some(item => item.address === address))
     throw new Error("Set LAN_ADDRESS to the private IPv4 address of your Wi-Fi interface.");
 
 const port = Number(process.env.LAN_PORT ?? 8080);
-const lan = "http://" + address + ":" + port + "/";
+const lan = "https://" + address + ":" + port + "/";
 const root = fileURLToPath(new URL("../web/dist-lan/", import.meta.url));
 const types: Record<string, string> = { html: "text/html", css: "text/css", js: "text/javascript", svg: "image/svg+xml", woff2: "font/woff2", png: "image/png", webp: "image/webp", wav: "audio/wav", ico: "image/x-icon" };
 const files = new Map<string, string>();
@@ -23,13 +26,7 @@ for (const name of readdirSync(root, { recursive: true, withFileTypes: true }))
         files.set("/" + file.slice(root.length).replaceAll("\\", "/"), file);
     }
 
-const server = createServer((req, res) => {
-    const local = req.socket.localAddress;
-    if (local !== address && local !== "127.0.0.1") {
-        res.writeHead(403);
-        res.end();
-        return;
-    }
+function serve(req: IncomingMessage, res: ServerResponse): void {
     api(req, res, () => {
         const path = req.url?.split("?")[0] ?? "";
         const file = files.get(path === "/" ? "/index.html" : path);
@@ -46,9 +43,10 @@ const server = createServer((req, res) => {
         });
         res.end(content);
     });
-});
-const api = attachNetwork(server, lan);
-server.listen(port, "0.0.0.0", () => {
-    console.log("Thousand · http://localhost:" + port + "/");
-    console.log("Wi-Fi · " + lan);
-});
+}
+
+const server = createServer(serve);
+const wifi = createSecureServer(lanCredentials(address), serve);
+const api = attachNetwork(server, lan, undefined, wifi);
+server.listen(port, "127.0.0.1", () => console.log("Thousand · http://localhost:" + port + "/"));
+wifi.listen(port, address, () => console.log("Wi-Fi · " + lan));

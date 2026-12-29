@@ -1,23 +1,22 @@
 import type { GameRules } from "thousand-game";
 import { DUEL_PATH, DUEL_VERSION } from "../../multiplayer/protocol.ts";
 import type { DuelController, DuelMove, DuelSnapshot, Lobby, PlayerCommand, RoomMessage } from "../../multiplayer/protocol.ts";
-import type { PublicProfile } from "../../multiplayer/profile.ts";
 
-const STORAGE_KEY = "thousand.roomSeat.v2";
-export const LOCAL_ACCOUNT = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
-export const LOCAL_DUELS = import.meta.env.MODE === "lan" || (import.meta.env.DEV && LOCAL_ACCOUNT);
+const STORAGE_KEY = "thousand.roomSeat.v3";
+const LOCAL_ACCOUNT = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+export const LOCAL_DUELS = (import.meta.env.MODE === "lan" && (LOCAL_ACCOUNT || location.protocol === "https:")) || (import.meta.env.DEV && LOCAL_ACCOUNT);
 
-export type DuelLaunch = { kind: "setup" } | { kind: "join" | "quick"; invite: string } | { kind: "resume"; token: string };
-export type JoinOptions = { kind: "resume"; token: string } | ({ account: boolean } & PublicProfile & ({ kind: "create"; count: number; rules: GameRules } | { kind: "join"; invite: string }));
-export type DuelView = { kind: "connecting" | "closed" | "unavailable" | "taken" | "invalid" | "replaced" } | { kind: "waiting"; lobby: Lobby } | { kind: "playing"; controller: DuelController };
+export type DuelLaunch = { kind: "setup" } | { kind: "join"; invite: string } | { kind: "resume"; token: string };
+export type JoinOptions = { kind: "resume"; token: string } | { kind: "create"; count: number; rules: GameRules } | { kind: "join"; invite: string };
+export type DuelView = { kind: "auth" | "connecting" | "closed" | "unavailable" | "taken" | "invalid" | "replaced" } | { kind: "waiting"; lobby: Lobby } | { kind: "playing"; controller: DuelController };
 
 export function initialDuel(): DuelLaunch | null {
     if (!LOCAL_DUELS)
         return null;
 
-    const invite = /^#(room|quick)=([a-f0-9-]+)$/.exec(location.hash);
+    const invite = /^#room=([a-f0-9-]+)$/.exec(location.hash);
     if (invite)
-        return { kind: invite[1] === "quick" ? "quick" : "join", invite: invite[2] };
+        return { kind: "join", invite: invite[1] };
 
     try {
         const token = sessionStorage.getItem(STORAGE_KEY);
@@ -115,7 +114,7 @@ export function connectDuel(launch: JoinOptions, show: (view: DuelView) => void)
                 break;
             case "error":
                 stopped = true;
-                rememberSeat(null);
+                if (message.reason !== "auth") rememberSeat(null);
                 show({ kind: message.reason });
                 socket.close();
                 break;

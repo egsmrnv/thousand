@@ -1,8 +1,8 @@
 import type { AccountInfo, AccountGame } from "../../multiplayer/profile.ts";
 import type { SoloReplay } from "../../multiplayer/solo.ts";
-import { LOCAL_ACCOUNT, LOCAL_DUELS } from "./duel.ts";
+import { LOCAL_DUELS } from "./duel.ts";
 
-export const ACCOUNT_ENABLED = LOCAL_ACCOUNT && LOCAL_DUELS;
+export const ACCOUNT_ENABLED = LOCAL_DUELS;
 
 type AccountResponse = { error?: string; url?: string; id?: string; games?: AccountGame[]; ok?: boolean };
 

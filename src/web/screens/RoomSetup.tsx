@@ -4,55 +4,52 @@ import { AVATARS, validNickname } from "../../multiplayer/profile.ts";
 import type { AccountInfo } from "../../multiplayer/profile.ts";
 import { account } from "../game/account.ts";
 import { AccountHistory } from "./HistoryScreens.tsx";
-import { LOCAL_ACCOUNT } from "../game/duel.ts";
 import type { JoinOptions } from "../game/duel.ts";
 import { PLAYER_COUNTS } from "../game/types.ts";
 import { useTranslation } from "../locale-context.ts";
 import { usePreferences } from "../preferences/context.ts";
 import type { MessageKey } from "../i18n.ts";
 
-type Mode = "guest" | "login" | "register" | "edit" | "profile";
+type Mode = "login" | "register" | "edit" | "profile";
 const errors: Record<string, MessageKey> = {
     taken: "roomTaken", limit: "roomLimit", invalid: "roomInvalid", code: "roomWrongCode", exists: "roomExists", credentials: "roomCredentials"
 };
 
-export function guestName(): string {
+function suggestedName(): string {
     return "Player" + (10000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000);
 }
 
 type RoomSetupProps = {
     invite?: string;
+    resume?: Extract<JoinOptions, { kind: "resume" }>;
     onIdentity?: (data: AccountInfo) => void;
     previous: Exclude<JoinOptions, { kind: "resume" }> | null;
     enter?: (options: JoinOptions) => void;
     issue?: MessageKey;
 };
 
-export function RoomSetup({ invite, enter, issue, previous, onIdentity }: RoomSetupProps): ReactElement {
+export function RoomSetup({ invite, resume, enter, issue, previous, onIdentity }: RoomSetupProps): ReactElement {
     const { t } = useTranslation();
     const { preferences } = usePreferences();
     const standalone = !enter;
-    const initialMode = standalone ? "login" : "guest";
-    const [mode, setMode] = useState<Mode>(initialMode);
+    const [mode, setMode] = useState<Mode>("login");
     const [info, setInfo] = useState<AccountInfo>();
-    const [nickname, setNickname] = useState(() => previous?.nickname ?? guestName());
-    const [avatar, setAvatar] = useState<string>(previous?.avatar ?? AVATARS[0]);
+    const [nickname, setNickname] = useState(suggestedName);
+    const [avatar, setAvatar] = useState<string>(AVATARS[0]);
     const [count, setCount] = useState(previous?.kind === "create" ? previous.count : 2);
     const [challenge, setChallenge] = useState("");
-    const [busy, setBusy] = useState(LOCAL_ACCOUNT);
+    const [busy, setBusy] = useState(true);
     const [error, setError] = useState<MessageKey | undefined>(() => location.hash === "#auth-error" ? "roomFailure" : issue);
 
     function populate(data: AccountInfo): void {
         onIdentity?.(data);
         setInfo(data);
-        setMode(data.signedIn ? (data.profile ? "profile" : "edit") : initialMode);
-        setNickname(data.profile?.nickname ?? previous?.nickname ?? guestName());
-        setAvatar(data.profile?.avatar ?? (data.photo ? "yandex" : previous?.avatar ?? AVATARS[0]));
+        setMode(data.signedIn ? (data.profile ? "profile" : "edit") : "login");
+        setNickname(data.profile?.nickname ?? suggestedName());
+        setAvatar(data.profile?.avatar ?? (data.photo ? "yandex" : AVATARS[0]));
     }
 
     useEffect(() => {
-        if (!LOCAL_ACCOUNT)
-            return;
         let mounted = true;
         void account({ kind: "info" }).then(data => {
             if (mounted) {
@@ -98,8 +95,8 @@ export function RoomSetup({ invite, enter, issue, previous, onIdentity }: RoomSe
 
     const authentication = mode === "login" || mode === "register";
     const editing = mode === "edit";
-    const playing = !!enter && (mode === "profile" || mode === "guest");
-    const label = mode === "login" ? "roomLogin" : mode === "register" ? (challenge ? "roomConfirm" : "roomSend") : editing ? "roomSave" : invite ? "roomJoin" : "roomCreate";
+    const playing = !!enter && mode === "profile";
+    const label = mode === "login" ? "roomLogin" : mode === "register" ? (challenge ? "roomConfirm" : "roomSend") : editing ? "roomSave" : resume ? "roomResume" : invite ? "roomJoin" : "roomCreate";
     function submit(form: HTMLFormElement): void {
         if (busy) return;
 
@@ -117,17 +114,17 @@ export function RoomSetup({ invite, enter, issue, previous, onIdentity }: RoomSe
         if (editing)
             return void perform("save", { nickname, avatar });
 
-        const identity = { account: mode === "profile", nickname, avatar };
-        enter?.(invite ? { ...identity, kind: "join", invite } : { ...identity, kind: "create", count, rules: preferences.gameplay.preferredRules });
+        if (playing && info?.profile)
+            enter(resume ?? (invite ? { kind: "join", invite } : { kind: "create", count, rules: preferences.gameplay.preferredRules }));
     }
 
     return (
         <>
             <form className="room-form" onSubmit={event => { event.preventDefault(); submit(event.currentTarget); }}>
-                {standalone && !info?.signedIn && <p>{t("accountIntro")}</p>}
+                {!info?.signedIn && !error && <p>{t(standalone ? "accountIntro" : "roomSignIn")}</p>}
                 {info && !info.signedIn && (
                     <div className="room-options">
-                        {(["guest", "login", "register"] as const).filter(item => !standalone || item !== "guest").map(item => <button key={item} type="button" aria-pressed={mode === item} disabled={busy} onClick={() => change(item)}>{t(item === "guest" ? "roomGuest" : item === "login" ? "roomLogin" : "roomRegister")}</button>)}
+                        {(["login", "register"] as const).map(item => <button key={item} type="button" aria-pressed={mode === item} disabled={busy} onClick={() => change(item)}>{t(item === "login" ? "roomLogin" : "roomRegister")}</button>)}
                     </div>
                 )}
                 {authentication && (
@@ -146,7 +143,7 @@ export function RoomSetup({ invite, enter, issue, previous, onIdentity }: RoomSe
                         <button type="button" className="setup-button" disabled={busy} onClick={() => void perform("logout")}>{t("roomExit")}</button>
                     </div>
                 )}
-                {(mode === "guest" || editing) && (
+                {editing && (
                     <>
                         <label>{t("roomNick")}<input value={nickname} maxLength={16} onFocus={event => event.target.select()} onChange={event => { setNickname(event.target.value); setError(undefined); }} autoComplete="off" required/></label>
                         <div className="room-field">{t("roomAvatar")}
@@ -157,16 +154,15 @@ export function RoomSetup({ invite, enter, issue, previous, onIdentity }: RoomSe
                         </div>
                     </>
                 )}
-                {playing && !invite && (
+                {playing && !invite && !resume && (
                     <div className="room-field">{t("playerCount")}
                         <div className="room-options">{PLAYER_COUNTS.map(number => <button key={number} type="button" aria-pressed={number === count} onClick={() => setCount(number)}>{number}</button>)}</div>
                         <p>{t("roomRules")}</p>
                     </div>
                 )}
-                {!LOCAL_ACCOUNT && <p>{t("roomWifi")}</p>}
                 {error && <strong role="alert">{t(error)}</strong>}
                 {(playing || authentication || editing) && <button type="submit" className="setup-button primary" disabled={busy}>{t(label)}</button>}
-                {authentication && info?.yandex && !invite && <button type="button" className="setup-button" disabled={busy} onClick={() => void perform("yandex")}>{t("roomYandex")}</button>}
+                {authentication && info?.yandex && <button type="button" className="setup-button" disabled={busy} onClick={() => void perform("yandex", { invite, resume: !!resume })}>{t("roomYandex")}</button>}
                 {info?.signedIn && mode !== "profile" && <button type="button" className="setup-button" disabled={busy} onClick={() => void perform("logout")}>{t("roomExit")}</button>}
             </form>
             {standalone && mode === "profile" && info?.owner && <AccountHistory owner={info.owner}/>}

@@ -124,10 +124,10 @@ test("A two-human game reaches victory with independent histories and one score 
 
 test("WebSocket invitations assign private seats, resume a session and expire on exit", { timeout: 8000 }, async t => {
     const server = createServer();
+    const accounts = new Map(["Host", "Second", "Третий", "Extra"].map((nickname, id) => [nickname === "Третий" ? "third" : nickname, { id: id + 1, profile: { nickname, avatar: "♠" } }]));
     const sockets = attachRooms(server, {
         allowed: request => request.headers.origin === origin,
-        reserved: key => key === "reserved",
-        account: () => undefined
+        account: request => accounts.get(request.headers.cookie)
     });
     t.after(() => {
         sockets.dispose();
@@ -137,8 +137,8 @@ test("WebSocket invitations assign private seats, resume a session and expire on
     await once(server, "listening");
     const origin = "http://127.0.0.1:" + server.address().port;
     const url = origin.replace("http:", "ws:") + DUEL_PATH;
-    async function connect(data) {
-        const socket = new WebSocket(url, { origin });
+    async function connect(data, cookie = "Host") {
+        const socket = new WebSocket(url, { origin, headers: { cookie } });
         const messages = on(socket, "message", { close: ["close"] });
         await once(socket, "open");
         function send(value) {
@@ -153,13 +153,15 @@ test("WebSocket invitations assign private seats, resume a session and expire on
         send(data);
         return { send, read };
     }
-    async function rejected(data, reason) {
-        const connection = await connect(data);
+    async function rejected(data, reason, cookie) {
+        const connection = await connect(data, cookie);
         assert.equal((await connection.read("error")).reason, reason);
     }
 
     await assert.rejects(once(new WebSocket(url, { origin: "https://example.org" }), "open"));
-    const create = { kind: "create", nickname: "Host", avatar: "♠", count: 3, rules: { allowRedeal: false } };
+    const create = { kind: "create", count: 3, rules: { allowRedeal: false } };
+    await rejected(create, "auth", "anonymous");
+    await rejected({ ...create, nickname: "Guest", avatar: "♠", account: false }, "auth", "anonymous");
     for (const change of [{ protocol: 0 }, { count: 1 }, { count: 5 }, { avatar: "yandex" }, { account: true }, { rules: { allowRedeal: "no" } }])
         await rejected({ ...create, ...change }, "invalid");
     await rejected({ kind: "resume", token: "unknown" }, "closed");
@@ -171,15 +173,16 @@ test("WebSocket invitations assign private seats, resume a session and expire on
     assert(invite && !lobby.invite.includes(token));
     assert.deepEqual(lobby.players, [{ nickname: "Host", avatar: "♠" }, null, null]);
     await rejected({ kind: "resume", token: invite }, "closed");
-    const join = { kind: "join", invite, nickname: "Guest", avatar: "♥" };
-    await rejected({ ...join, nickname: "HOST" }, "taken");
-    await rejected({ ...join, nickname: "Reserved" }, "taken");
-    const guest = await connect(join);
+    const join = { kind: "join", invite };
+    await rejected(join, "auth", "anonymous");
+    await rejected(join, "taken", "Host");
+    await rejected({ ...join, nickname: "Reserved" }, "invalid", "Second");
+    const guest = await connect(join, "Second");
     const guestToken = (await guest.read("welcome")).token;
     assert.notEqual(guestToken, token);
     assert.equal((await guest.read("lobby")).lobby.seat, 1);
-    assert.equal((await host.read("lobby")).lobby.players[1].nickname, "Guest");
-    const last = await connect({ ...join, nickname: "Третий" });
+    assert.equal((await host.read("lobby")).lobby.players[1].nickname, "Second");
+    const last = await connect(join, "third");
     const lastToken = (await last.read("welcome")).token;
     const clients = [host, guest, last];
     const views = await Promise.all(clients.map(async client => (await client.read("game")).snapshot));
@@ -192,7 +195,7 @@ test("WebSocket invitations assign private seats, resume a session and expire on
         for (const key of [token, guestToken, lastToken])
             assert(!JSON.stringify(view).includes(key));
     }
-    await rejected({ ...join, nickname: "Extra" }, "closed");
+    await rejected(join, "closed", "Extra");
     const move = { kind: "move", move: { gameId, revision, dealAttempt: observation.dealAttempt, commandId: "cut", command: { kind: "cut", count: 2 } } };
     const other = (observation.currentPlayerId + 1) % clients.length;
     clients[other].send(move);
@@ -201,15 +204,21 @@ test("WebSocket invitations assign private seats, resume a session and expire on
     for (const client of clients)
         assert.equal((await client.read("game")).snapshot.revision, revision + 1);
 
-    const reconnect = await connect({ kind: "resume", token: guestToken });
+    await rejected({ kind: "resume", token: guestToken }, "auth", "anonymous");
+    await rejected({ kind: "resume", token: guestToken }, "auth", "Extra");
+    const reconnect = await connect({ kind: "resume", token: guestToken }, "Second");
     assert.equal((await guest.read("error")).reason, "replaced");
     assert.equal((await reconnect.read("welcome")).token, guestToken);
     const resumed = (await reconnect.read("game")).snapshot;
     assert.equal(resumed.observation.playerId, 1);
     assert.equal(resumed.revision, revision + 1);
     assert.equal(resumed.batch, undefined);
+    accounts.delete("Second");
+    reconnect.send({ kind: "leave" });
+    assert.equal((await reconnect.read("error")).reason, "auth");
+    assert.equal(sockets.active.size, 3);
     host.send({ kind: "leave" });
-    assert.equal((await reconnect.read("error")).reason, "closed");
+    assert.equal((await last.read("error")).reason, "closed");
     assert.equal(sockets.active.size, 0);
     await rejected({ kind: "resume", token: guestToken }, "closed");
 });

@@ -97,9 +97,8 @@ test("WebSocket completion credits each authenticated seat across a reconnect", 
     const server = createServer();
     const rooms = attachRooms(server, {
         allowed: () => true,
-        reserved: () => false,
         account: request => {
-            const id = request.headers.cookie === "host" ? 11 : 22;
+            const id = request.headers.cookie === "host" ? 11 : request.headers.cookie === "other" ? 22 : 44;
             return { id, profile: { nickname: "User" + id, avatar: "♦" } };
         },
         recordRoom: results.room
@@ -128,16 +127,16 @@ test("WebSocket completion credits each authenticated seat across a reconnect", 
     const host = await open("host");
     const guest = await open("guest");
     const other = await open("other");
-    host.send({ kind: "create", account: true, count: 3, rules: {} });
+    host.send({ kind: "create", count: 3, rules: {} });
     await host.next("welcome");
     const { lobby } = await host.next("lobby");
     const invite = lobby.invite.split("=")[1];
     assert.deepEqual(lobby.players[0], { nickname: "User11", avatar: "♦" });
-    guest.send({ kind: "join", invite, nickname: "Guest", avatar: "♠", owner: 33 });
+    guest.send({ kind: "join", invite });
     await guest.next("welcome");
     await guest.next("lobby");
     await host.next("lobby");
-    other.send({ kind: "join", invite, account: true });
+    other.send({ kind: "join", invite });
     const { token: pinned } = await other.next("welcome");
     t.mock.timers.enable({ apis: ["setTimeout"] });
     const clients = [host, guest, other];
@@ -172,5 +171,6 @@ test("WebSocket completion credits each authenticated seat across a reconnect", 
     assert.equal(results.history(11)[0].humanPlayerId, 0);
     assert.equal(results.history(22)[0].humanPlayerId, 2);
     assert.equal(results.history(11)[0].id, results.history(22)[0].id);
+    assert.equal(results.history(44)[0].humanPlayerId, 1);
     assert.deepEqual(results.history(33), []);
 });

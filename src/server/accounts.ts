@@ -1,3 +1,4 @@
+import { TLSSocket } from "node:tls";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes, randomInt, createHash, scrypt, timingSafeEqual } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -43,7 +44,7 @@ export function createAccounts(directory = join(homedir(), ".thousand"), env = p
     const results = createResults(db);
     const sessions = new Map<string, { id: number; expires: number }>();
     const challenges = new Map<string, Challenge>();
-    const pending = new Map<string, { verifier: string; expires: number }>();
+    const pending = new Map<string, { verifier: string; expires: number; destination: string }>();
     const mail = env.SMTP_URL && env.SMTP_FROM ? createTransport(env.SMTP_URL) : null;
     const client = env.YANDEX_CLIENT_ID;
     const clientSecret = env.YANDEX_CLIENT_SECRET;
@@ -70,10 +71,12 @@ export function createAccounts(directory = join(homedir(), ".thousand"), env = p
         return !!db.prepare("SELECT 1 FROM players WHERE nick_key=?").get(key);
     }
 
-    // The local HTTP listener accepts credentials only on loopback.
-    // На локальном HTTP вход доступен только на самом компьютере.
+    // The network adapter limits plain HTTP to loopback.
+    // Сетевой адаптер разрешает HTTP без TLS только на самом компьютере.
     async function handle(req: IncomingMessage, res: ServerResponse, active: ReadonlySet<string>): Promise<void> {
-        const base = "http://" + req.headers.host;
+        const secure = req.socket instanceof TLSSocket && req.socket.encrypted;
+        const base = (secure ? "https://" : "http://") + req.headers.host;
+        const flags = secure ? "; Secure" : "";
         const url = new URL(req.url ?? "/", base);
         const yandex = !!(client && clientSecret && redirect === base + "/api/account/callback");
         res.setHeader("Cache-Control", "no-store");
@@ -91,7 +94,7 @@ export function createAccounts(directory = join(homedir(), ".thousand"), env = p
             sessions.delete(cookie(req, "thousand_session"));
             const key = secret();
             sessions.set(key, { id, expires: Date.now() + 86400000 });
-            res.setHeader("Set-Cookie", "thousand_session=" + key + "; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400");
+            res.setHeader("Set-Cookie", "thousand_session=" + key + "; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400" + flags);
         }
 
         try {
@@ -119,7 +122,7 @@ export function createAccounts(directory = join(homedir(), ".thousand"), env = p
                 const photo = !identity.is_avatar_empty && typeof avatar === "string" && /^[\w/-]{1,150}$/.test(avatar) ? "https://avatars.yandex.net/get-yapic/" + avatar + "/islands-75" : null;
                 const row = db.prepare("INSERT INTO players (yandex, avatar, photo) VALUES (?, ?, ?) ON CONFLICT(yandex) DO UPDATE SET photo=excluded.photo RETURNING id").get(client + ":" + identity.psuid, photo ? "yandex" : AVATARS[0], photo);
                 login(Number(row?.id));
-                return redirectTo("/#profile");
+                return redirectTo(flow.destination);
             }
             if (req.method !== "POST" || req.headers.origin !== base || req.headers["content-type"] !== "application/json") {
                 res.statusCode = 403;
@@ -152,7 +155,7 @@ export function createAccounts(directory = join(homedir(), ".thousand"), env = p
 
             if (input.kind === "logout") {
                 sessions.delete(cookie(req, "thousand_session"));
-                res.setHeader("Set-Cookie", "thousand_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0");
+                res.setHeader("Set-Cookie", "thousand_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0" + flags);
                 return reply({ ok: true });
             }
             if (input.kind === "save" && user && validNickname(input.nickname) && (validAvatar(input.avatar) || (input.avatar === "yandex" && user.photo))) {
@@ -173,8 +176,12 @@ export function createAccounts(directory = join(homedir(), ".thousand"), env = p
                 const state = secret();
                 const verifier = secret();
                 const challenge = createHash("sha256").update(verifier).digest("base64url");
-                pending.set(state, { verifier, expires: Date.now() + 300000 });
-                res.setHeader("Set-Cookie", "thousand_flow=" + state + "; HttpOnly; SameSite=Lax; Path=/api/account/callback; Max-Age=300");
+                // Only the original tab knows the seat token. OAuth never receives it.
+                // Ключ места остаётся в исходной вкладке и не передаётся в OAuth.
+                const invite = typeof input.invite === "string" && /^[a-f0-9-]{36}$/.test(input.invite) ? input.invite : undefined;
+                const destination = input.resume === true ? "/" : invite ? "/#room=" + invite : "/#profile";
+                pending.set(state, { verifier, destination, expires: Date.now() + 300000 });
+                res.setHeader("Set-Cookie", "thousand_flow=" + state + "; HttpOnly; SameSite=Lax; Path=/api/account/callback; Max-Age=300" + flags);
                 const params = new URLSearchParams({ response_type: "code", client_id: client, redirect_uri: redirect, state, code_challenge_method: "S256", code_challenge: challenge });
                 return reply({ url: "https://oauth.yandex.ru/authorize?" + params });
             }

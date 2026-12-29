@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import type { GamePhase } from "thousand-game";
 import type { GameAudioOutput } from "../audio/useGameAudio.ts";
-import { connectDuel } from "../game/duel.ts";
+import { connectDuel, initialDuel } from "../game/duel.ts";
 import type { DuelLaunch, DuelView, JoinOptions } from "../game/duel.ts";
 import type { Lobby } from "../../multiplayer/protocol.ts";
 import { useTranslation } from "../locale-context.ts";
 import { ScreenFrame } from "./ScreenFrame.tsx";
 import { GameScreen } from "./GameScreen.tsx";
-import { RoomSetup, guestName } from "./RoomSetup.tsx";
+import { RoomSetup } from "./RoomSetup.tsx";
 
 function WaitingRoom({ lobby }: { lobby: Lobby }): ReactElement {
     const { t } = useTranslation();
@@ -16,7 +16,6 @@ function WaitingRoom({ lobby }: { lobby: Lobby }): ReactElement {
     const [copied, setCopied] = useState<"roomCopy" | "roomCopied" | "roomSelect">("roomCopy");
     const local = lobby.invite.startsWith("#");
     const link = new URL(lobby.invite, location.href);
-    const quick = link.hash.replace("#room=", "#quick=");
 
     async function copy(): Promise<void> {
         try {
@@ -45,7 +44,6 @@ function WaitingRoom({ lobby }: { lobby: Lobby }): ReactElement {
                 <input ref={field} aria-label={t("roomLink")} value={link.href} readOnly onFocus={event => event.target.select()}/>
                 <button className="setup-button primary" type="button" onClick={() => void copy()}>{t(copied)}</button>
             </div>
-            <button className="setup-button" type="button" aria-keyshortcuts="Enter" onClick={() => window.open(quick, "_blank", "noopener,noreferrer")}>{t(lobby.count === 2 ? "openSecondTab" : "extraTab")}</button>
         </div>
     );
 }
@@ -57,7 +55,6 @@ export function DuelScreen({ launch, gameAudio, onBack }: { launch: DuelLaunch; 
     const connection = useRef<ReturnType<typeof connectDuel> | null>(null);
     const [options, setOptions] = useState<JoinOptions | null>(() => {
         if (launch.kind === "resume") return launch;
-        if (launch.kind === "quick") return { kind: "join", invite: launch.invite, account: false, nickname: guestName(), avatar: "♠" };
         return null;
     });
 
@@ -83,12 +80,14 @@ export function DuelScreen({ launch, gameAudio, onBack }: { launch: DuelLaunch; 
     if (view.kind === "playing")
         return (<GameScreen key={view.controller.sessionId} controller={view.controller} gameAudio={gameAudio} seenLessons={seenLessons} onExit={leave}/>);
 
-    const issue = view.kind === "taken" ? "roomTaken" : view.kind === "invalid" ? "roomInvalid" : undefined;
+    const saved = view.kind === "auth" ? initialDuel() : null;
+    const resume = saved?.kind === "resume" ? saved : undefined;
+    const issue = view.kind === "auth" ? (resume ? "roomAuth" : "roomSignIn") : view.kind === "taken" ? "roomBusy" : view.kind === "invalid" ? "roomInvalid" : undefined;
     const status = view.kind === "closed" ? "duelClosed" : view.kind === "replaced" ? "roomReplaced" : view.kind === "unavailable" ? "duelUnavailable" : "duelConnecting";
 
     return (
         <ScreenFrame title={t("localDuel")} subtitle={t("localDuelSubtitle")} wide={false} onBack={leave}>
-            {!options || issue ? <RoomSetup previous={options?.kind === "resume" ? null : options} invite={"invite" in launch ? launch.invite : undefined} issue={issue} enter={value => { setView({ kind: "connecting" }); setOptions(value); }}/>
+            {!options || issue ? <RoomSetup resume={resume} previous={options?.kind === "resume" ? null : options} invite={"invite" in launch ? launch.invite : undefined} issue={issue} enter={value => { setView({ kind: "connecting" }); setOptions(value); }}/>
                 : view.kind === "waiting" ? <WaitingRoom lobby={view.lobby}/> : <strong role="status">{t(status)}</strong>}
             {view.kind === "unavailable" && <button className="setup-button primary" type="button" onClick={() => location.reload()}>{t("duelReconnect")}</button>}
         </ScreenFrame>

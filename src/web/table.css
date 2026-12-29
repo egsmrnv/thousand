@@ -344,7 +344,37 @@ button { cursor: pointer; }
     --anchor: calc(50% - var(--rail-width) / 2 + var(--card-width) / 2 + var(--selected-index) * var(--step));
 }
 
-.hand-zone:is([data-playing="true"], [data-exchanging="true"]) .hand-action-row { min-height: calc(67px * var(--text-scale)); }
+/* Keep the action label clear of both the confirmation buttons and the lifted card.
+   Оставляем место под подсказкой для подтверждения и поднятой карты. */
+.hand-action-row:has(.hand-prompt) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(max(44px, calc(45px * var(--text-scale))), auto);
+    align-items: end;
+    gap: 5px;
+    padding-bottom: 22px;
+}
+.hand-action-row:has(.hand-prompt) .card-actions { position: relative; inset-block-end: auto; }
+.hand-prompt {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: auto;
+    padding: 5px 12px;
+    border-radius: 18px;
+    color: var(--table-accent-ink);
+    background: var(--table-accent);
+    font-size: calc(clamp(13px, 2.4vw, 15px) * var(--text-scale));
+    line-height: 1.2;
+    font-weight: 700;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+.hand-prompt svg { flex: none; width: 23px; height: 20px; }
+.hand-prompt[data-action="exchange"] { background: var(--gold); color: #242014; }
 
 .card-actions {
     position: absolute;
@@ -1012,7 +1042,18 @@ button:focus-visible, select:focus-visible, summary:focus-visible, :is(.segments
         justify-items: center;
     }
     .hand-zone { --card-width: clamp(34px, 12dvh, 58px); }
-    .hand-zone:is([data-playing="true"], [data-exchanging="true"]) .hand-action-row { min-height: calc(54px * var(--text-scale)); }
+    .hand-action-row:has(.hand-prompt) {
+        width: 100cqw;
+        margin-inline-start: calc((var(--rail-width) - 100cqw) / 2);
+        padding: 0 0 8px;
+        min-height: calc(54px * var(--text-scale));
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+    }
+    .hand-prompt { margin-inline: 0; padding: 4px 8px; font-size: calc(12px * var(--text-scale)); }
+    .hand-action-row:has(.hand-prompt) .card-actions { position: static; width: auto; max-width: 62%; }
     .card-actions { inset-block-end: 8px; }
     .trick-area .trump-summary { padding-block: 2px; }
     .trick-area :is(.trick-result, .marriage-result) { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 2px 5px; }

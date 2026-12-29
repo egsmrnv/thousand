@@ -41,6 +41,7 @@ type MainMenuProps = {
 
 export function MainMenu({ account, onAccount, warning, activeGame, onContinue, onTraining, onDuel, onNewGame, onHistory, onRules, onAbout }: MainMenuProps): ReactElement {
     const { t } = useTranslation();
+    const lockReason = account?.profile ? undefined : t(account?.signedIn ? "roomNeedProfile" : "roomSignIn");
     const [cards] = useState(() => drawMenuCards(() => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32));
     const { preferences, onChange } = usePreferences();
     const { appearance, general, accessibility: { showCardDecorations } } = preferences;
@@ -68,6 +69,13 @@ export function MainMenu({ account, onAccount, warning, activeGame, onContinue, 
             <header className="menu-toolbar">
                 {onAccount && (
                     <button className="menu-account" type="button" onClick={onAccount} title={t(account?.signedIn ? "accountTitle" : "accountLogin")}>
+                        {!account?.signedIn && (
+                            <svg className="login-beam" aria-hidden="true" width="100%" height="100%" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                                <rect width="100%" height="100%" rx="11" pathLength="100" strokeDasharray="24 76" opacity=".24"/>
+                                <rect width="100%" height="100%" rx="11" pathLength="100" strokeDasharray="16 84" opacity=".55"/>
+                                <rect width="100%" height="100%" rx="11" pathLength="100" strokeDasharray="8 92"/>
+                            </svg>
+                        )}
                         {account?.profile?.photo ? <img src={account.profile.photo} referrerPolicy="no-referrer" alt=""/> : account?.profile ? <span aria-hidden="true">{account.profile.avatar}</span> : <svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg>}
                         <strong>{account?.profile?.nickname ?? t(account?.signedIn ? "accountTitle" : "roomLogin")}</strong>
                     </button>
@@ -106,7 +114,8 @@ export function MainMenu({ account, onAccount, warning, activeGame, onContinue, 
                     </div>
                     {activeGame !== null && (<button type="button" className="menu-button menu-secondary" onClick={onNewGame}><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>{t("newGame")}</button>)}
                     <button type="button" className="menu-button menu-secondary" onClick={onTraining}><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="m2 9 10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v7"/></svg>{t("startTraining")}</button>
-                    {onDuel && (<button type="button" className="menu-button menu-secondary" onClick={onDuel}><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><circle cx="8" cy="8" r="3.5"/><path d="M2 20v-1a6 6 0 0 1 12 0v1M15 5a3.5 3.5 0 0 1 0 7m2 2c3 .5 5 2.5 5 6"/></svg>{t("localDuel")}</button>)}
+                    {onDuel && (<button type="button" className="menu-button menu-secondary menu-multiplayer" disabled={!!lockReason} title={lockReason} aria-describedby={lockReason ? "menu-lock" : undefined} onClick={onDuel}><svg className="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><circle cx="8" cy="8" r="3.5"/><path d="M2 20v-1a6 6 0 0 1 12 0v1M15 5a3.5 3.5 0 0 1 0 7m2 2c3 .5 5 2.5 5 6"/></svg>{t("localDuel")}{lockReason && <svg aria-hidden="true" className="icon menu-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>}</button>)}
+                    {onDuel && lockReason && <span id="menu-lock" hidden>{lockReason}</span>}
                     <button type="button" className="menu-button menu-secondary" onClick={onHistory}><Icon name="history"/>{t("gameHistory")}</button>
                     <PreferencesPanel showLabel/>
                     <button type="button" className="menu-button menu-secondary" onClick={onRules}><Icon name="rules"/>{t("gameRules")}</button>

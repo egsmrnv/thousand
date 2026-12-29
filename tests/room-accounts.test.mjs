@@ -95,8 +95,8 @@ test("Yandex callback binds state to the initiating browser, checks PKCE and kee
         assert.equal(options.headers.Authorization, "OAuth mock-token");
         return Response.json({ client_id: "client", psuid: "unique-id", default_avatar_id: "12/photo", is_avatar_empty: false });
     });
-    async function signIn() {
-        const flow = await post({ kind: "yandex" });
+    async function signIn(options = {}, destination = "/#profile") {
+        const flow = await post({ kind: "yandex", ...options });
         const params = new URL(flow.url).searchParams;
         challenge = params.get("code_challenge");
         assert.equal(params.get("code_challenge_method"), "S256");
@@ -104,7 +104,7 @@ test("Yandex callback binds state to the initiating browser, checks PKCE and kee
         const complete = cookie => fetch(callback, { redirect: "manual", headers: { cookie } });
         assert.equal((await complete("")).headers.get("location"), "/#auth-error");
         const result = await complete(flow.cookie);
-        assert.equal(result.headers.get("location"), "/#profile");
+        assert.equal(result.headers.get("location"), destination);
         assert.equal((await complete(flow.cookie)).headers.get("location"), "/#auth-error");
         return result.headers.get("set-cookie").split(";")[0];
     }
@@ -114,9 +114,12 @@ test("Yandex callback binds state to the initiating browser, checks PKCE and kee
     assert.equal((await post(save, session)).ok, true);
     assert.equal((await post({ kind: "info" }, session)).profile.photo, "https://avatars.yandex.net/get-yapic/12/photo/islands-75");
     await post({ ...save, avatar: "★" }, session);
-    const next = await signIn();
+    const invite = crypto.randomUUID();
+    const next = await signIn({ invite }, "/#room=" + invite);
     assert.deepEqual((await post({ kind: "info" }, next)).profile, { nickname: "Tester", avatar: "★" });
-    assert.equal(calls, 4);
+    await signIn({ resume: true }, "/");
+    await signIn({ invite: "https://example.org" });
+    assert.equal(calls, 8);
 });
 
 test("LAN hosts have no access to the loopback account API", async t => {

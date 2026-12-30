@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { Icon, PlayingCard, suits } from "../../src/web/PlayingCard.tsx";
 import type { CardFace, CardStyle, VisualSuit } from "../../src/web/PlayingCard.tsx";
 import "./studio.css";
+import { SoundStudio } from "./SoundStudio.tsx";
 
 const ranks = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"];
 const samples: CardFace[] = [
@@ -14,6 +15,13 @@ const samples: CardFace[] = [
 const standardSuits = Object.values(suits);
 
 function CardStudio(): ReactElement {
+    const [sounds, setSounds] = useState(location.hash === "#sounds");
+    useEffect(() => {
+        const changeTab = () => setSounds(location.hash === "#sounds");
+        window.addEventListener("hashchange", changeTab);
+        return () => window.removeEventListener("hashchange", changeTab);
+    }, []);
+
     const [dark, setDark] = useState(false);
     const [view, setView] = useState<"fan" | "single">("fan");
     const [style, setStyle] = useState<CardStyle>("mixed");
@@ -41,7 +49,14 @@ function CardStudio(): ReactElement {
         </div></header>
 
         <main className="shell">
-            <h1>Конструктор карт</h1>
+            <div className="studio-heading">
+                <h1>Конструктор карт</h1>
+                <nav aria-label="Разделы конструктора">
+                    <a href="#cards" aria-current={!sounds ? "page" : undefined}>Карты</a>
+                    <a href="#sounds" aria-current={sounds ? "page" : undefined}>Звуки</a>
+                </nav>
+            </div>
+            {sounds ? <SoundStudio style={style} dark={dark}/> : <>
             <div className="workspace">
                 <section className="table" aria-label="Предпросмотр карты">
                     <div className="view-switch" role="group" aria-label="Вид предпросмотра">
@@ -120,6 +135,7 @@ function CardStudio(): ReactElement {
                     </section>)}
                 </div>
             </section>
+            </>}
         </main>
     </div>;
 }

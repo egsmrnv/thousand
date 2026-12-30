@@ -2557,6 +2557,19 @@ try {
         await fit(studio,"Card Studio",390);
         assert.equal(studioErrors.length,0);
         await studio.screenshot({path:`${root}/studio.png`});
+        await studio.getByRole("link", { name: "Звуки" }).click();
+        await studio.getByRole("button", { name: "Игра", exact: true }).click();
+        await studio.getByRole("button", { name: "Мой марьяж" }).click();
+        await studio.locator('[data-scene="own"]').waitFor();
+        assert.deepEqual(await studio.locator(".sample-files button").allTextContents(), ["▷ play.wav", "▷ marriage-own.wav"]);
+        await fit(studio, "Card Studio sounds", 390);
+        await studio.getByRole("button", { name: "Все подряд" }).click();
+        await studio.locator('[data-scene="shuffle"]').waitFor();
+        await studio.getByRole("button", { name: "Стоп" }).click();
+        assert.equal(await studio.locator(".stage-effects > *").count(), 0);
+        await studio.getByRole("link", { name: "Карты" }).click();
+        await studio.locator(".in-hand").first().waitFor();
+        assert.deepEqual(studioErrors, []);
         console.log("Card Studio OK");
     }
     console.log(`Screenshots saved in ${root}`);

@@ -22,13 +22,14 @@ function suggestedName(): string {
 type RoomSetupProps = {
     invite?: string;
     resume?: Extract<JoinOptions, { kind: "resume" }>;
+    onTransfer?: (ticket: string) => void;
     onIdentity?: (data: AccountInfo) => void;
     previous: Exclude<JoinOptions, { kind: "resume" }> | null;
     enter?: (options: JoinOptions) => void;
     issue?: MessageKey;
 };
 
-export function RoomSetup({ invite, resume, enter, issue, previous, onIdentity }: RoomSetupProps): ReactElement {
+export function RoomSetup({ invite, resume, enter, issue, previous, onIdentity, onTransfer }: RoomSetupProps): ReactElement {
     const { t } = useTranslation();
     const { preferences } = usePreferences();
     const standalone = !enter;
@@ -95,7 +96,8 @@ export function RoomSetup({ invite, resume, enter, issue, previous, onIdentity }
 
     const authentication = mode === "login" || mode === "register";
     const editing = mode === "edit";
-    const playing = !!enter && mode === "profile";
+    const room = mode === "profile" && !resume ? info?.activeRoom : undefined;
+    const playing = !!enter && mode === "profile" && !room;
     const label = mode === "login" ? "roomLogin" : mode === "register" ? (challenge ? "roomConfirm" : "roomSend") : editing ? "roomSave" : resume ? "roomResume" : invite ? "roomJoin" : "roomCreate";
     function submit(form: HTMLFormElement): void {
         if (busy) return;
@@ -140,8 +142,15 @@ export function RoomSetup({ invite, resume, enter, issue, previous, onIdentity }
                     <div className="room-identity">
                         <span>{info?.profile?.photo ? <img src={info.profile.photo} referrerPolicy="no-referrer" alt=""/> : avatar}</span>
                         <strong>{nickname}</strong>
-                        <button className="setup-button" type="button" onClick={() => change("edit")}>{t("roomEdit")}</button>
+                        <button className="setup-button" type="button" onClick={() => change("edit")} disabled={!!info?.activeRoom}>{t("roomEdit")}</button>
                         <button type="button" className="setup-button" disabled={busy} onClick={() => void perform("logout")}>{t("roomExit")}</button>
+                    </div>
+                )}
+                {room && (
+                    <div className="room-field room-return">
+                        <strong>{t("roomActive")}</strong>
+                        <p>{t(room.connected ? "roomTransfer" : "roomReturnHelp")}</p>
+                        <button className="setup-button primary" type="button" disabled={busy} onClick={() => onTransfer ? onTransfer(room.ticket) : enter?.({ kind: "transfer", ticket: room.ticket })}>{t("roomResume")}</button>
                     </div>
                 )}
                 {editing && (

@@ -1,14 +1,15 @@
 import type { GameRules } from "thousand-game";
 import { DUEL_PATH, DUEL_VERSION } from "../../multiplayer/protocol.ts";
-import type { DuelController, DuelMove, DuelSnapshot, Lobby, PlayerCommand, RoomMessage } from "../../multiplayer/protocol.ts";
+import type { DuelController, DuelMove, DuelSnapshot, Lobby, PlayerCommand, RoomMessage, RoomPresence } from "../../multiplayer/protocol.ts";
 
 const STORAGE_KEY = "thousand.roomSeat.v3";
 const LOCAL_ACCOUNT = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 export const ONLINE = import.meta.env.MODE === "online";
 export const LOCAL_DUELS = ONLINE ? location.protocol === "https:" : (import.meta.env.MODE === "lan" && (LOCAL_ACCOUNT || location.protocol === "https:")) || (import.meta.env.DEV && LOCAL_ACCOUNT);
 
-export type DuelLaunch = { kind: "setup" } | { kind: "join"; invite: string } | { kind: "resume"; token: string };
-export type JoinOptions = { kind: "resume"; token: string } | { kind: "create"; count: number; rules: GameRules } | { kind: "join"; invite: string };
+type ReturnOptions = { kind: "resume"; token: string } | { kind: "transfer"; ticket: string };
+export type DuelLaunch = { kind: "setup" } | { kind: "join"; invite: string } | ReturnOptions;
+export type JoinOptions = ReturnOptions | { kind: "create"; count: number; rules: GameRules } | { kind: "join"; invite: string };
 export type DuelView = { kind: "auth" | "connecting" | "reconnecting" | "closed" | "unavailable" | "taken" | "invalid" | "replaced" } | { kind: "waiting"; lobby: Lobby } | { kind: "playing"; controller: DuelController };
 
 export function initialDuel(): DuelLaunch | null {
@@ -44,7 +45,7 @@ function rememberSeat(token: string | null): void {
 // React получает подтверждённые снимки. Переподключение не повторяет ход.
 // ##############
 
-export function connectDuel(launch: JoinOptions, show: (view: DuelView) => void) {
+export function connectDuel(launch: JoinOptions, show: (view: DuelView) => void, presence: (status: RoomPresence) => void) {
     let token = launch.kind === "resume" ? launch.token : undefined;
     let connection: ReturnType<typeof openDuel> | undefined;
     let retry: number | undefined;
@@ -76,7 +77,7 @@ export function connectDuel(launch: JoinOptions, show: (view: DuelView) => void)
     function start(): void {
         if (stopped || connection) return;
         window.clearTimeout(retry);
-        connection = openDuel(token ? { kind: "resume", token } : launch, value => { token = value; }, lost, view => {
+        connection = openDuel(token ? { kind: "resume", token } : launch, value => { token = value; }, lost, presence, view => {
             if (view.kind === "playing" || view.kind === "waiting")
                 failures = 0;
             else
@@ -113,7 +114,7 @@ export function connectDuel(launch: JoinOptions, show: (view: DuelView) => void)
     };
 }
 
-function openDuel(launch: JoinOptions, welcome: (token: string) => void, lost: () => void, show: (view: DuelView) => void) {
+function openDuel(launch: JoinOptions, welcome: (token: string) => void, lost: () => void, presence: (status: RoomPresence) => void, show: (view: DuelView) => void) {
     let current: DuelSnapshot | undefined;
     let receive: ((snapshot: DuelSnapshot) => void) | undefined;
     let pendingRevision = -1;
@@ -183,14 +184,18 @@ function openDuel(launch: JoinOptions, welcome: (token: string) => void, lost: (
             show({ kind: "unavailable" });
             return;
         }
-        if (message.kind !== "welcome")
+        if (message.kind === "lobby" || message.kind === "game" || message.kind === "error")
             window.clearTimeout(timeout);
 
         switch (message.kind) {
             case "welcome":
+                presence(message.presence);
                 welcome(message.token);
                 rememberSeat(message.token);
                 history.replaceState(null, "", location.pathname);
+                break;
+            case "presence":
+                presence(message.presence);
                 break;
             case "lobby":
                 show({ kind: "waiting", lobby: message.lobby });

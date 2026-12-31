@@ -154,10 +154,17 @@ test("WebSocket completion credits each authenticated seat across a reconnect", 
                 const offline = clients.pop();
                 offline.socket.terminate();
                 await once(offline.socket, "close");
+                for (const client of clients) {
+                    const { presence } = await client.next("presence");
+                    assert.deepEqual(presence.offline, [2]);
+                    assert(presence.remainingMs > 0 && presence.remainingMs <= 1800000);
+                }
                 const resumed = await open("other");
                 resumed.send({ kind: "resume", token: pinned });
                 await resumed.next("welcome");
                 await resumed.next("game");
+                for (const client of clients)
+                    assert.deepEqual((await client.next("presence")).presence, { offline: [], remainingMs: 0 });
                 clients.push(resumed);
                 disconnected = true;
             }

@@ -50,15 +50,15 @@ export function PlayerSeat({ player, activity, awaitingCard, onReceiveCard, onUn
     const progress = player.contractProgress;
 
     return (
-        <section className={`player-seat seat-${player.seat}`} data-player-id={player.playerId} data-current={player.isCurrent} data-active={player.isActive} data-human={player.isHuman} data-winner={player.isWinner} aria-label={player.name} aria-current={player.isCurrent || undefined} data-passed={player.hasPassed} data-bidder={player.isHighestBidder} data-contractor={progress !== null} data-initiative={player.hasInitiative} data-awaiting-card={awaitingCard || undefined}>
+        <section className={`player-seat seat-${player.seat}`} data-player-id={player.playerId} data-offline={player.offline || undefined} data-current={player.isCurrent} data-active={player.isActive} data-human={player.isHuman} data-winner={player.isWinner} aria-label={player.name} aria-current={player.isCurrent || undefined} data-passed={player.hasPassed} data-bidder={player.isHighestBidder} data-contractor={progress !== null} data-initiative={player.hasInitiative} data-awaiting-card={awaitingCard || undefined}>
             <div className="seat-activity">
-                <div className="seat-activity-status" role="status" aria-label={player.name}>{player.isCurrent && (activity ?? <ThinkingIndicator label={t("turn")}/>)}</div>
+                <div className="seat-activity-status" role="status" aria-label={player.name}>{player.offline && !onUndoTransfer ? <strong className="room-offline">{t("roomOffline")}</strong> : player.isCurrent && (activity ?? <ThinkingIndicator label={t("turn")}/>)}</div>
                 {!player.isHuman && onUndoTransfer && (<button type="button" className="seat-transfer-undo" aria-label={t("undoCardTransfer", { name: player.name })} onClick={onUndoTransfer}><span aria-hidden="true">✓</span> {t("exchangeUndo")}</button>)}
             </div>
             <div className="seat-body">
                 <div className="seat-info">
                     <div className="seat-heading">
-                        <div className="seat-avatar">
+                        <div className="seat-avatar" title={player.offline ? t("roomOffline") : undefined}>
                             {player.photo ? <img src={player.photo} referrerPolicy="no-referrer" alt=""/> : <span aria-hidden="true">{player.symbol}</span>}
                             {player.isDealer && (<span className="dealer-indicator" role="img" aria-label={t("dealer")} title={t("dealer")}><Icon name="gameDealer"/></span>)}
                             {player.hasInitiative && (<span className="initiative-indicator" role="img" aria-label={t("trickInitiative")} title={t("trickInitiative")}><Icon name="gameContractor"/></span>)}

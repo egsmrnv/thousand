@@ -6,9 +6,9 @@ import { DEFAULT_GAME_RULES, createGameRules } from "thousand-game";
 import type { GameRandomSources } from "../web/game/types.ts";
 import type { GameRules } from "thousand-game";
 import { DUEL_PATH, DUEL_VERSION } from "../multiplayer/protocol.ts";
-import type { RoomMessage } from "../multiplayer/protocol.ts";
+import type { RoomMessage, RoomPresence } from "../multiplayer/protocol.ts";
 import { nicknameKey } from "../multiplayer/profile.ts";
-import type { PublicProfile } from "../multiplayer/profile.ts";
+import type { AccountInfo, PublicProfile } from "../multiplayer/profile.ts";
 import { deckRandom, RETURN_WINDOW } from "./room-store.ts";
 import type { createRoomStore } from "./room-store.ts";
 import { createRoom, isRecord } from "./room.ts";
@@ -94,7 +94,34 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
         }
     }
 
-    function checkConnections(table: Table): void {
+    function presence(table: Table): RoomPresence {
+        const offline = table.members.flatMap(member => member && member.socket?.readyState !== WebSocket.OPEN ? [member.index] : []);
+        return { offline, remainingMs: Math.max(0, (table.deadline ?? 0) - Date.now()) };
+    }
+
+    function available(table: Table): boolean {
+        return !table.game?.finished && (table.deadline === undefined || table.deadline > Date.now());
+    }
+
+    function ownedSeat(owner: number) {
+        for (const seat of seats.values())
+            if (seat.member.owner === owner && available(seat.table)) return seat;
+    }
+
+    // Bind a profile action to this seat generation. A stale profile cannot move a later seat.
+    // Перенос из устаревшего профиля не должен перехватить новое место.
+    function transferTicket(member: Member): string {
+        return seatKey("transfer:" + member.key);
+    }
+
+    function activeRoom(owner: number): AccountInfo["activeRoom"] {
+        const seat = ownedSeat(owner);
+        if (seat)
+            return { ticket: transferTicket(seat.member), connected: seat.member.socket?.readyState === WebSocket.OPEN };
+    }
+
+    function checkConnections(table: Table, returning?: Member): void {
+        const wasWaiting = table.deadline !== undefined;
         clearTimeout(table.expires);
         if (table.members.some(member => member && member.socket?.readyState !== WebSocket.OPEN)) {
             table.deadline ??= Date.now() + RETURN_WINDOW;
@@ -103,6 +130,12 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
             table.deadline = undefined;
         }
         keep(table);
+        if ((wasWaiting || table.deadline !== undefined) && !table.game?.finished) {
+            const status = presence(table);
+            for (const other of table.members)
+                if (other && other !== returning && other.socket?.readyState === WebSocket.OPEN && authenticated(other))
+                    send(other.socket, { kind: "presence", presence: status });
+        }
     }
 
     function saveSeats(table: Table): void {
@@ -264,25 +297,41 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
                 }
 
                 let token: string;
-                if (input.kind === "resume" && typeof input.token === "string" && Object.keys(input).length === 3) {
-                    token = input.token;
-                    const previous = seats.get(seatKey(token));
+                if (input.kind === "resume" || input.kind === "transfer") {
+                    const transfer = input.kind === "transfer";
+                    const credential = transfer ? input.ticket : input.token;
+                    if (typeof credential !== "string" || Object.keys(input).length !== 3)
+                        return reject("invalid");
+                    const previous = transfer ? ownedSeat(account.id) : seats.get(seatKey(credential));
                     if (!previous || (previous.table.deadline !== undefined && previous.table.deadline <= Date.now()))
                         return reject("closed");
                     if (previous.member.owner !== account.id)
                         return reject("auth");
-                    if (previous.table.retry)
+                    const { member, table } = previous;
+                    if (transfer && transferTicket(member) !== credential)
+                        return reject("closed");
+                    if (table.retry)
                         return socket.terminate();
-                    binding = previous;
 
-                    const { member, table } = binding;
+                    token = transfer ? randomUUID() : credential;
+                    if (transfer) {
+                        // Persist the rotation before replacing the old connection.
+                        // Сначала фиксируем новый ключ, затем передаём управление.
+                        const key = seatKey(token);
+                        const members = table.members.map(other => other === member ? { ...member, key } : other);
+                        saveSeats({ ...table, members });
+                        seats.delete(member.key);
+                        member.key = key;
+                        seats.set(key, previous);
+                    }
+                    binding = previous;
                     const old = member.socket;
                     member.socket = socket;
                     member.request = request;
                     member.revision = -1;
                     send(old, { kind: "error", reason: "replaced" });
                     old?.close();
-                    checkConnections(table);
+                    checkConnections(table, member);
                 } else {
                     if (Object.keys(input).length !== (input.kind === "create" ? 4 : 3))
                         return reject("invalid");
@@ -330,7 +379,7 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
                 }
 
                 clearTimeout(hello);
-                send(socket, { kind: "welcome", token });
+                send(socket, { kind: "welcome", token, presence: presence(binding.table) });
                 publish(binding.table);
             } catch {
                 reject("invalid");
@@ -370,5 +419,5 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
             client.terminate();
         ws.close();
     }
-    return { dispose, active, revalidate, upgrade };
+    return { dispose, active, activeRoom, revalidate, upgrade };
 }

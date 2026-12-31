@@ -27,6 +27,7 @@ import { ContractControls } from "../components/ContractControls.tsx";
 import { ScoringControls } from "../components/ScoringControls.tsx";
 import { GameNotices, useGameNotices } from "../components/GameNotices.tsx";
 import { ModalDialog } from "../components/ModalDialog.tsx";
+import { RoomCountdown } from "../components/RoomCountdown.tsx";
 import { ThinkingIndicator } from "../components/ThinkingIndicator.tsx";
 
 import { GameResults } from "./GameResults.tsx";
@@ -80,6 +81,8 @@ type GameScreenProps = {
     readonly gameAudio: GameAudioOutput;
     readonly seenLessons: Set<GamePhase>;
     readonly controller: GameController | DuelController;
+    readonly offline?: readonly number[];
+    readonly deadline?: number;
 
     readonly onExit: () => void;
     readonly onReplay?: () => void;
@@ -91,7 +94,7 @@ type GameScreenProps = {
 // Игровой экран.
 // ##############
 
-export function GameScreen({ gameAudio, seenLessons, controller, onExit, onReplay, onFinished }: GameScreenProps): ReactElement {
+export function GameScreen({ gameAudio, seenLessons, controller, offline, deadline, onExit, onReplay, onFinished }: GameScreenProps): ReactElement {
     const { language, t } = useTranslation();
 
     const { preferences: { gameplay, accessibility } } = usePreferences();
@@ -137,7 +140,7 @@ export function GameScreen({ gameAudio, seenLessons, controller, onExit, onRepla
     const phaseName = getPhaseName(observation.phase, language);
     const maxCutCount = observation.actions.maxCutCount;
 
-    const players = getTablePlayers(observation, game.getBotId, language);
+    const players = getTablePlayers(observation, game.getBotId, language, offline);
     const seatLabel = "send" in controller ? t("player", { number: observation.playerId + 1 }) : null;
     const isHumanReviewing = observation.handReviewPlayerId === observation.playerId;
     const humanPlayer = players.find(player => player.isHuman);
@@ -406,6 +409,7 @@ export function GameScreen({ gameAudio, seenLessons, controller, onExit, onRepla
     const tableStatus = (
         <div className="table-status">
             <div className="table-phase">{seatLabel && <>{seatLabel} · </>}{t("roundNumber", { number: observation.roundNumber })} · {phaseName}</div>
+            {deadline !== undefined && <RoomCountdown deadline={deadline}/>}
             {handInteraction.dangerZone && (<strong className="danger-zone-label"><span aria-hidden="true">⚠</span> {t("dangerActive")}</strong>)}
         </div>
     );

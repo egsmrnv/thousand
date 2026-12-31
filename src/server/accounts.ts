@@ -90,7 +90,7 @@ export function createAccounts(directory = join(homedir(), ".thousand"), env = p
 
     // The network adapter limits plain HTTP to loopback.
     // Сетевой адаптер разрешает HTTP без TLS только на самом компьютере.
-    async function handle(req: IncomingMessage, res: ServerResponse, active: ReadonlySet<string>, proxyOrigin?: string): Promise<void> {
+    async function handle(req: IncomingMessage, res: ServerResponse, active: ReadonlySet<string>, proxyOrigin?: string, activeRoom?: (owner: number) => AccountInfo["activeRoom"]): Promise<void> {
         const secure = !!proxyOrigin || (req.socket instanceof TLSSocket && req.socket.encrypted);
         const base = proxyOrigin ?? (secure ? "https://" : "http://") + req.headers.host;
         const flags = secure ? "; Secure" : "";
@@ -166,7 +166,7 @@ export function createAccounts(directory = join(homedir(), ".thousand"), env = p
                 return reply({ games: results.history(user.id) });
             }
             if (input.kind === "info") {
-                const info: AccountInfo = { owner: user?.owner, profile: profile(user), signedIn: !!user, photo: user?.photo ?? undefined, yandex, localMail, registrationPaused: offline && !localMail };
+                const info: AccountInfo = { activeRoom: user && activeRoom?.(user.id), owner: user?.owner, profile: profile(user), signedIn: !!user, photo: user?.photo ?? undefined, yandex, localMail, registrationPaused: offline && !localMail };
                 return reply(info);
             }
 

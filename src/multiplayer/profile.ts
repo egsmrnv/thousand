@@ -14,6 +14,7 @@ export type AccountInfo = {
     readonly owner?: string;
     readonly profile?: PublicProfile;
     readonly signedIn: boolean;
+    readonly activeRoom?: { readonly ticket: string; readonly connected: boolean };
     readonly photo?: string;
     readonly yandex: boolean;
     readonly registrationPaused: boolean;

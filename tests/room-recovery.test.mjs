@@ -77,16 +77,36 @@ test("Restart recovers lobby, private hands, move receipts and seat ownership wi
     const host = await open(cookies[0], resume(0));
     assert.equal((await host.read("welcome")).token, tokens[0]);
     assert.deepEqual((await host.read("lobby")).lobby, lobby);
+    const active = (await post({ kind: "info" }, cookies[0])).activeRoom;
+    assert.equal(active.connected, true);
+    assert.equal((await post({ kind: "info" }, cookies[1])).activeRoom, undefined);
+    assert.equal((await post({ kind: "info" })).activeRoom, undefined);
+    const transfer = { kind: "transfer", ticket: active.ticket };
+    const stranger = await open(cookies[1], transfer);
+    assert.equal((await stranger.read("error")).reason, "closed");
+    const device = await open(cookies[0], transfer);
+    const newKey = (await device.read("welcome")).token;
+    assert.notEqual(newKey, tokens[0]);
+    assert.deepEqual((await device.read("lobby")).lobby, lobby);
+    assert.equal((await host.read("error")).reason, "replaced");
+    assert.equal((await (await open(cookies[0], transfer)).read("error")).reason, "closed");
+    const oldKey = tokens[0];
+    tokens[0] = newKey;
     const guest = await open(cookies[1], { kind: "join", invite: lobby.invite.split("=")[1] });
     tokens.push((await guest.read("welcome")).token);
-    const pair = [host, guest];
+    const pair = [device, guest];
     async function snapshots(players) {
         return Promise.all(players.map(async player => (await player.read("game")).snapshot));
     }
     async function reconnect() {
-        const players = await Promise.all(cookies.map((cookie, seat) => open(cookie, resume(seat))));
-        for (const [seat, player] of players.entries())
-            assert.equal((await player.read("welcome")).token, tokens[seat]);
+        const players = [];
+        for (const [seat, cookie] of cookies.entries()) {
+            const player = await open(cookie, resume(seat));
+            const welcome = await player.read("welcome");
+            assert.equal(welcome.token, tokens[seat]);
+            assert.deepEqual(welcome.presence.offline, seat ? [] : [1]);
+            players.push(player);
+        }
         return players;
     }
     const [start] = await snapshots(pair);
@@ -96,8 +116,11 @@ test("Restart recovers lobby, private hands, move receipts and seat ownership wi
     const cut = await snapshots(pair);
     assert.equal(cut[0].revision, 2);
     await restart();
+    assert.equal((await (await open(cookies[0], { kind: "resume", token: oldKey })).read("error")).reason, "closed");
+    assert.equal((await post({ kind: "info" }, cookies[0])).activeRoom.connected, false);
     const next = await reconnect();
     let views = await snapshots(next);
+    assert.deepEqual((await next[0].read("presence")).presence.offline, []);
     assert.equal(views[0].gameId, start.gameId);
     assert(!views[0].batch);
     for (let i = 0; !views[0].observation.hand.length; i++) {
@@ -111,6 +134,7 @@ test("Restart recovers lobby, private hands, move receipts and seat ownership wi
     await restart();
     const restored = await reconnect();
     const saved = await snapshots(restored);
+    assert.deepEqual((await restored[0].read("presence")).presence.offline, []);
     for (const [index, snapshot] of saved.entries()) {
         const { batch, ...expected } = views[index];
         assert.deepEqual(snapshot, expected);
@@ -128,6 +152,7 @@ test("Restart recovers lobby, private hands, move receipts and seat ownership wi
     await restart();
     assert.equal((await post({ kind: "info" }, cookies[1])).signedIn, false);
     assert.equal((await (await open(cookies[0], resume(0))).read("error")).reason, "closed");
+    assert.equal((await post({ kind: "info" }, cookies[0])).activeRoom, undefined);
     const db = new DatabaseSync(file);
     assert.equal(db.prepare("SELECT count(*) AS n FROM room_steps").get().n, 0);
     db.exec("UPDATE login_sessions SET expires=0");

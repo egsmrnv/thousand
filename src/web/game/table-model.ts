@@ -21,6 +21,7 @@ export type TablePlayer = PublicPlayerState & {
     readonly photo?: string;
 
     readonly isHuman: boolean;
+    readonly offline: boolean;
     readonly isDealer: boolean;
     readonly isCurrent: boolean;
     readonly isWinner: boolean;
@@ -41,7 +42,7 @@ export type TablePlayer = PublicPlayerState & {
 // Представление игроков за столом.
 // ##############
 
-export function getTablePlayers(observation: TableObservation, getBotId: (playerId: number) => BotId | undefined, language: Language = DEFAULT_LANGUAGE): TablePlayer[] {
+export function getTablePlayers(observation: TableObservation, getBotId: (playerId: number) => BotId | undefined, language: Language = DEFAULT_LANGUAGE, offline: readonly number[] = []): TablePlayer[] {
     const players = observation.players;
     const humanIndex = players.findIndex(player => player.playerId === observation.playerId);
 
@@ -67,6 +68,7 @@ export function getTablePlayers(observation: TableObservation, getBotId: (player
         return {
             ...player,
             seat: seats[index],
+            offline: offline.includes(player.playerId),
             name: isHuman ? translate(language, "you") : member?.nickname ?? profile?.name[language] ?? translate(language, "player", { number: player.playerId + 1 }),
             symbol: member?.avatar ?? profile?.symbol ?? "●",
             ...(member?.photo ? { photo: member.photo } : {}),

@@ -2364,8 +2364,9 @@ async function openRoomSetup(host) {
 async function checkLocalDuel() {
     const context = await browser.newContext({ viewport: { width: 1180, height: 820 }, reducedMotion: "reduce" });
     const other = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+    const device = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
     const errors = [];
-    for (const client of [context, other]) {
+    for (const client of [context, other, device]) {
         client.on("page", page => {
             page.on("pageerror", error => errors.push(error.message));
             page.on("console", message => {
@@ -2405,7 +2406,7 @@ async function checkLocalDuel() {
         await guest.locator(".menu-language select").selectOption("ru");
         await guest.goto(new URL(invite.hash, base).href);
         await guest.reload();
-        await registerPlayer(guest);
+        const visitor = await registerPlayer(guest);
         await guest.locator(".room-form button[type=submit]").click();
         const tabs = [host, guest];
         for (const [index, page] of tabs.entries()) {
@@ -2446,19 +2447,61 @@ async function checkLocalDuel() {
         await guest.locator(".hand-slot").nth(9).waitFor();
         assert.deepEqual(await guest.locator(".hand-slot").evaluateAll(slots => slots.map(slot => slot.dataset.cardId)), hands[1]);
 
+        await guest.close();
+        const timer = host.locator(".room-countdown [role=timer]");
+        await host.locator('.player-seat[data-player-id="1"] .room-offline').filter({ hasText: "Нет связи" }).waitFor();
+        assert.equal(await host.locator(".seat-bottom .room-offline").count(), 0);
+        const firstTime = await timer.innerText();
+        assert.match(firstTime, /^(30:00|29:5[0-9])$/);
+        await host.waitForFunction(value => document.querySelector(".room-countdown strong")?.textContent < value, firstTime);
+        await host.screenshot({ path: join(root, "room-countdown.png"), animations: "disabled" });
+        await host.setViewportSize({ width: 390, height: 844 });
+        await fit(host, "room countdown", 390);
+        await host.screenshot({ path: join(root, "room-countdown-mobile.png"), animations: "disabled" });
+        await host.setViewportSize({ width: 1180, height: 820 });
+
+        const phone = await device.newPage();
+        await phone.goto(base);
+        await phone.locator(".menu-language select").selectOption("ru");
+        await phone.locator(".menu-account").click();
+        await phone.locator(".room-form [name=email]").fill(visitor.email);
+        await phone.locator(".room-form [name=password]").fill(visitor.password);
+        await phone.locator(".room-form button[type=submit]").click();
+        await phone.locator(".room-return").waitFor();
+        await fit(phone, "return from profile", 390);
+        await phone.screenshot({ path: join(root, "room-profile.png"), animations: "disabled" });
+        await phone.getByRole("button", { name: "Вернуться за стол" }).click();
+        await phone.locator(".hand-slot").nth(9).waitFor();
+        assert.match(await phone.title(), /Игрок 2/);
+        assert.equal(new URL(phone.url()).hash, "");
+        assert.deepEqual(await phone.locator(".hand-slot").evaluateAll(slots => slots.map(slot => slot.dataset.cardId)), hands[1]);
+        await timer.waitFor({ state: "detached" });
+        assert.equal(await host.locator(".room-offline").count(), 0);
+
+        const returned = await other.newPage();
+        await returned.goto(base);
+        await returned.locator(".menu-account").click();
+        await returned.getByText(/Если продолжите здесь/).waitFor();
+        await returned.getByRole("button", { name: "Вернуться за стол" }).click();
+        await phone.getByText(/Игра продолжается на другом устройстве/).waitFor();
+        await returned.locator(".hand-slot").nth(9).waitFor();
+        assert.deepEqual(await returned.locator(".hand-slot").evaluateAll(slots => slots.map(slot => slot.dataset.cardId)), hands[1]);
+        assert.equal(await returned.locator("vite-error-overlay").count(), 0);
+        tabs[1] = returned;
         await playRoomDeal(tabs);
         await host.locator(".next-round-button").click();
         for (const page of tabs)
             await page.locator(".table-phase").filter({ hasText: "№2" }).waitFor();
-        guest.once("dialog", dialog => dialog.accept());
-        await guest.locator(".exit-trigger").click();
-        await guest.locator(".main-menu").waitFor();
+        returned.once("dialog", dialog => dialog.accept());
+        await returned.locator(".exit-trigger").click();
+        await returned.locator(".main-menu").waitFor();
         await host.getByText("Стол закрыт", { exact: false }).waitFor();
         assert.deepEqual(errors, []);
-        console.log("Local duel: two private hands, reload, scoring, next round and exit OK");
+        console.log("Local duel: private hands, reconnect, countdown, profile transfer, scoring, next round and exit OK");
     } finally {
         await context.close();
         await other.close();
+        await device.close();
     }
 }
 
@@ -2507,6 +2550,16 @@ async function checkLanRoom(count) {
                 await guest.locator(".duel-lobby").waitFor();
                 await fit(guest, "lobby", guest.viewportSize().width);
                 await guest.screenshot({ path: join(root, "room-wait.png") });
+                if (seat === 1) {
+                    await guest.goto("about:blank");
+                    await host.locator(".duel-seats [data-offline] .room-offline").waitFor();
+                    await host.locator(".room-countdown").waitFor();
+                    await host.screenshot({ path: join(root, "room-lobby-offline.png") });
+                    await guest.goto(new URL("/", link).href);
+                    await guest.locator(".duel-lobby").waitFor();
+                    await host.locator(".room-countdown").waitFor({ state: "detached" });
+                    assert.equal(await host.locator(".room-offline").count(), 0);
+                }
             }
         }
         for (const page of pages) await page.locator(".play-screen").waitFor();

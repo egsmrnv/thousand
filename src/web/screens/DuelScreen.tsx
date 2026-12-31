@@ -7,10 +7,11 @@ import type { DuelLaunch, DuelView, JoinOptions } from "../game/duel.ts";
 import type { Lobby } from "../../multiplayer/protocol.ts";
 import { useTranslation } from "../locale-context.ts";
 import { ScreenFrame } from "./ScreenFrame.tsx";
+import { RoomCountdown } from "../components/RoomCountdown.tsx";
 import { GameScreen } from "./GameScreen.tsx";
 import { RoomSetup } from "./RoomSetup.tsx";
 
-function WaitingRoom({ lobby }: { lobby: Lobby }): ReactElement {
+function WaitingRoom({ lobby, offline, deadline }: { lobby: Lobby; offline: readonly number[]; deadline?: number }): ReactElement {
     const { t } = useTranslation();
     const field = useRef<HTMLInputElement>(null);
     const [copied, setCopied] = useState<"roomCopy" | "roomCopied" | "roomSelect">("roomCopy");
@@ -31,11 +32,15 @@ function WaitingRoom({ lobby }: { lobby: Lobby }): ReactElement {
     return (
         <div className="duel-lobby">
             <strong role="status">{t("duelWaiting")} · {lobby.players.filter(Boolean).length}/{lobby.count}</strong>
+            {deadline !== undefined && <RoomCountdown deadline={deadline}/>}
             <div className="duel-seats">
                 {lobby.players.map((member, index) => (
-                    <div key={index} data-free={!member}>
+                    <div key={index} data-free={!member} data-offline={offline.includes(index) || undefined}>
                         <span>{member?.photo ? <img src={member.photo} referrerPolicy="no-referrer" alt=""/> : member?.avatar ?? index + 1}</span>
-                        {member?.nickname ?? t("duelOpenSeat")}{index === lobby.seat && " · " + t("you")}
+                        <section>
+                            {member?.nickname ?? t("duelOpenSeat")}{index === lobby.seat && " · " + t("you")}
+                            {offline.includes(index) && <strong className="room-offline" role="status">{t("roomOffline")}</strong>}
+                        </section>
                     </div>
                 ))}
             </div>
@@ -51,16 +56,19 @@ function WaitingRoom({ lobby }: { lobby: Lobby }): ReactElement {
 export function DuelScreen({ launch, gameAudio, onBack }: { launch: DuelLaunch; gameAudio: GameAudioOutput; onBack: () => void }): ReactElement {
     const { t } = useTranslation();
     const [view, setView] = useState<DuelView>({ kind: "connecting" });
+    const [presence, setPresence] = useState<{ offline: readonly number[]; deadline?: number }>({ offline: [] });
     const [seenLessons] = useState(() => new Set<GamePhase>());
     const connection = useRef<ReturnType<typeof connectDuel> | null>(null);
     const [options, setOptions] = useState<JoinOptions | null>(() => {
-        if (launch.kind === "resume") return launch;
+        if (launch.kind === "resume" || launch.kind === "transfer") return launch;
         return null;
     });
 
     useEffect(() => {
         if (!options) return;
-        const session = connectDuel(options, setView);
+        const session = connectDuel(options, setView, ({ offline, remainingMs }) => {
+            setPresence({ offline, deadline: offline.length ? Date.now() + remainingMs : undefined });
+        });
         connection.current = session;
         return () => session.disconnect();
     }, [options]);
@@ -81,7 +89,7 @@ export function DuelScreen({ launch, gameAudio, onBack }: { launch: DuelLaunch; 
     }
 
     if (view.kind === "playing")
-        return (<GameScreen key={view.controller.sessionId} controller={view.controller} gameAudio={gameAudio} seenLessons={seenLessons} onExit={leave}/>);
+        return (<GameScreen key={view.controller.sessionId} controller={view.controller} offline={presence.offline} deadline={presence.deadline} gameAudio={gameAudio} seenLessons={seenLessons} onExit={leave}/>);
 
     const saved = view.kind === "auth" ? initialDuel() : null;
     const resume = saved?.kind === "resume" ? saved : undefined;
@@ -91,7 +99,7 @@ export function DuelScreen({ launch, gameAudio, onBack }: { launch: DuelLaunch; 
     return (
         <ScreenFrame title={t("localDuel")} subtitle={t("localDuelSubtitle")} wide={false} showPreferences={view.kind !== "reconnecting"} onBack={leave} primaryAction={view.kind === "reconnecting" && <button className="setup-button primary" type="button" onClick={() => connection.current?.retry()}>{t("duelRetry")}</button>}>
             {!options || issue ? <RoomSetup resume={resume} previous={options?.kind === "resume" ? null : options} invite={"invite" in launch ? launch.invite : undefined} issue={issue} enter={value => { setView({ kind: "connecting" }); setOptions(value); }}/>
-                : view.kind === "waiting" ? <WaitingRoom lobby={view.lobby}/> : <strong role="status">{t(status)}</strong>}
+                : view.kind === "waiting" ? <WaitingRoom lobby={view.lobby} {...presence}/> : <strong role="status">{t(status)}</strong>}
             {view.kind === "unavailable" && <button className="setup-button primary" type="button" onClick={() => location.reload()}>{t("duelReconnect")}</button>}
         </ScreenFrame>
     );

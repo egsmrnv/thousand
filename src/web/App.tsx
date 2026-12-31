@@ -300,7 +300,7 @@ export function App(): ReactElement {
             case "account":
                 if (!ACCOUNT_ENABLED)
                     throw new Error("Local server unavailable.");
-                return (<ScreenFrame title={translate(language, identity?.signedIn ? "accountTitle" : "accountLogin")} onBack={openMenu}><RoomSetup previous={null} onIdentity={setIdentity}/></ScreenFrame>);
+                return (<ScreenFrame title={translate(language, identity?.signedIn ? "accountTitle" : "accountLogin")} onBack={openMenu}><RoomSetup previous={null} onIdentity={setIdentity} onTransfer={ticket => setScreen({ kind: "duel", launch: { kind: "transfer", ticket } })}/></ScreenFrame>);
 
             case "duel":
                 if (!LOCAL_DUELS)

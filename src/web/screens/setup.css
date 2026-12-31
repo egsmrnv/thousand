@@ -406,3 +406,25 @@
     .room-identity strong { flex-basis: calc(100% - 56px); }
     .room-identity button { flex: 1 1 auto; }
 }
+
+.room-return { padding: 16px; border: 1px solid var(--seam); border-radius: 12px; background: var(--track); }
+.room-return button { margin-top: 4px; }
+.room-offline { display: block; color: var(--warning); }
+.seat-activity-status .room-offline, .room-countdown {
+    width: fit-content;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--warning-surface);
+    color: var(--warning);
+}
+.seat-activity-status .room-offline { margin-inline: auto; text-align: center; }
+.duel-seats .room-offline { font-size: .85em; text-align: start; }
+.duel-seats [data-offline] > span { border: 2px dashed var(--warning); }
+.player-seat[data-offline] .seat-avatar { border: 2px dashed var(--table-text); }
+.room-countdown {
+    display: inline-flex;
+    align-items: baseline;
+    gap: .5em;
+    font-size: calc(13px * var(--text-scale));
+}
+.room-countdown strong { font-variant-numeric: tabular-nums; }

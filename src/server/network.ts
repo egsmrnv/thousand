@@ -86,7 +86,7 @@ function mountNetwork(server: Server, accounts: ReturnType<typeof createAccounts
             res.once("finish", () => {
                 if (res.hasHeader("Set-Cookie")) rooms.revalidate();
             });
-            void accounts.handle(req, res, rooms.active, proxyOrigin);
+            void accounts.handle(req, res, rooms.active, proxyOrigin, rooms.activeRoom);
         } else {
             res.writeHead(403);
             res.end();

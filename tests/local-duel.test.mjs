@@ -123,6 +123,7 @@ test("A two-human game reaches victory with independent histories and one score 
 });
 
 test("WebSocket invitations assign private seats, resume a session and expire on exit", { timeout: 8000 }, async t => {
+    t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 });
     const server = createServer();
     const accounts = new Map(["Host", "Second", "Третий", "Extra"].map((nickname, id) => [nickname === "Третий" ? "third" : nickname, { id: id + 1, profile: { nickname, avatar: "♠" } }]));
     const sockets = attachRooms(server, {
@@ -151,7 +152,7 @@ test("WebSocket invitations assign private seats, resume a session and expire on
             return message;
         }
         send(data);
-        return { send, read };
+        return { send, read, disconnect: () => socket.terminate() };
     }
     async function rejected(data, reason, cookie) {
         const connection = await connect(data, cookie);
@@ -216,11 +217,48 @@ test("WebSocket invitations assign private seats, resume a session and expire on
     accounts.delete("Second");
     reconnect.send({ kind: "leave" });
     assert.equal((await reconnect.read("error")).reason, "auth");
+    for (const client of [host, last])
+        assert.deepEqual((await client.read("presence")).presence.offline, [1]);
     assert.equal(sockets.active.size, 3);
     host.send({ kind: "leave" });
     assert.equal((await last.read("error")).reason, "closed");
     assert.equal(sockets.active.size, 0);
     await rejected({ kind: "resume", token: guestToken }, "closed");
+
+    await t.test("Several lost seats share one deadline through a partial transfer and room expiry", async () => {
+        const waiting = await connect({ ...create, count: 4 });
+        await waiting.read("welcome");
+        const { lobby } = await waiting.read("lobby");
+        const join = { kind: "join", invite: lobby.invite.split("=")[1] };
+        const one = await connect(join, "Extra");
+        const key = (await one.read("welcome")).token;
+        await one.read("lobby");
+        await waiting.read("lobby");
+        const two = await connect(join, "third");
+        await two.read("welcome");
+        for (const client of [waiting, one, two]) await client.read("lobby");
+
+        one.disconnect();
+        assert.deepEqual((await waiting.read("presence")).presence, { offline: [1], remainingMs: 1800000 });
+        t.mock.timers.tick(65000);
+        two.disconnect();
+        assert.deepEqual((await waiting.read("presence")).presence, { offline: [1, 2], remainingMs: 1735000 });
+        const { ticket } = sockets.activeRoom(accounts.get("Extra").id);
+        await rejected({ kind: "transfer", ticket, seat: 2 }, "invalid", "Extra");
+        const transfer = await connect({ kind: "transfer", ticket }, "Extra");
+        const welcome = await transfer.read("welcome");
+        assert.notEqual(welcome.token, key);
+        assert.deepEqual(welcome.presence, { offline: [2], remainingMs: 1735000 });
+        assert.deepEqual((await waiting.read("presence")).presence, welcome.presence);
+        for (const client of [waiting, transfer]) await client.read("lobby");
+        t.mock.timers.tick(1734999);
+        assert(sockets.activeRoom(accounts.get("Extra").id));
+        t.mock.timers.tick(1);
+        for (const client of [waiting, transfer])
+            assert.equal((await client.read("error")).reason, "closed");
+        assert.equal(sockets.activeRoom(accounts.get("Extra").id), undefined);
+        assert.equal(sockets.active.size, 0);
+    });
 });
 
 for (const count of [3, 4]) {

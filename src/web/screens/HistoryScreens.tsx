@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import type { ReactElement } from "react";
 import type { GameController, TableObservation } from "../game/types.ts";
 import type { AccountGame } from "../../multiplayer/profile.ts";
-import { account, syncResults } from "../game/account.ts";
+import { ACCOUNT_ENABLED, account, syncResults } from "../game/account.ts";
 import type { ArchiveEntry, HistoryPlayer, HistoryRound } from "../game/archive.ts";
 import { getHistoryPlayers, getHistoryRounds, getLocalProfile, groupHistory } from "../game/archive.ts";
 import { usePreferences } from "../preferences/context.ts";
@@ -220,7 +220,7 @@ export function GameHistoryScreen({ owner, archive, saved, finishedLog, onBack }
     const { language, t } = useTranslation();
     const dateFormat = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" });
 
-    if (owner)
+    if (ACCOUNT_ENABLED && owner)
         return <ScreenFrame title={t("gameHistory")} onBack={onBack}><AccountHistory key={owner} owner={owner}/></ScreenFrame>;
 
     return (

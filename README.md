@@ -29,7 +29,7 @@ Run `npm ci` and `npm run web`, then open the local URL printed in the terminal.
 
 **Play over Wi-Fi.** Run `npm run lan`, open `http://localhost:8080/` and **Sign in**. Choose **Multiplayer**, select 2–4 players and share the HTTPS invitation on the same trusted Wi-Fi. Each player needs a separate account with a nickname and a device that trusts the server certificate. The game starts when all seats fill. Reload the original tab to rejoin. Rooms live in memory. On one computer, use `npm run web` and separate browser profiles. Email verification uses a test file until SMTP is configured. Yandex ID requires app credentials. [Setup and certificates](./MULTIPLAYER.md) · [Environment example](./.env.example)
 
-Run `npm run build:web` for a production build in `src/web/dist`. The [Vite configuration](./src/web/vite.config.ts) bundles React and React DOM separately so browsers can cache them across game updates.
+Run `npm run build:web` to build the static Browser Edition in `src/web/dist`. Run `npm run preview:web` to try it at `http://localhost:4173/`. This build supports solo play and local history. Accounts and Wi-Fi rooms belong to the separate v0.7.0 server prototype. The [Vite configuration](./src/web/vite.config.ts) bundles React and React DOM separately so browsers can cache them across game updates.
 
 The English title, description and social preview are available in the initial HTML. Switching the browser interface to Russian updates the tab title and localized metadata. Crawlers and link preview services may read only the initial HTML. The favicon uses the original SVG brand mark. The Apple touch icon and social preview use its PNG version. The menu displays the primary SVG logo and a random black and red pair with a chance of a marriage. The relative build base keeps the asset paths portable. Canonical URLs, `og:url`, robots and sitemap entries depend on the public deployment address. [HTML metadata](./src/web/index.html)
 
@@ -61,7 +61,9 @@ Choose **Start with guidance** for one game or turn on **Training mode** in Game
 
 During play, the contract meter and the points left to reach the target follow the animated round score. Round results animate each score to its confirmed total and highlight the contract, bolts and barrel changes. Table penalties briefly mark the affected player's score, and the final screen highlights the winner. Reduce motion shows the exact values immediately. The next deal, game history and archive are available as soon as the result is recorded.
 
-With the web and studio servers running, `npm run test:web:browser` checks the responsive layout, settings, mouse and touch interaction in Chromium. Pass `-- full` to play complete keyboard-driven games at all three table sizes. The script uses a separately installed Playwright and Chromium. If Playwright is installed outside the project, set `THOUSAND_PLAYWRIGHT` to its `index.mjs` path.
+With the web and studio servers running, `npm run test:web:browser` checks the responsive layout, settings, mouse and touch interaction in Chromium. Pass `-- full` for complete keyboard-driven games at all three table sizes or `-- motion` to repeat them with reduced motion. The script uses a separately installed Playwright and Chromium. If Playwright is installed outside the project, set `THOUSAND_PLAYWRIGHT` to its `index.mjs` path.
+
+With the static preview running, use `npm run test:web:performance -- 32` in another terminal. The [Chromium check](./scripts/check-web-performance.mjs) alternates completed and interrupted deals, measures frame intervals and heap use, and checks that muting releases the audio buffers. Both browser scripts accept `THOUSAND_BROWSER_URL` including the trailing slash to test a deployed build.
 
 ### How a game works
 
@@ -130,7 +132,7 @@ The CLI and browser use the same opponent profiles, strategies and rules engine.
 | v0.3.0 | Computer Opponents | Computer players, decision algorithms, strategies and difficulty levels | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.3.0) |
 | v0.4.0 | Browser Edition | React-based browser client and interactive game interface | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.4.0) |
 | v0.5.0 | Visual Design | Final card and table design, interface, accessibility, preferences, game history, illustrated guide and event support for future effects | [Released](https://github.com/egsmrnv/thousand/releases/tag/v0.5.0) |
-| v0.6.0 | Animations & Audio | Animate game actions and add sound effects | In progress |
+| v0.6.0 | Animations & Audio | Animate game actions and add sound effects | Release candidate |
 | v0.7.0 | Multiplayer | [WebSocket rooms for 2–4 signed-in players on Wi-Fi, account history and statistics, email and Yandex ID setup, planned shared backgrounds](./MULTIPLAYER.md) | Local prototype |
 | v0.9.0 | Beta | Comprehensive testing, optimization and bug fixes | Planned |
 | v1.0.0 | Release | First stable public release | Planned |
@@ -210,7 +212,7 @@ npm run cli
 
 **Игра по Wi-Fi.** Запустите `npm run lan`, откройте `http://localhost:8080/` и нажмите **Войти**. Выберите «Игра по сети», укажите 2–4 игрока и отправьте HTTPS-ссылку друзьям в той же доверенной сети Wi-Fi. Каждому нужен свой аккаунт с ником. Устройство должно доверять сертификату сервера. Партия начинается после заполнения стола. Чтобы вернуться, обновите исходную вкладку. Столы хранятся в памяти. На одном компьютере используйте `npm run web` и разные профили браузера. До настройки SMTP код регистрации попадает в тестовый файл. Для входа с Яндекс ID нужны ключи приложения. [Инструкция и сертификаты](./MULTIPLAYER.md) · [Настройки сервера](./.env.example)
 
-Команда `npm run build:web` создаёт сборку в `src/web/dist`. [Конфигурация Vite](./src/web/vite.config.ts) выносит React и React DOM в отдельный файл, который браузер может использовать из кэша при обновлении игры.
+Команда `npm run build:web` создаёт статическую сборку Browser Edition в `src/web/dist`. Запустите `npm run preview:web` и откройте `http://localhost:4173/`. В этой сборке доступны одиночная игра и локальная история. Аккаунты и комнаты по Wi-Fi входят в отдельный серверный прототип v0.7.0. [Конфигурация Vite](./src/web/vite.config.ts) выносит React и React DOM в отдельный файл, который браузер может использовать из кэша при обновлении игры.
 
 В исходном HTML заголовок, описание и метаданные предпросмотра заданы на английском. При выборе русского языка вкладка и локализуемые метаданные обновляются. Поисковые роботы и сервисы предпросмотра могут читать только исходный HTML. Вкладка использует фирменный знак в SVG, экран «Домой» и предпросмотр — его PNG-версию. В меню показаны основной SVG-логотип и две случайные карты разных цветов с шансом на марьяж. Сборка с относительной базой сохраняет переносимость этих путей. Canonical, `og:url`, robots.txt и sitemap.xml зависят от публичного адреса размещения. [Метаданные HTML](./src/web/index.html)
 
@@ -242,7 +244,9 @@ npm run cli
 
 В разделе «Игра» настройка «Подсвечивать марьяжи» по умолчанию включена. Она отмечает короля и даму одной масти сразу после раздачи. При обмене подсказки учитывают карты, которые остаются у вас. На столе плашка отмечает карту, которой объявили марьяж, до сбора взятки. Если в партии включены штрафы и действует DangerZone или блеф в торгах, подсветка отключается до конца партии.
 
-При запущенных игровом сервере и конструкторе команда `npm run test:web:browser` проверяет раскладку, настройки, мышь и касания в Chromium. Аргумент `-- full` запускает полные партии с клавиатуры для трёх размеров стола. Для скрипта нужны отдельно установленные Playwright и Chromium. Если Playwright установлен вне проекта, укажите путь к его `index.mjs` в `THOUSAND_PLAYWRIGHT`.
+При запущенных игровом сервере и конструкторе команда `npm run test:web:browser` проверяет раскладку, настройки, мышь и касания в Chromium. Аргумент `-- full` запускает полные партии с клавиатуры для трёх размеров стола, а `-- motion` повторяет их с уменьшенным движением. Для скрипта нужны отдельно установленные Playwright и Chromium. Если Playwright установлен вне проекта, укажите путь к его `index.mjs` в `THOUSAND_PLAYWRIGHT`.
+
+При запущенном предпросмотре статической сборки выполните в другом терминале `npm run test:web:performance -- 32`. [Проверка в Chromium](./scripts/check-web-performance.mjs) чередует полные и прерванные раздачи, измеряет интервалы между кадрами и объём памяти JavaScript, проверяет освобождение аудиобуферов при выключении звука. Для проверки сборки по другому адресу оба браузерных скрипта принимают `THOUSAND_BROWSER_URL` с завершающим слешем.
 
 ### Как проходит партия
 
@@ -312,7 +316,7 @@ CLI и браузер используют общие профили, страт
 | v0.3.0 | Computer Opponents | Компьютерные соперники, алгоритмы принятия решений, стратегии и уровни сложности | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.3.0) |
 | v0.4.0 | Browser Edition | Браузерный клиент на React и интерактивный игровой интерфейс | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.4.0) |
 | v0.5.0 | Visual Design | Завершение оформления карт и стола, интерфейса, доступности, настроек, истории и иллюстрированного руководства. Подготовка событий для игровых эффектов | [Выпущено](https://github.com/egsmrnv/thousand/releases/tag/v0.5.0) |
-| v0.6.0 | Animations & Audio | Анимации игровых действий и звуковое сопровождение | В работе |
+| v0.6.0 | Animations & Audio | Анимации игровых действий и звуковое сопровождение | Кандидат в релиз |
 | v0.7.0 | Multiplayer | [Комнаты WebSocket для 2–4 игроков с аккаунтами по Wi-Fi, история и статистика аккаунта, настройка почты и Яндекс ID. В планах общие фоны](./MULTIPLAYER.md) | Локальный прототип |
 | v0.9.0 | Beta | Комплексное тестирование, оптимизация и исправление ошибок | Запланировано |
 | v1.0.0 | Release | Первая стабильная публичная версия | Запланировано |

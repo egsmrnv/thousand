@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { useTranslation } from "../locale-context.ts";
+import { WEB_VERSION } from "../version.ts";
 import { ScreenFrame } from "./ScreenFrame.tsx";
 import { GameRules } from "./GameRules.tsx";
 import "./results.css";
@@ -18,7 +19,7 @@ export function InformationScreen({ kind, onBack }: { readonly kind: "rules" | "
     return (
         <ScreenFrame title={t("aboutGame")} onBack={onBack}>
             <section className="results-section">
-                <h2>Thousand · v0.5.1-dev.3</h2>
+                <h2>Thousand · {WEB_VERSION}</h2>
                 <p>{t("aboutDescription")}</p>
                 <a href="https://egsmrnv.com" target="_blank" rel="noopener noreferrer">egsmrnv.com</a>
                 <a href="https://github.com/egsmrnv/thousand" target="_blank" rel="noopener noreferrer">GitHub</a>

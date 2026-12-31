@@ -11,6 +11,7 @@ import { usePreferences } from "../preferences/context.ts";
 import { PreferencesPanel } from "../preferences/PreferencesPanel.tsx";
 
 import { useTranslation } from "../locale-context.ts";
+import { WEB_VERSION } from "../version.ts";
 
 import "../table.css";
 import "./menu.css";
@@ -123,7 +124,7 @@ export function MainMenu({ account, onAccount, warning, activeGame, onContinue, 
                 </nav>
             </section>
             <footer className="menu-footer">
-                <span>v0.5.1-dev.3 · Browser Edition</span>
+                <span>{WEB_VERSION} · Browser Edition</span>
                 <a href="https://egsmrnv.com" target="_blank" rel="noopener noreferrer">egsmrnv.com</a>
             </footer>
         </main>

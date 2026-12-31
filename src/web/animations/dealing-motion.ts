@@ -143,7 +143,9 @@ export function showDealing(layer: Element, table: Element, event: CardsDealtEve
     function advanceDeck(remaining: number): void {
         deck.style.setProperty("--deal-depth", `${width * .045 * remaining / event.cardCount}px`);
         const visibleLayers = Math.ceil(backs.length * remaining / event.cardCount);
-        backs.forEach((back, index) => { back.hidden = index >= visibleLayers; });
+        for (const [index, back] of backs.entries())
+            if (back.hidden !== (index >= visibleLayers))
+                back.hidden = index >= visibleLayers;
         deck.dataset.remaining = String(remaining);
     }
 

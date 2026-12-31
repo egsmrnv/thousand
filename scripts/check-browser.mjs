@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { getCardId } from "thousand-game";
 import { BOT_IDS, getBotProfile } from "../src/bots/index.ts";
+import { WEB_VERSION } from "../src/web/version.ts";
 
 const playwrightPath = process.env.THOUSAND_PLAYWRIGHT;
 const { chromium } = await import(playwrightPath === undefined ? "playwright" : pathToFileURL(playwrightPath).href);
@@ -723,6 +724,7 @@ async function checkGameGuide() {
                 assert(await back.isVisible());
                 assert.equal(await footer.locator(".guide-chapter-nav").count(), 0);
                 if (name === "О проекте" || name === "About") {
+                    assert(await content.getByRole("heading", { name: "Thousand · " + WEB_VERSION, exact: true }).isVisible());
                     const heading = page.getByRole("heading", { name: ru ? "Звуковое оформление" : "Sound design", exact: true });
                     const credits = content.locator("section").filter({ has: heading });
                     assert(await credits.getByRole("heading").isVisible());
@@ -993,6 +995,7 @@ async function openSession({count, width, height, language, touch = false, dange
     await page.goto(base);
     await page.getByRole("heading",{name:"Thousand",exact:true}).waitFor();
     const menuEmblem = page.locator(".menu-emblem");
+    assert.equal(await page.locator(".menu-footer span").textContent(), WEB_VERSION + " · Browser Edition");
     assert.equal(await menuEmblem.locator(":scope > *").count(),3);
     assert.equal(await menuEmblem.locator(":scope > .card-back:first-child").count(),1);
     const logo = page.locator('.main-menu h1 img[alt="Thousand"]');
@@ -1299,8 +1302,13 @@ async function run(config) {
         let finished = false;
         let finalNotice = false;
         let effectsBeforeReload;
-        const maxSteps = mode === "smoke" ? 140 : 3600;
+        // The two-player reduced-motion fixture takes 114 deals. Bound stalls separately.
+        // Партия вдвоём с уменьшенным движением длится 114 раздач. Зависание проверяем отдельно.
+        const maxSteps = mode === "smoke" ? 140 : 7000;
+        let lastScored = 0;
         for (let i = 0; i < maxSteps; i++) {
+            if (i - lastScored >= 200)
+                throw new Error(`No score for 200 steps: players=${count}, seed=${832301 + count}, completed=${completed}, ${await page.locator("main").innerText()}`);
             const personal = page.locator("#personal-notice[open]");
             if (await personal.count()) {
                 assert(await personal.locator(".notice-line").count());
@@ -1581,6 +1589,7 @@ async function run(config) {
             const next=page.getByRole("button",{name:choices.next});
             if (await next.count()) {
                 completed++;
+                lastScored = i;
                 await fit(page,"round results",width);
                 await checkWindowScroll(page.locator(".round-controls"),false);
                 const results = page.locator(".round-controls .player-result");

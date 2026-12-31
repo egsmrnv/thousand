@@ -48,7 +48,7 @@ type GameSession = {
 };
 
 function createSession(configuration: GameConfiguration, owner?: string, training = false): GameSession {
-    if (owner) {
+    if (ACCOUNT_ENABLED && owner) {
         const [deck, bots] = crypto.getRandomValues(new Uint32Array(2));
         const game = createGameController(configuration, soloRandom(deck, bots));
         const replay: SoloReplay = { id: game.sessionId, configuration, deck, bots, commands: [] };
@@ -215,7 +215,7 @@ export function App(): ReactElement {
         if (session === null || observation.phase !== GAME_PHASES.FINISHED)
             return;
 
-        if (session.personal) {
+        if (ACCOUNT_ENABLED && session.personal) {
             void syncResults(session.personal.owner, session.personal.replay).then(saved => {
                 if (!saved) setWarning("accountPending");
             });
@@ -298,6 +298,8 @@ export function App(): ReactElement {
             }
 
             case "account":
+                if (!ACCOUNT_ENABLED)
+                    throw new Error("Local server unavailable.");
                 return (<ScreenFrame title={translate(language, identity?.signedIn ? "accountTitle" : "accountLogin")} onBack={openMenu}><RoomSetup previous={null} onIdentity={setIdentity}/></ScreenFrame>);
 
             case "duel":

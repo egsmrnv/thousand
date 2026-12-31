@@ -6,13 +6,14 @@ import { WebSocket } from "ws";
 import { DUEL_PATH, DUEL_VERSION } from "../src/multiplayer/protocol.ts";
 import { attachRooms } from "../src/server/rooms.ts";
 import { DatabaseSync } from "node:sqlite";
-import { GAME_PHASES } from "thousand-game";
+import { createGameRules, GAME_PHASES } from "thousand-game";
 import { BOT_IDS } from "../src/bots/index.ts";
 import { createGameController } from "../src/web/game/controller.ts";
 import { createArchiveEntry, getLocalProfile } from "../src/web/game/archive.ts";
 import { getAutomaticAction, runAutomaticAction } from "../src/web/game/automation.ts";
 import { soloRandom } from "../src/multiplayer/solo.ts";
 import { createRoom, execute } from "../src/server/room.ts";
+import { createRoomStore, deckRandom } from "../src/server/room-store.ts";
 import { createResults } from "../src/server/results.ts";
 
 function choose(view) {
@@ -173,4 +174,57 @@ test("WebSocket completion credits each authenticated seat across a reconnect", 
     assert.equal(results.history(11)[0].id, results.history(22)[0].id);
     assert.equal(results.history(44)[0].humanPlayerId, 1);
     assert.deepEqual(results.history(33), []);
+});
+
+test("Restoring a room replays automatic steps and receipts, then commits scores and journal cleanup together", t => {
+    const db = new DatabaseSync(":memory:");
+    t.after(() => db.close());
+    const results = createResults(db);
+    const store = createRoomStore(db, id => ({ nickname: "Seat" + id, avatar: "♦" }));
+    const invite = "a".repeat(36);
+    const seed = "d".repeat(64);
+    const gameId = "7".repeat(32);
+    const rules = createGameRules();
+    const owners = [11, 12, 13];
+    const members = owners.map(owner => ({ owner, key: String(owner).repeat(32) }));
+    store.write({ invite, seed, gameId, rules, members }, Date.now() + 600000);
+    let room = createRoom(rules, { game: deckRandom(seed) }, 3, gameId);
+    let first, checked = false;
+    for (let i = 0; i < 20000 && !room.finished; i++) {
+        const automatic = room.pendingStep();
+        let step = null;
+        if (automatic)
+            automatic.advance();
+        else {
+            const { observation: table, revision } = room.read(0, -1);
+            const seat = table.handReviewPlayerId ?? table.challengePlayerId ?? table.resignationPlayerId ?? table.currentPlayerId ?? 0;
+            const move = { gameId, revision, dealAttempt: table.dealAttempt, commandId: String(i), command: choose(room.read(seat, -1).observation) };
+            room.move(seat, move);
+            step = { seat, move };
+            first ??= step;
+        }
+        if (room.finished) break;
+        store.append(invite, room.revision, step);
+        if (!checked && room.read(0, -1).observation.roundHistory.length) {
+            const before = owners.map((_, seat) => room.read(seat, -1));
+            room = store.load()[0].game;
+            room.move(first.seat, first.move);
+            assert.deepEqual(owners.map((_, seat) => room.read(seat, -1)), before);
+            checked = true;
+        }
+    }
+    assert(checked && room.finished);
+    db.exec("CREATE TRIGGER reject_cleanup BEFORE DELETE ON active_rooms BEGIN SELECT RAISE(ABORT, 'busy'); END");
+    assert.throws(() => results.room(room, owners, invite));
+    for (const owner of owners) assert.deepEqual(results.history(owner), []);
+    db.exec("DROP TRIGGER reject_cleanup");
+    const recovered = store.load()[0].game;
+    recovered.pendingStep().advance();
+    assert(recovered.finished);
+    assert.deepEqual(recovered.read(0, -1), room.read(0, -1));
+    results.room(recovered, owners, invite);
+    results.room(recovered, owners, invite);
+    for (const owner of owners) assert.equal(results.history(owner).length, 1);
+    assert.deepEqual(store.load(), []);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM room_steps").get().n, 0);
 });

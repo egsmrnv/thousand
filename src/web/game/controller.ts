@@ -94,21 +94,20 @@ export function createGameController(configuration: GameConfiguration, random: G
 /** One private projection per human seat in a shared game.
  * У каждого человека своя проекция общей партии.
  */
-export function createRoomControllers(count: 2 | 3 | 4, rules: Partial<GameRules> = {}, random: GameRandomSources = {}): readonly GameController[] {
-    const seat = createTable({ playerCount: count, opponents: [], rules }, random);
+export function createRoomControllers(count: 2 | 3 | 4, rules: Partial<GameRules> = {}, random: GameRandomSources = {}, sessionId?: string): readonly GameController[] {
+    const seat = createTable({ playerCount: count, opponents: [], rules }, random, undefined, sessionId);
     return Array.from({ length: count }, (_, id) => seat(id));
 }
 
 type CommandResult = Pick<GameUpdate, "batch">;
 
-function createTable(configuration: GameConfiguration, random: GameRandomSources, strategy?: BotStrategy): (playerId: number) => GameController {
+function createTable(configuration: GameConfiguration, random: GameRandomSources, strategy?: BotStrategy, restoredId?: string): (playerId: number) => GameController {
     // ##############
     // Game initialization.
     // Инициализация партии.
     // ##############
 
-    const values = crypto.getRandomValues(new Uint32Array(4));
-    const sessionId = Array.from(values, value => value.toString(16).padStart(8, "0")).join("");
+    const sessionId = restoredId ?? Array.from(crypto.getRandomValues(new Uint32Array(4)), value => value.toString(16).padStart(8, "0")).join("");
     let eventSequence = 0;
     const game = createGame(configuration.playerCount, configuration.rules, random.game ?? Math.random);
     const botSession = createBotSession(game, configuration.opponents.map((botId, index) => ({ playerId: index + 1, botId: botId })), random.bots ?? botRandom, strategy);

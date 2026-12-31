@@ -294,7 +294,7 @@ export function App(): ReactElement {
                 const observation = session?.personal?.owner === identity?.owner ? session?.controller.getObservation() : undefined;
                 const humanPlayer = observation?.players.find(player => player.playerId === observation.playerId);
                 const activeGame = observation !== undefined && humanPlayer !== undefined && observation.phase !== GAME_PHASES.FINISHED ? { playerCount: observation.players.length, roundNumber: Math.max(1, observation.roundNumber), score: humanPlayer.totalPoints } : null;
-                return (<MainMenu account={identity} warning={warning && translate(language, warning)} onAccount={ACCOUNT_ENABLED ? () => setScreen({ kind: "account" }) : undefined} activeGame={activeGame} onDuel={LOCAL_DUELS ? () => setScreen({ kind: "duel", launch: { kind: "setup" } }) : undefined} onContinue={continueGame} onNewGame={() => openNewGame()} onTraining={() => openNewGame(true)} onHistory={() => setScreen({ kind: "history" })} onRules={() => setScreen({ kind: "rules" })} onAbout={() => setScreen({ kind: "about" })}/>);
+                return (<MainMenu account={identity} warning={warning && translate(language, warning)} onAccount={ACCOUNT_ENABLED ? () => setScreen({ kind: "account" }) : undefined} activeGame={activeGame} onDuel={LOCAL_DUELS ? () => setScreen({ kind: "duel", launch: initialDuel() ?? { kind: "setup" } }) : undefined} onContinue={continueGame} onNewGame={() => openNewGame()} onTraining={() => openNewGame(true)} onHistory={() => setScreen({ kind: "history" })} onRules={() => setScreen({ kind: "rules" })} onAbout={() => setScreen({ kind: "about" })}/>);
             }
 
             case "account":

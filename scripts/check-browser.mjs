@@ -2393,6 +2393,14 @@ async function checkLocalDuel() {
         await account.close();
         await host.screenshot({ path: join(root, "duel-lobby.png"), animations: "disabled" });
         const guest = await other.newPage();
+        await guest.addInitScript(() => {
+            window.WebSocket = class extends WebSocket {
+                constructor(...args) {
+                    super(...args);
+                    if (this.url.endsWith("/__thousand/rooms")) window.testRoomSocket = this;
+                }
+            };
+        });
         await guest.goto(base);
         await guest.locator(".menu-language select").selectOption("ru");
         await guest.goto(new URL(invite.hash, base).href);
@@ -2426,6 +2434,14 @@ async function checkLocalDuel() {
             await page.screenshot({ path: join(root, "duel-player-" + (i + 1) + ".png"), animations: "disabled" });
         }
         assert.equal(new Set(hands.flat()).size, 20);
+        const started = await guest.evaluate(() => {
+            window.testRoomSocket.close();
+            return performance.timeOrigin;
+        });
+        await guest.getByRole("button", { name: "Повторить сейчас" }).waitFor();
+        await guest.locator(".hand-slot").nth(9).waitFor();
+        assert.equal(await guest.evaluate(() => performance.timeOrigin), started);
+        assert.deepEqual(await guest.locator(".hand-slot").evaluateAll(slots => slots.map(slot => slot.dataset.cardId)), hands[1]);
         await guest.reload();
         await guest.locator(".hand-slot").nth(9).waitFor();
         assert.deepEqual(await guest.locator(".hand-slot").evaluateAll(slots => slots.map(slot => slot.dataset.cardId)), hands[1]);
@@ -2568,6 +2584,13 @@ try {
         await fit(studio,"Card Studio",390);
         assert.equal(studioErrors.length,0);
         await studio.screenshot({path:`${root}/studio.png`});
+        await studio.getByRole("link", { name: "Иконки" }).click();
+        await studio.locator(".icon-catalog").waitFor();
+        const filenames = await studio.locator(".icon-catalog article code").allTextContents();
+        assert.equal(filenames.length, 60);
+        assert.equal(new Set(filenames).size, filenames.length);
+        assert(filenames.includes("exchange.svg"));
+        await fit(studio, "Card Studio icons", 390);
         await studio.getByRole("link", { name: "Звуки" }).click();
         await studio.getByRole("button", { name: "Игра", exact: true }).click();
         await studio.getByRole("button", { name: "Мой марьяж" }).click();

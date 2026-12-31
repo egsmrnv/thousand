@@ -4,11 +4,12 @@ import type { DuelController, DuelMove, DuelSnapshot, Lobby, PlayerCommand, Room
 
 const STORAGE_KEY = "thousand.roomSeat.v3";
 const LOCAL_ACCOUNT = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
-export const LOCAL_DUELS = (import.meta.env.MODE === "lan" && (LOCAL_ACCOUNT || location.protocol === "https:")) || (import.meta.env.DEV && LOCAL_ACCOUNT);
+export const ONLINE = import.meta.env.MODE === "online";
+export const LOCAL_DUELS = ONLINE ? location.protocol === "https:" : (import.meta.env.MODE === "lan" && (LOCAL_ACCOUNT || location.protocol === "https:")) || (import.meta.env.DEV && LOCAL_ACCOUNT);
 
 export type DuelLaunch = { kind: "setup" } | { kind: "join"; invite: string } | { kind: "resume"; token: string };
 export type JoinOptions = { kind: "resume"; token: string } | { kind: "create"; count: number; rules: GameRules } | { kind: "join"; invite: string };
-export type DuelView = { kind: "auth" | "connecting" | "closed" | "unavailable" | "taken" | "invalid" | "replaced" } | { kind: "waiting"; lobby: Lobby } | { kind: "playing"; controller: DuelController };
+export type DuelView = { kind: "auth" | "connecting" | "reconnecting" | "closed" | "unavailable" | "taken" | "invalid" | "replaced" } | { kind: "waiting"; lobby: Lobby } | { kind: "playing"; controller: DuelController };
 
 export function initialDuel(): DuelLaunch | null {
     if (!LOCAL_DUELS)
@@ -44,6 +45,75 @@ function rememberSeat(token: string | null): void {
 // ##############
 
 export function connectDuel(launch: JoinOptions, show: (view: DuelView) => void) {
+    let token = launch.kind === "resume" ? launch.token : undefined;
+    let connection: ReturnType<typeof openDuel> | undefined;
+    let retry: number | undefined;
+    let failures = 0;
+    let stopped = false;
+
+    function disconnect(): void {
+        stopped = true;
+        window.clearTimeout(retry);
+        window.removeEventListener("online", online);
+        window.removeEventListener("pageshow", restorePage);
+        connection?.disconnect();
+    }
+
+    function lost(): void {
+        if (stopped) return;
+        connection = undefined;
+        // Only resume is safe to retry. Never repeat create, join or a player's move.
+        // Повторяем только возврат. Создание, подключение и ход не переотправляем.
+        if (!token) {
+            disconnect();
+            show({ kind: "unavailable" });
+            return;
+        }
+        show({ kind: "reconnecting" });
+        retry = window.setTimeout(start, Math.min(15000, 500 * 2 ** Math.min(failures++, 5)));
+    }
+
+    function start(): void {
+        if (stopped || connection) return;
+        window.clearTimeout(retry);
+        connection = openDuel(token ? { kind: "resume", token } : launch, value => { token = value; }, lost, view => {
+            if (view.kind === "playing" || view.kind === "waiting")
+                failures = 0;
+            else
+                disconnect();
+            show(view);
+        });
+    }
+
+    function online(): void {
+        if (stopped || !token) return;
+        // On a network switch the old TCP connection may still appear open.
+        // При смене сети старое соединение может ещё считаться открытым.
+        if (connection) {
+            connection.disconnect();
+            connection = undefined;
+            show({ kind: "reconnecting" });
+        }
+        start();
+    }
+
+    function restorePage(event: PageTransitionEvent): void {
+        if (event.persisted) online();
+    }
+
+    window.addEventListener("online", online);
+    window.addEventListener("pageshow", restorePage);
+    start();
+    return {
+        disconnect, retry: start,
+        leave() {
+            connection?.leave();
+            disconnect();
+        }
+    };
+}
+
+function openDuel(launch: JoinOptions, welcome: (token: string) => void, lost: () => void, show: (view: DuelView) => void) {
     let current: DuelSnapshot | undefined;
     let receive: ((snapshot: DuelSnapshot) => void) | undefined;
     let pendingRevision = -1;
@@ -51,6 +121,12 @@ export function connectDuel(launch: JoinOptions, show: (view: DuelView) => void)
     const url = new URL(DUEL_PATH, location.href);
     url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
     const socket = new WebSocket(url);
+    const timeout = window.setTimeout(() => {
+        if (stopped) return;
+        stopped = true;
+        socket.close();
+        lost();
+    }, 12000);
 
     function send(command: PlayerCommand): void {
         if (!current || stopped || socket.readyState !== WebSocket.OPEN || pendingRevision === current.revision)
@@ -88,21 +164,31 @@ export function connectDuel(launch: JoinOptions, show: (view: DuelView) => void)
         } });
     }
 
-    socket.onopen = () => socket.send(JSON.stringify({ protocol: DUEL_VERSION, ...launch }));
-    socket.onclose = () => {
+    socket.onopen = () => {
         if (!stopped)
-            show({ kind: "unavailable" });
+            socket.send(JSON.stringify({ protocol: DUEL_VERSION, ...launch }));
+    };
+    socket.onclose = () => {
+        window.clearTimeout(timeout);
+        if (stopped) return;
+        stopped = true;
+        lost();
     };
     socket.onmessage = event => {
         if (stopped)
             return;
 
         const message: RoomMessage & { protocol: number } = JSON.parse(event.data);
-        if (message.protocol !== DUEL_VERSION)
-            return socket.close();
+        if (message.protocol !== DUEL_VERSION) {
+            show({ kind: "unavailable" });
+            return;
+        }
+        if (message.kind !== "welcome")
+            window.clearTimeout(timeout);
 
         switch (message.kind) {
             case "welcome":
+                welcome(message.token);
                 rememberSeat(message.token);
                 history.replaceState(null, "", location.pathname);
                 break;
@@ -123,6 +209,7 @@ export function connectDuel(launch: JoinOptions, show: (view: DuelView) => void)
 
     return {
         disconnect() {
+            window.clearTimeout(timeout);
             stopped = true;
             socket.close();
         },

@@ -122,7 +122,8 @@ export function RoomSetup({ invite, resume, enter, issue, previous, onIdentity }
         <>
             <form className="room-form" onSubmit={event => { event.preventDefault(); submit(event.currentTarget); }}>
                 {!info?.signedIn && !error && <p>{t(standalone ? "accountIntro" : "roomSignIn")}</p>}
-                {info && !info.signedIn && (
+                {info?.registrationPaused && !info.signedIn && <p>{t("roomRegistrationPaused")}</p>}
+                {info && !info.signedIn && !info.registrationPaused && (
                     <div className="room-options">
                         {(["login", "register"] as const).map(item => <button key={item} type="button" aria-pressed={mode === item} disabled={busy} onClick={() => change(item)}>{t(item === "login" ? "roomLogin" : "roomRegister")}</button>)}
                     </div>

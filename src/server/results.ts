@@ -60,7 +60,7 @@ export function createResults(db: DatabaseSync) {
         insert.run(owner, entry.id, "solo", entry.finishedAt, JSON.stringify(entry));
     }
 
-    function room(game: ReturnType<typeof createRoom>, owners: readonly (number | undefined)[]): void {
+    function room(game: ReturnType<typeof createRoom>, owners: readonly (number | undefined)[], invite?: string): void {
         if (!game.finished)
             throw new Error("Game in progress.");
 
@@ -72,6 +72,8 @@ export function createResults(db: DatabaseSync) {
                 const entry = createArchiveEntry(gameId, observation, () => undefined);
                 insert.run(owner, gameId, "room", entry.finishedAt, JSON.stringify(entry));
             }
+            if (invite)
+                db.prepare("DELETE FROM active_rooms WHERE invite=? AND version=1").run(invite);
             db.exec("COMMIT");
         } catch (error) {
             db.exec("ROLLBACK");

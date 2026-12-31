@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
@@ -33,7 +33,7 @@ async function setup(t, provider) {
         const response = await fetch(url + path, { method: "POST", headers: { origin: source, cookie, "content-type": "application/json" }, body: JSON.stringify(data) });
         return { status: response.status, cookie: response.headers.get("set-cookie")?.split(";")[0], ...await response.json() };
     }
-    return { post, directory, restart, url, reserved: key => accounts.reserved(key) };
+    return { post, directory, restart, env, url, reserved: key => accounts.reserved(key) };
 }
 
 test("Email registration verifies a single-use code and reserves a persistent nickname", async t => {
@@ -85,7 +85,7 @@ test("Email registration verifies a single-use code and reserves a persistent ni
 test("Yandex callback binds state to the initiating browser, checks PKCE and keeps the selected avatar", async t => {
     let calls = 0;
     let challenge;
-    const { post, url } = await setup(t, async (address, options) => {
+    const { post, url, env, restart } = await setup(t, async (address, options) => {
         calls++;
         if (address === "https://oauth.yandex.ru/token") {
             assert.equal(createHash("sha256").update(options.body.get("code_verifier")).digest("base64url"), challenge);
@@ -120,6 +120,15 @@ test("Yandex callback binds state to the initiating browser, checks PKCE and kee
     await signIn({ resume: true }, "/");
     await signIn({ invite: "https://example.org" });
     assert.equal(calls, 8);
+    env.THOUSAND_OFFLINE = "1";
+    restart();
+    const offline = await post({ kind: "info" }, session);
+    assert(offline.signedIn);
+    assert.equal(offline.yandex, false);
+    assert.equal(offline.photo, undefined);
+    assert.equal(offline.profile.photo, undefined);
+    assert.equal((await post({ kind: "yandex" })).url, undefined);
+    assert.equal(calls, 8);
 });
 
 test("LAN hosts have no access to the loopback account API", async t => {
@@ -138,4 +147,18 @@ test("LAN hosts have no access to the loopback account API", async t => {
     });
     const result = await fetch("http://127.0.0.1:" + port + "/api/account", { method: "POST", headers: { host: "127.0.0.2:" + port, origin: lan, "content-type": "application/json" }, body: '{"kind":"info"}' });
     assert.equal(result.status, 403);
+});
+
+test("Offline mode with a configured mailbox neither sends mail nor falls back to a test code", async t => {
+    const { post, directory, env, restart } = await setup(t);
+    env.SMTP_URL = "smtps://127.0.0.1:1";
+    env.SMTP_FROM = "test@example.org";
+    env.THOUSAND_OFFLINE = "1";
+    restart();
+    const info = await post({ kind: "info" });
+    assert.equal(info.registrationPaused, true);
+    assert.equal(info.localMail, false);
+    assert.equal((await post({ kind: "request", email: "local@example.org" })).error, "unavailable");
+    assert(!existsSync(join(directory, "test-code.txt")));
+    assert(existsSync(join(directory, "players.sqlite")));
 });

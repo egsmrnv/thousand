@@ -1,0 +1,21 @@
+# Closed pilot. Replace the domain and allow only the testers' addresses.
+# Закрытый тест. Укажите свой домен и разрешите только адреса участников.
+play.example.org {
+	@outside not remote_ip 127.0.0.1 ::1
+	respond @outside 403
+
+	header {
+		Referrer-Policy no-referrer
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+	}
+
+	@server path /api/account /api/account/solo /api/account/callback /__thousand/rooms
+	reverse_proxy @server 127.0.0.1:8081 {
+		header_up X-Real-IP {remote_host}
+	}
+
+	root * /srv/thousand/web
+	encode zstd gzip
+	file_server
+}

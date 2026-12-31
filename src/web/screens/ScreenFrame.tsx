@@ -18,12 +18,13 @@ type ScreenFrameProps = {
     readonly onBack: () => void;
     readonly children: ReactNode;
     readonly wide?: boolean;
+    readonly showPreferences?: boolean;
     readonly contentRef?: Ref<HTMLDivElement>;
     readonly footerNavigation?: ReactNode;
     readonly primaryAction?: ReactNode;
 };
 
-export function ScreenFrame({ title, subtitle, onBack, children, wide = true, contentRef, footerNavigation, primaryAction }: ScreenFrameProps): ReactElement {
+export function ScreenFrame({ title, subtitle, onBack, children, wide = true, showPreferences = true, contentRef, footerNavigation, primaryAction }: ScreenFrameProps): ReactElement {
     const { t } = useTranslation();
     const { preferences: { appearance, accessibility } } = usePreferences();
     const titleId = useId();
@@ -58,7 +59,7 @@ export function ScreenFrame({ title, subtitle, onBack, children, wide = true, co
                     </div>
                 </footer>
             </section>
-            <PreferencesPanel/>
+            {showPreferences && <PreferencesPanel/>}
         </main>
     );
 }

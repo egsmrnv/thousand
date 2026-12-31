@@ -16,6 +16,7 @@ export type AccountInfo = {
     readonly signedIn: boolean;
     readonly photo?: string;
     readonly yandex: boolean;
+    readonly registrationPaused: boolean;
     readonly localMail: boolean;
 };
 

@@ -85,8 +85,8 @@ export function execute(controller: GameController, command: unknown): GameUpdat
 // Одна партия, адресные снимки. Автоматические этапы ведёт сервер.
 // ##############
 
-export function createRoom(rules: Partial<GameRules> = {}, random: GameRandomSources = {}, count: 2 | 3 | 4 = 2) {
-    const seats = createRoomControllers(count, rules, random);
+export function createRoom(rules: Partial<GameRules> = {}, random: GameRandomSources = {}, count: 2 | 3 | 4 = 2, sessionId?: string) {
+    const seats = createRoomControllers(count, rules, random, sessionId);
     const host = seats[0];
     const gameId = host.sessionId;
     let revision = 1;

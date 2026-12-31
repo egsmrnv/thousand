@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import type { GamePhase } from "thousand-game";
 import type { GameAudioOutput } from "../audio/useGameAudio.ts";
-import { connectDuel, initialDuel } from "../game/duel.ts";
+import { connectDuel, initialDuel, ONLINE } from "../game/duel.ts";
 import type { DuelLaunch, DuelView, JoinOptions } from "../game/duel.ts";
 import type { Lobby } from "../../multiplayer/protocol.ts";
 import { useTranslation } from "../locale-context.ts";
@@ -39,7 +39,7 @@ function WaitingRoom({ lobby }: { lobby: Lobby }): ReactElement {
                     </div>
                 ))}
             </div>
-            <p>{t(local ? "localOnly" : "duelInstructions")}</p>
+            <p>{t(local ? "localOnly" : ONLINE ? "onlineInstructions" : "duelInstructions")}</p>
             <div className="room-link">
                 <input ref={field} aria-label={t("roomLink")} value={link.href} readOnly onFocus={event => event.target.select()}/>
                 <button className="setup-button primary" type="button" onClick={() => void copy()}>{t(copied)}</button>
@@ -72,7 +72,10 @@ export function DuelScreen({ launch, gameAudio, onBack }: { launch: DuelLaunch; 
     }, [title]);
 
     function leave(): void {
-        connection.current?.leave();
+        if (view.kind === "reconnecting" || view.kind === "auth")
+            connection.current?.disconnect();
+        else
+            connection.current?.leave();
         history.replaceState(null, "", location.pathname);
         onBack();
     }
@@ -83,10 +86,10 @@ export function DuelScreen({ launch, gameAudio, onBack }: { launch: DuelLaunch; 
     const saved = view.kind === "auth" ? initialDuel() : null;
     const resume = saved?.kind === "resume" ? saved : undefined;
     const issue = view.kind === "auth" ? (resume ? "roomAuth" : "roomSignIn") : view.kind === "taken" ? "roomBusy" : view.kind === "invalid" ? "roomInvalid" : undefined;
-    const status = view.kind === "closed" ? "duelClosed" : view.kind === "replaced" ? "roomReplaced" : view.kind === "unavailable" ? "duelUnavailable" : "duelConnecting";
+    const status = view.kind === "closed" ? "duelClosed" : view.kind === "replaced" ? "roomReplaced" : view.kind === "unavailable" ? "duelUnavailable" : view.kind === "reconnecting" ? "duelReconnecting" : "duelConnecting";
 
     return (
-        <ScreenFrame title={t("localDuel")} subtitle={t("localDuelSubtitle")} wide={false} onBack={leave}>
+        <ScreenFrame title={t("localDuel")} subtitle={t("localDuelSubtitle")} wide={false} showPreferences={view.kind !== "reconnecting"} onBack={leave} primaryAction={view.kind === "reconnecting" && <button className="setup-button primary" type="button" onClick={() => connection.current?.retry()}>{t("duelRetry")}</button>}>
             {!options || issue ? <RoomSetup resume={resume} previous={options?.kind === "resume" ? null : options} invite={"invite" in launch ? launch.invite : undefined} issue={issue} enter={value => { setView({ kind: "connecting" }); setOptions(value); }}/>
                 : view.kind === "waiting" ? <WaitingRoom lobby={view.lobby}/> : <strong role="status">{t(status)}</strong>}
             {view.kind === "unavailable" && <button className="setup-button primary" type="button" onClick={() => location.reload()}>{t("duelReconnect")}</button>}

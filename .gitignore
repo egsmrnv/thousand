@@ -4,6 +4,7 @@ node_modules/
 # Build output
 dist/
 dist-lan/
+dist-online/
 build/
 .next/
 out/
@@ -12,6 +13,7 @@ out/
 .env
 .env.*
 !.env.example
+/deploy/online.env
 
 # macOS
 .DS_Store

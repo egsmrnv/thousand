@@ -1,0 +1,22 @@
+[Unit]
+Description=Thousand multiplayer
+After=network.target
+
+[Service]
+User=thousand
+Group=thousand
+WorkingDirectory=/opt/thousand
+EnvironmentFile=/etc/thousand/online.env
+ExecStart=/usr/bin/node src/server/online.ts
+Restart=on-failure
+RestartSec=5
+StateDirectory=thousand
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

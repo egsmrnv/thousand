@@ -1,3 +1,6 @@
+import { createServer } from "node:http";
+import { isIP } from "node:net";
+import { isAbsolute } from "node:path";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { Server as SecureServer } from "node:https";
 import { TLSSocket } from "node:tls";
@@ -5,8 +8,40 @@ import type { AddressInfo } from "node:net";
 import { attachRooms } from "./rooms.ts";
 import { createAccounts } from "./accounts.ts";
 
-export function attachNetwork(server: Server, lan?: string, directory?: string, secureServer?: SecureServer) {
-    const accounts = createAccounts(directory);
+export function attachNetwork(server: Server, lan?: string, directory?: string, secureServer?: SecureServer, env = process.env) {
+    return mountNetwork(server, createAccounts(directory, env), { lan, secureServer });
+}
+
+// ##############
+// Single-host deployment behind a TLS reverse proxy.
+// Один сервер за локальным обратным прокси с TLS.
+// ##############
+
+export function createOnlineServer(env = process.env): Server {
+    const origin = env.PUBLIC_ORIGIN;
+    if (!origin || !URL.canParse(origin) || !origin.startsWith("https://") || new URL(origin).origin !== origin)
+        throw new Error("PUBLIC_ORIGIN must be a canonical HTTPS origin without a trailing slash.");
+    if (!env.DATA_DIR || !isAbsolute(env.DATA_DIR))
+        throw new Error("DATA_DIR must be an absolute path outside the web root.");
+    if (!env.SMTP_FROM?.trim() || !env.SMTP_URL || !URL.canParse(env.SMTP_URL) || !/^smtps?:\/\//.test(env.SMTP_URL) || !new URL(env.SMTP_URL).hostname)
+        throw new Error("Configure SMTP_FROM and SMTP_URL. Online mode has no test mailbox.");
+    if (env.YANDEX_CLIENT_ID || env.YANDEX_CLIENT_SECRET || env.YANDEX_REDIRECT_URI) {
+        if (!env.YANDEX_CLIENT_ID?.trim() || !env.YANDEX_CLIENT_SECRET?.trim() || env.YANDEX_REDIRECT_URI !== origin + "/api/account/callback")
+            throw new Error("Configure all YANDEX credentials with the exact HTTPS callback or omit them all.");
+    }
+
+    const server = createServer();
+    const api = mountNetwork(server, createAccounts(env.DATA_DIR, env), { proxyOrigin: origin });
+    server.on("request", (req, res) => api(req, res, () => {
+        res.writeHead(404);
+        res.end();
+    }));
+    return server;
+}
+
+type NetworkOptions = { lan?: string; secureServer?: SecureServer; proxyOrigin?: string };
+
+function mountNetwork(server: Server, accounts: ReturnType<typeof createAccounts>, { lan, secureServer, proxyOrigin }: NetworkOptions) {
     const address = lan ? new URL(lan).hostname : undefined;
 
     function local(req: IncomingMessage): boolean {
@@ -16,14 +51,23 @@ export function attachNetwork(server: Server, lan?: string, directory?: string, 
     }
 
     function permitted(req: IncomingMessage): boolean {
+        // Only the dedicated loopback listener accepts headers overwritten by the proxy.
+        // Только отдельный локальный порт принимает заголовки, заменённые прокси.
+        if (proxyOrigin) {
+            const ip = req.headers["x-real-ip"];
+            return req.socket.localAddress === "127.0.0.1" && req.socket.remoteAddress === "127.0.0.1" &&
+                "https://" + req.headers.host === proxyOrigin && req.headers["x-forwarded-proto"] === "https" &&
+                typeof ip === "string" && isIP(ip) !== 0;
+        }
         if (req.socket instanceof TLSSocket)
             return !!secureServer && !!lan && req.socket.encrypted && req.socket.localAddress === address && "https://" + req.headers.host + "/" === lan;
         return local(req);
     }
 
     const rooms = attachRooms(server, {
-        lan,
-        allowed: req => permitted(req) && req.headers.origin === (req.socket instanceof TLSSocket ? "https://" : "http://") + req.headers.host,
+        inviteBase: proxyOrigin ? proxyOrigin + "/" : lan,
+        allowed: req => permitted(req) && req.headers.origin === (proxyOrigin ?? (req.socket instanceof TLSSocket ? "https://" : "http://") + req.headers.host),
+        store: accounts.store,
         account: accounts.account,
         recordRoom: accounts.recordRoom
     });
@@ -42,7 +86,7 @@ export function attachNetwork(server: Server, lan?: string, directory?: string, 
             res.once("finish", () => {
                 if (res.hasHeader("Set-Cookie")) rooms.revalidate();
             });
-            void accounts.handle(req, res, rooms.active);
+            void accounts.handle(req, res, rooms.active, proxyOrigin);
         } else {
             res.writeHead(403);
             res.end();

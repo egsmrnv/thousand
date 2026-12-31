@@ -8,6 +8,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { createTransport } from "nodemailer";
 import { nicknameKey, validNickname, validAvatar, AVATARS } from "../multiplayer/profile.ts";
 import type { PublicProfile, AccountInfo } from "../multiplayer/profile.ts";
+import { createRoomStore } from "./room-store.ts";
 import { createResults } from "./results.ts";
 import { isRecord } from "./room.ts";
 
@@ -38,21 +39,35 @@ function profile(user: User | undefined): PublicProfile | undefined {
 
 export function createAccounts(directory = join(homedir(), ".thousand"), env = process.env, provider = fetch) {
     mkdirSync(directory, { recursive: true, mode: 0o700 });
-    const db = new DatabaseSync(join(directory, env.SMTP_URL && env.SMTP_FROM ? "players.sqlite" : "test-players.sqlite"));
+    const offline = env.THOUSAND_OFFLINE === "1";
+    const localMail = !env.SMTP_URL || !env.SMTP_FROM;
+    const db = new DatabaseSync(join(directory, localMail ? "test-players.sqlite" : "players.sqlite"));
     db.exec("CREATE TABLE IF NOT EXISTS players (id INTEGER PRIMARY KEY, email TEXT UNIQUE, password TEXT, yandex TEXT UNIQUE, nickname TEXT, nick_key TEXT UNIQUE, avatar TEXT NOT NULL DEFAULT '♠', photo TEXT)");
     db.exec("CREATE TABLE IF NOT EXISTS profile_keys (player INTEGER PRIMARY KEY REFERENCES players(id), owner TEXT NOT NULL UNIQUE)");
     const results = createResults(db);
-    const sessions = new Map<string, { id: number; expires: number }>();
+    db.exec("CREATE TABLE IF NOT EXISTS login_sessions (digest TEXT PRIMARY KEY, player INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE, expires INTEGER NOT NULL)");
+    const session = db.prepare("SELECT id, owner, nickname, avatar, photo FROM players JOIN profile_keys ON profile_keys.player=id JOIN login_sessions ON login_sessions.player=id WHERE digest=? AND expires>?");
+    const revoke = db.prepare("DELETE FROM login_sessions WHERE digest=?");
+    const expire = db.prepare("DELETE FROM login_sessions WHERE expires<=?");
+    const player = db.prepare("SELECT id, owner, nickname, avatar, photo FROM players JOIN profile_keys ON player=id WHERE id=?");
+
+    function visibleUser(user: User | undefined): User | undefined {
+        return offline && user?.photo ? { ...user, photo: null } : user;
+    }
+
+    const store = createRoomStore(db, id => profile(visibleUser(player.get(id) as User | undefined)));
+    expire.run(Date.now());
     const challenges = new Map<string, Challenge>();
     const pending = new Map<string, { verifier: string; expires: number; destination: string }>();
-    const mail = env.SMTP_URL && env.SMTP_FROM ? createTransport(env.SMTP_URL) : null;
+    const mail = !offline && env.SMTP_URL && env.SMTP_FROM ? createTransport(env.SMTP_URL) : null;
     const client = env.YANDEX_CLIENT_ID;
     const clientSecret = env.YANDEX_CLIENT_SECRET;
     const redirect = env.YANDEX_REDIRECT_URI;
     const limits = new Map<string, number>();
     const resendAfter = new Map<string, number>();
     const cleanup = setInterval(() => {
-        for (const map of [sessions, challenges, pending])
+        expire.run(Date.now());
+        for (const map of [challenges, pending])
             for (const [key, record] of map)
                 if (record.expires <= Date.now()) map.delete(key);
         limits.clear();
@@ -60,11 +75,13 @@ export function createAccounts(directory = join(homedir(), ".thousand"), env = p
             if (time <= Date.now()) resendAfter.delete(email);
     }, 60_000).unref();
 
+    function digest(key: string): string {
+        return createHash("sha256").update(key).digest("hex");
+    }
+
     function who(req: IncomingMessage): User | undefined {
-        const session = sessions.get(cookie(req, "thousand_session"));
-        if (!session || session.expires <= Date.now())
-            return;
-        return db.prepare("SELECT id, owner, nickname, avatar, photo FROM players JOIN profile_keys ON player=id WHERE id=?").get(session.id) as User | undefined;
+        const key = cookie(req, "thousand_session");
+        return key ? visibleUser(session.get(digest(key), Date.now()) as User | undefined) : undefined;
     }
 
     function reserved(key: string): boolean {
@@ -73,12 +90,12 @@ export function createAccounts(directory = join(homedir(), ".thousand"), env = p
 
     // The network adapter limits plain HTTP to loopback.
     // Сетевой адаптер разрешает HTTP без TLS только на самом компьютере.
-    async function handle(req: IncomingMessage, res: ServerResponse, active: ReadonlySet<string>): Promise<void> {
-        const secure = req.socket instanceof TLSSocket && req.socket.encrypted;
-        const base = (secure ? "https://" : "http://") + req.headers.host;
+    async function handle(req: IncomingMessage, res: ServerResponse, active: ReadonlySet<string>, proxyOrigin?: string): Promise<void> {
+        const secure = !!proxyOrigin || (req.socket instanceof TLSSocket && req.socket.encrypted);
+        const base = proxyOrigin ?? (secure ? "https://" : "http://") + req.headers.host;
         const flags = secure ? "; Secure" : "";
         const url = new URL(req.url ?? "/", base);
-        const yandex = !!(client && clientSecret && redirect === base + "/api/account/callback");
+        const yandex = !offline && !!(client && clientSecret && redirect === base + "/api/account/callback");
         res.setHeader("Cache-Control", "no-store");
         res.setHeader("Referrer-Policy", "no-referrer");
         res.setHeader("Content-Type", "application/json");
@@ -91,9 +108,9 @@ export function createAccounts(directory = join(homedir(), ".thousand"), env = p
         }
         function login(id: number): void {
             db.prepare("INSERT INTO profile_keys VALUES (?, ?) ON CONFLICT(player) DO NOTHING").run(id, secret());
-            sessions.delete(cookie(req, "thousand_session"));
+            revoke.run(digest(cookie(req, "thousand_session")));
             const key = secret();
-            sessions.set(key, { id, expires: Date.now() + 86400000 });
+            db.prepare("INSERT INTO login_sessions VALUES (?, ?, ?)").run(digest(key), id, Date.now() + 86400000);
             res.setHeader("Set-Cookie", "thousand_session=" + key + "; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400" + flags);
         }
 
@@ -149,12 +166,12 @@ export function createAccounts(directory = join(homedir(), ".thousand"), env = p
                 return reply({ games: results.history(user.id) });
             }
             if (input.kind === "info") {
-                const info: AccountInfo = { owner: user?.owner, profile: profile(user), signedIn: !!user, photo: user?.photo ?? undefined, yandex, localMail: !mail };
+                const info: AccountInfo = { owner: user?.owner, profile: profile(user), signedIn: !!user, photo: user?.photo ?? undefined, yandex, localMail, registrationPaused: offline && !localMail };
                 return reply(info);
             }
 
             if (input.kind === "logout") {
-                sessions.delete(cookie(req, "thousand_session"));
+                revoke.run(digest(cookie(req, "thousand_session")));
                 res.setHeader("Set-Cookie", "thousand_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0" + flags);
                 return reply({ ok: true });
             }
@@ -167,7 +184,7 @@ export function createAccounts(directory = join(homedir(), ".thousand"), env = p
                 return reply({ ok: true });
             }
 
-            const ip = req.socket.remoteAddress ?? "";
+            const ip = proxyOrigin ? String(req.headers["x-real-ip"]) : req.socket.remoteAddress ?? "";
             const count = (limits.get(ip) ?? 0) + 1;
             limits.set(ip, count);
             if (count > 20) return reply({ error: "limit" });
@@ -189,6 +206,9 @@ export function createAccounts(directory = join(homedir(), ".thousand"), env = p
             const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
             if (email.length > 254 || !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email))
                 return reply({ error: "invalid" });
+
+            if (offline && !localMail && (input.kind === "request" || input.kind === "register"))
+                return reply({ error: "unavailable" });
 
             if (input.kind === "request") {
                 if ((resendAfter.get(email) ?? 0) > Date.now()) return reply({ error: "limit" });
@@ -243,5 +263,5 @@ export function createAccounts(directory = join(homedir(), ".thousand"), env = p
         return user && identity ? { id: user.id, profile: identity } : undefined;
     }
 
-    return { handle, account, reserved, recordRoom: results.room, dispose() { clearInterval(cleanup); db.close(); } };
+    return { handle, account, store, reserved, recordRoom: results.room, dispose() { clearInterval(cleanup); db.close(); } };
 }

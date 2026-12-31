@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { DEFAULT_PREFERENCES } from "../src/web/preferences/defaults.ts";
-import { getGameSounds, getSoundGain, SOUND_GROUPS } from "../src/web/audio/game-sounds.ts";
+import { EVENT_SOUNDS, getGameSounds, getSoundGain, SOUND_GROUPS } from "../src/web/audio/game-sounds.ts";
 import { createGameEventDelivery } from "../src/web/game/events.ts";
 import { DEAL_INTERVAL_UNITS, DECK_CUT_UNITS, getAnimationDuration, getDeckReviewDuration } from "../src/web/timing.ts";
 
@@ -13,7 +13,15 @@ test("The card mix is softer at both new and saved levels without changing inter
         assert.equal(getSoundGain(name, saved), .2475);
     }
     assert.equal(getSoundGain("hover-card", saved), .099);
-    assert.equal(getSoundGain("marriage", saved), .396);
+    assert.equal(getSoundGain("marriage", saved), .198);
+});
+
+test("Marriage and result recordings play without extra amplification at full and default levels", () => {
+    const full = { ...DEFAULT_PREFERENCES.audio, volume: 100, eventVolume: 100 };
+    for (const name of EVENT_SOUNDS) {
+        assert.equal(getSoundGain(name, full), 1);
+        assert.equal(getSoundGain(name, DEFAULT_PREFERENCES.audio), .24);
+    }
 });
 
 test("Each preview and game cue follows the master and just its own category", () => {

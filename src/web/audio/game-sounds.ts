@@ -24,7 +24,7 @@ const SAMPLE_GAIN: Partial<Record<SoundName, number>> = {
 export const SOUND_GROUPS = [
     { toggle: "interfaceSounds", level: "interfaceVolume", sounds: INTERFACE_SOUNDS, gain: 1 },
     { toggle: "cardSounds", level: "cardVolume", sounds: CARD_SOUNDS, gain: 1.25 },
-    { toggle: "eventSounds", level: "eventVolume", sounds: EVENT_SOUNDS, gain: 2 }
+    { toggle: "eventSounds", level: "eventVolume", sounds: EVENT_SOUNDS, gain: 1 }
 ] as const;
 
 export function getGroupGain(group: typeof SOUND_GROUPS[number], audio: UserPreferences["audio"]): number {

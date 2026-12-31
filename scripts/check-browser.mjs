@@ -723,12 +723,14 @@ async function checkGameGuide() {
                 assert(await back.isVisible());
                 assert.equal(await footer.locator(".guide-chapter-nav").count(), 0);
                 if (name === "О проекте" || name === "About") {
-                    assert(await content.getByRole("heading", { name: ru ? "Авторы звуков" : "Sound credits" }).isVisible());
-                    assert(await content.getByText(ru ? /Егор Смирнов/ : /Egor Smirnov/).isVisible());
-                    assert.equal(await content.getByRole("link", { name: /Tabletop Tactile/ }).getAttribute("href"), "https://breathinghuman.itch.io/tabletop-tactile-50-card-board-game-sfx");
-                    assert.equal(await content.getByRole("link", { name: /Crisp Cards/ }).getAttribute("href"), "https://anipixels.itch.io/crisp-cards");
-                    // Credits need scrolling on a narrow phone. Also check the natural panel height on desktop.
-                    // На узком телефоне список авторов прокручивается. На большом экране проверяем высоту по содержимому.
+                    const heading = page.getByRole("heading", { name: ru ? "Звуковое оформление" : "Sound design", exact: true });
+                    const credits = content.locator("section").filter({ has: heading });
+                    assert(await credits.getByRole("heading").isVisible());
+                    assert(await credits.getByText(ru ? /Егор Смирнов.*13 звуков.*марьяжей.*итогов/ : /Egor Smirnov.*13 sound effects.*marriage cues.*results/).isVisible());
+                    assert.equal(await credits.getByRole("link").count(), 0);
+                    // Exercise scrolling even with the shorter credits, then check natural height on desktop.
+                    // Проверяем прокрутку сокращённого раздела и высоту по содержимому на большом экране.
+                    await page.setViewportSize({ width: 320, height: 420 });
                     await checkFramePlacement(page, name);
                     await checkWindowScroll(content);
                     await page.setViewportSize({ width: 1280, height: 1100 });

@@ -7,13 +7,15 @@ import type { GameRandomSources } from "../web/game/types.ts";
 import type { GameRules } from "thousand-game";
 import { DEFAULT_ROOM_APPEARANCE, DUEL_PATH, DUEL_VERSION, TABLE_BACKGROUNDS } from "../multiplayer/protocol.ts";
 import type { RoomAppearance, RoomMessage, RoomPresence } from "../multiplayer/protocol.ts";
+import { MAX_IMAGE_BYTES } from "../multiplayer/backgrounds.ts";
 import { nicknameKey } from "../multiplayer/profile.ts";
 import type { AccountInfo, PublicProfile } from "../multiplayer/profile.ts";
 import { deckRandom, RETURN_WINDOW } from "./room-store.ts";
 import type { createRoomStore } from "./room-store.ts";
 import { createRoom, isRecord } from "./room.ts";
+import { normalizeBackground } from "./background.ts";
 
-type Member = { owner: number; request?: IncomingMessage; key: string; profile: PublicProfile; socket?: WebSocket; index: number; revision: number };
+type Member = { uploadAfter?: number; owner: number; request?: IncomingMessage; key: string; profile: PublicProfile; socket?: WebSocket; index: number; revision: number };
 type Table = {
     invite: string;
     appearance?: RoomAppearance;
@@ -52,10 +54,11 @@ function send(socket: WebSocket | undefined, message: RoomMessage): void {
 // ##############
 
 export function attachRooms(server: Server, access: Access, random?: () => GameRandomSources) {
-    const ws = new WebSocketServer({ noServer: true, maxPayload: 8192, perMessageDeflate: false });
+    const ws = new WebSocketServer({ noServer: true, maxPayload: MAX_IMAGE_BYTES * 4 / 3 + 1024, perMessageDeflate: false });
     const tables = new Map<string, Table>();
     const seats = new Map<string, { table: Table; member: Member }>();
     const active = new Set<string>();
+    let uploads = 0;
 
     function authenticated(member: Member): boolean {
         if (member.request && access.account(member.request)?.id === member.owner)
@@ -170,9 +173,10 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
 
     // Appearance belongs to this live room only. It never advances the game or its timers.
     // Оформление живёт только в комнате и не меняет игровую версию или таймеры.
-    function changeAppearance(table: Table, member: Member, input: Record<string, unknown>): void {
+    async function changeAppearance(table: Table, member: Member, input: Record<string, unknown>): Promise<void> {
         const current = table.appearance ?? DEFAULT_ROOM_APPEARANCE;
         const host = member.index === 0;
+        const socket = member.socket;
         let next: RoomAppearance | undefined;
         if (table.game && available(table) && input.gameId === table.gameId && input.revision === current.revision && Object.keys(input).length === 5) {
             if (input.kind === "setBackgroundPermission" && host && typeof input.allowed === "boolean")
@@ -180,17 +184,37 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
             if (input.kind === "setTableBackground" && (host || current.allowed)) {
                 const background = TABLE_BACKGROUNDS.find(id => id === input.background);
                 if (background)
-                    next = { ...current, revision: current.revision + 1, background };
+                    next = { background, revision: current.revision + 1, allowed: current.allowed };
+            }
+            if (input.kind === "uploadBackground" && (host || current.allowed) && uploads < 4 && (member.uploadAfter ?? 0) <= Date.now()) {
+                member.uploadAfter = Date.now() + 3000;
+                uploads++;
+                let jpeg: string | undefined;
+                try {
+                    jpeg = await normalizeBackground(input.jpeg);
+                } finally {
+                    uploads--;
+                }
+                // Re-check the binding and permissions after asynchronous image processing.
+                // За время обработки могли смениться вкладка, права, версия или сама партия.
+                if (socket !== member.socket || socket?.readyState !== WebSocket.OPEN || tables.get(table.invite) !== table || !authenticated(member))
+                    return;
+                if (jpeg && !table.retry && available(table) && (table.appearance ?? DEFAULT_ROOM_APPEARANCE) === current && (host || current.allowed))
+                    next = { background: "uploaded", jpeg, revision: current.revision + 1, allowed: current.allowed };
             }
         }
 
+        const latest = next ?? table.appearance ?? DEFAULT_ROOM_APPEARANCE;
+        // Existing seats already have the image on a rejection or a permission change.
+        // При отказе и изменении прав не пересылаем картинку повторно.
+        const appearance = next?.jpeg && input.kind === "uploadBackground" ? next : { revision: latest.revision, allowed: latest.allowed, background: latest.background };
         if (!next)
-            return send(member.socket, { kind: "appearance", appearance: current, rejected: true });
+            return send(socket, { kind: "appearance", appearance, rejected: true });
 
         table.appearance = next;
         for (const recipient of table.members)
             if (recipient?.socket?.readyState === WebSocket.OPEN && authenticated(recipient))
-                send(recipient.socket, { kind: "appearance", appearance: next });
+                send(recipient.socket, { kind: "appearance", appearance });
     }
 
     function publish(table: Table): void {
@@ -221,9 +245,10 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
         const game = table.game;
         if (!game) return;
         try {
-            if (game.finished)
+            if (game.finished) {
+                table.appearance = undefined;
                 access.recordRoom(game, table.members.map(member => member?.owner), access.store ? table.invite : undefined);
-            else if (step !== undefined)
+            } else if (step !== undefined)
                 access.store?.append(table.invite, game.revision, step);
         } catch {
             console.error("Could not save room progress. Retrying.");
@@ -290,8 +315,11 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
 
         socket.on("message", (data, binary) => {
             try {
+                const large = (Array.isArray(data) ? data.reduce((sum, part) => sum + part.byteLength, 0) : data.byteLength) > 8192;
+                if (binary || (large && !binding))
+                    return reject("invalid");
                 const input: unknown = JSON.parse(data.toString());
-                if (binary || !isRecord(input) || input.protocol !== DUEL_VERSION)
+                if (!isRecord(input) || input.protocol !== DUEL_VERSION || (large && input.kind !== "uploadBackground"))
                     return reject("invalid");
 
                 const account = access.account(request);
@@ -306,8 +334,8 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
                         return socket.terminate();
                     if (input.kind === "leave")
                         return leave(table, member);
-                    if (input.kind === "setTableBackground" || input.kind === "setBackgroundPermission")
-                        return changeAppearance(table, member, input);
+                    if (input.kind === "setTableBackground" || input.kind === "setBackgroundPermission" || input.kind === "uploadBackground")
+                        return void changeAppearance(table, member, input).catch(() => socket.terminate());
                     if (input.kind !== "move" || !table.game)
                         return reject("invalid");
 

@@ -5,7 +5,7 @@ import type { GameAudioOutput } from "../audio/useGameAudio.ts";
 import { connectDuel, initialDuel, ONLINE } from "../game/duel.ts";
 import type { DuelLaunch, DuelView, JoinOptions } from "../game/duel.ts";
 import { DEFAULT_ROOM_APPEARANCE } from "../../multiplayer/protocol.ts";
-import type { Lobby, RoomAppearance, TableBackground } from "../../multiplayer/protocol.ts";
+import type { BackgroundPreview, Lobby, RoomAppearance } from "../../multiplayer/protocol.ts";
 import { useTranslation } from "../locale-context.ts";
 import { ScreenFrame } from "./ScreenFrame.tsx";
 import { RoomCountdown } from "../components/RoomCountdown.tsx";
@@ -60,7 +60,7 @@ export function DuelScreen({ launch, gameAudio, onBack }: { launch: DuelLaunch; 
     const [view, setView] = useState<DuelView>({ kind: "connecting" });
     const [presence, setPresence] = useState<{ offline: readonly number[]; deadline?: number }>({ offline: [] });
     const [room, setRoom] = useState<{ appearance: RoomAppearance; rejected: boolean }>({ appearance: DEFAULT_ROOM_APPEARANCE, rejected: false });
-    const [preview, setPreview] = useState<TableBackground>();
+    const [preview, setPreview] = useState<BackgroundPreview>();
     const [hidden, setHidden] = useState(false);
     const [seenLessons] = useState(() => new Set<GamePhase>());
     const connection = useRef<ReturnType<typeof connectDuel> | null>(null);
@@ -75,7 +75,10 @@ export function DuelScreen({ launch, gameAudio, onBack }: { launch: DuelLaunch; 
             setPresence({ offline, deadline: offline.length ? Date.now() + remainingMs : undefined });
         }, (appearance, rejected = false) => {
             setPreview(undefined);
-            setRoom({ appearance, rejected });
+            setRoom(previous => ({
+                appearance: appearance.background === "uploaded" && !appearance.jpeg ? { ...appearance, jpeg: previous.appearance.jpeg } : appearance,
+                rejected
+            }));
         });
         connection.current = session;
         return () => session.disconnect();

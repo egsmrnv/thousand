@@ -1,0 +1,57 @@
+.background-studio { padding-bottom: 48px; }
+.background-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 2.22fr) minmax(280px, 1fr);
+    align-items: start;
+    gap: clamp(24px, 3.1vw, 48px);
+}
+.background-stage-tools, .background-stage-tools label { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.background-stage-tools .style-options { width: min(280px, 70%); }
+.background-studio input { margin: 0; accent-color: var(--ink); }
+.background-stage-tools input { width: 18px; height: 18px; }
+.background-frame { display: grid; place-items: center; margin-block: 16px; background: var(--switch); border-radius: 20px; }
+.felt-preview { width: 100%; color: white; }
+.felt-preview[data-portrait="true"] { width: min(100%, 320px); aspect-ratio: 9/16; }
+.felt-caption, .felt-trick, .felt-hand { position: absolute; left: 50%; transform: translateX(-50%); display: flex; justify-content: center; }
+.felt-caption { top: 8%; font-size: clamp(12px, 2.4cqw, 20px); text-shadow: 0 1px 5px #0009; }
+.felt-trick { top: 22%; }
+.felt-hand { bottom: 5%; }
+.felt-preview .playing-card { flex: none; width: 12cqw; box-shadow: 0 2px 4px #041e1859, 0 12px 16px -8px #041e186b; }
+.felt-trick .playing-card:first-child { transform: rotate(-9deg); }
+.felt-trick .playing-card:last-child { transform: translateY(6%) rotate(8deg); margin-left: -3cqw; }
+.felt-hand .playing-card + .playing-card { margin-left: -2cqw; }
+[data-portrait="true"] .felt-caption { font-size: 18px; }
+[data-portrait="true"] .felt-trick .playing-card { width: 33cqw; }
+[data-portrait="true"] .felt-hand .playing-card { width: 24cqw; }
+[data-portrait="true"] .felt-hand .playing-card + .playing-card { margin-left: -11cqw; }
+.background-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 10px; }
+.background-studio button { padding: 9px; border-radius: 10px; }
+.background-studio button:disabled { opacity: .5; cursor: default; }
+.background-studio button:enabled:hover { border-color: var(--ink); }
+.background-gallery button { padding: 4px 4px 6px; overflow-wrap: anywhere; }
+.background-gallery button[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: -2px; background: var(--selected); }
+.background-gallery button:focus-visible { outline: 3px solid var(--focus, #168884); outline-offset: 2px; }
+.background-gallery span { display: block; height: 54px; border-radius: 6px; margin-bottom: 4px; }
+.background-studio .open-background { background: var(--ink); color: var(--page); font-weight: 600; }
+.background-studio .open-background:hover { outline: 1px solid var(--ink); outline-offset: 2px; }
+.background-editor, .background-guide { display: grid; gap: 14px; min-width: 0; }
+.background-studio p { margin: 0; font-size: 14px; }
+.background-studio code, .background-guide a { overflow-wrap: anywhere; color: inherit; font-family: ui-monospace, monospace; }
+.background-editor label { display: grid; align-items: center; grid-template-columns: 1fr auto; gap: 5px; }
+.background-editor output { font-variant-numeric: tabular-nums; }
+.background-editor input:not([type="color"]), .background-guide textarea { width: 100%; grid-column: 1 / -1; }
+.background-editor input[type="text"], .background-guide textarea {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: inherit;
+    padding: 8px 10px;
+}
+.background-editor input[type="color"] { border: none; background: transparent; padding: 0; width: 56px; height: 36px; }
+.background-guide { border-top: 1px solid var(--line); padding-top: 24px; margin-top: 28px; justify-items: start; gap: 10px; }
+.background-guide textarea { resize: vertical; line-height: 1.5; min-height: 5em; }
+@media (max-width: 780px) {
+    .background-workspace { grid-template-columns: minmax(0, 1fr); }
+    .background-stage-tools .style-options button { padding-inline: 4px; }
+    .background-guide textarea { min-height: 10em; }
+}

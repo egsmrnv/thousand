@@ -1,3 +1,5 @@
+import { BACKGROUNDS } from "./backgrounds.ts";
+import type { CatalogBackground } from "./backgrounds.ts";
 import type { PublicProfile } from "./profile.ts";
 import type { Card, CardTransfer } from "thousand-game";
 import type { GameEventBatch } from "../web/game/events.ts";
@@ -8,7 +10,7 @@ import type { GameController, TableObservation } from "../web/game/types.ts";
 // Протокол сетевой игры. Команды не задают место или личность.
 // ##############
 
-export const DUEL_VERSION = 5;
+export const DUEL_VERSION = 6;
 export const DUEL_PATH = "/__thousand/rooms";
 
 export type PlayerCommand =
@@ -43,16 +45,19 @@ export type RoomPresence = {
     readonly remainingMs: number;
 };
 
-export const TABLE_BACKGROUNDS = ["personal", "jade", "navy", "wine", "graphite"] as const;
-export type TableBackground = typeof TABLE_BACKGROUNDS[number];
+export type TableBackground = CatalogBackground | "personal";
+export const TABLE_BACKGROUNDS: readonly TableBackground[] = ["personal", ...BACKGROUNDS.map(item => item.id)];
+export type BackgroundPreview = { readonly background: TableBackground } | { readonly background: "uploaded"; readonly jpeg: string };
 export type RoomAppearance = {
     readonly revision: number;
-    readonly background: TableBackground;
+    readonly background: TableBackground | "uploaded";
+    readonly jpeg?: string;
     readonly allowed: boolean;
 };
 export const DEFAULT_ROOM_APPEARANCE: RoomAppearance = Object.freeze({ revision: 0, background: "personal", allowed: false });
 
 export type AppearanceChange =
+    | { kind: "uploadBackground"; jpeg: string }
     | { kind: "setTableBackground"; background: TableBackground }
     | { kind: "setBackgroundPermission"; allowed: boolean };
 

@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { Icon, PlayingCard, suits } from "../../src/web/PlayingCard.tsx";
 import type { CardFace, CardStyle, VisualSuit } from "../../src/web/PlayingCard.tsx";
 import "./studio.css";
+import { BackgroundStudio } from "./BackgroundStudio.tsx";
 import { IconStudio } from "./IconStudio.tsx";
 import { SoundStudio } from "./SoundStudio.tsx";
 
@@ -19,6 +20,7 @@ function CardStudio(): ReactElement {
     const [tab, setTab] = useState(location.hash);
     const sounds = tab === "#sounds";
     const icons = tab === "#icons";
+    const backgrounds = tab === "#backgrounds";
     useEffect(() => {
         const changeTab = () => setTab(location.hash);
         window.addEventListener("hashchange", changeTab);
@@ -55,12 +57,13 @@ function CardStudio(): ReactElement {
             <div className="studio-heading">
                 <h1>Конструктор карт</h1>
                 <nav aria-label="Разделы конструктора">
-                    <a href="#cards" aria-current={!sounds && !icons ? "page" : undefined}>Карты</a>
+                    <a href="#cards" aria-current={!sounds && !icons && !backgrounds ? "page" : undefined}>Карты</a>
                     <a href="#sounds" aria-current={sounds ? "page" : undefined}>Звуки</a>
                     <a href="#icons" aria-current={icons ? "page" : undefined}>Иконки</a>
+                    <a href="#backgrounds" aria-current={backgrounds ? "page" : undefined}>Фоны</a>
                 </nav>
             </div>
-            {icons ? <IconStudio/> : sounds ? <SoundStudio style={style} dark={dark}/> : <>
+            {backgrounds ? <BackgroundStudio cards={samples} style={style}/> : icons ? <IconStudio/> : sounds ? <SoundStudio style={style} dark={dark}/> : <>
             <div className="workspace">
                 <section className="table" aria-label="Предпросмотр карты">
                     <div className="view-switch" role="group" aria-label="Вид предпросмотра">

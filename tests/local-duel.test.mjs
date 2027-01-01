@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once, on } from "node:events";
 import { createRoom } from "../src/server/room.ts";
+import sharp from "sharp";
 import { WebSocket } from "ws";
 import { attachRooms } from "../src/server/rooms.ts";
 import { DUEL_VERSION, DUEL_PATH } from "../src/multiplayer/protocol.ts";
@@ -217,6 +218,10 @@ test("WebSocket invitations assign private seats, resume a session and expire on
             assert.deepEqual(message.appearance, expected);
         }
     }
+    const file = await sharp({ create: { width: 640, height: 360, channels: 3, background: "#4c82b2" } }).withMetadata().jpeg().toBuffer();
+    const upload = { kind: "uploadBackground", gameId, revision: 0, jpeg: file.toString("base64") };
+    await refused(guest, upload, initial);
+    await refused(host, { ...upload, jpeg: Buffer.from("<svg/>").toString("base64") }, initial);
     await refused(guest, change, initial);
     await refused(guest, allow, initial);
     for (const invalid of [{ ...change, background: "https://example.org" }, { ...change, gameId: "other" }, { ...change, seat: 0 }, { ...allow, allowed: 1 }, { ...change, revision: "0" }])
@@ -229,8 +234,20 @@ test("WebSocket invitations assign private seats, resume a session and expire on
     const locked = { ...chosen, revision: 3, allowed: false };
     await accepted(host, { ...allow, revision: 2, allowed: false }, locked);
     await refused(guest, { ...change, revision: 3, background: "wine" }, locked);
-    const finalStyle = { ...locked, revision: 4, background: "wine" };
-    await accepted(host, { ...change, revision: 3, background: "wine" }, finalStyle);
+    await refused(guest, { ...upload, revision: 3 }, locked);
+    await refused(host, { ...change, revision: 3, background: "uploaded" }, locked);
+    t.mock.timers.tick(5000);
+    host.send({ ...upload, revision: 3 });
+    const finalStyle = (await host.read("appearance")).appearance;
+    assert.equal(finalStyle.revision, 4);
+    assert.equal(finalStyle.background, "uploaded");
+    assert.notEqual(finalStyle.jpeg, upload.jpeg);
+    const info = await sharp(Buffer.from(finalStyle.jpeg, "base64")).metadata();
+    assert.equal(info.width, 640);
+    assert.equal(info.exif, undefined);
+    for (const recipient of [guest, last])
+        assert.deepEqual((await recipient.read("appearance")).appearance, finalStyle);
+    await refused(host, { ...upload, revision: 4 }, { revision: 4, background: "uploaded", allowed: false });
     const move = { kind: "move", move: { gameId, revision, dealAttempt: observation.dealAttempt, commandId: "cut", command: { kind: "cut", count: 2 } } };
     const other = (observation.currentPlayerId + 1) % clients.length;
     clients[other].send(move);

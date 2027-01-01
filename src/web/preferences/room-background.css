@@ -1,20 +1,12 @@
 /* Local tiles are shared by the preview and the table. */
 /* Для образцов и стола используем одни и те же локальные узоры. */
-[data-room-background="jade"] { --room-color: #113b32; --room-pattern: url("../assets/felt-jade.svg"); }
-[data-room-background="navy"] { --room-color: #172e48; --room-pattern: url("../assets/felt-navy.svg"); }
-[data-room-background="wine"] { --room-color: #461e2c; --room-pattern: url("../assets/felt-wine.svg"); }
-[data-room-background="graphite"] { --room-color: #24282e; --room-pattern: url("../assets/felt-graphite.svg"); }
-
-.play-screen[data-room-background]:not([data-room-background="personal"]), .background-options span {
-    background: var(--room-color) var(--room-pattern) center repeat;
-}
-.game-table.play-screen[data-room-background]:not([data-room-background="personal"]) {
+.game-table.play-screen[data-surface] {
     --table-text: #f3f3ed;
 }
 .room-background { padding-block-end: 16px; }
 .room-background .preferences-toggle { margin-block-start: 0; }
-.room-background .setup-button { width: 100%; }
-.room-background p { margin: 0; font-size: calc(14px * var(--text-scale)); }
+.room-background > .setup-button { width: 100%; margin-top: 10px; }
+.room-background p, .personal-background p { margin: 5px 0 0; font-size: calc(14px * var(--text-scale)); }
 .background-options {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -42,3 +34,9 @@
 @media (max-width: 360px) {
     .background-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+.personal-background { margin-block: 10px; }
+.personal-background summary { font-size: calc(14px * var(--text-scale)); font-weight: 600; cursor: pointer; padding-block: 9px; }
+.background-file { display: flex; gap: 10px; align-items: center; }
+.background-file > span { width: 64px; height: 44px; border-radius: 6px; }
+.background-file button { flex: 1; font-size: calc(14px * var(--text-scale)); }

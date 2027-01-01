@@ -11,7 +11,7 @@ import { ModalDialog } from "../components/ModalDialog.tsx";
 import { PLAYER_COUNTS } from "../game/types.ts";
 import { useTranslation } from "../locale-context.ts";
 
-import { RoomBackgroundControls } from "./RoomBackground.tsx";
+import { PersonalBackgroundControls, RoomBackgroundControls } from "./RoomBackground.tsx";
 import { usePreferences } from "./context.ts";
 import { DEFAULT_PREFERENCES } from "./defaults.ts";
 import { CARD_LAYOUT_OPTIONS, FELT_OPTIONS, REDUCE_MOTION_OPTIONS, SUIT_STYLE_OPTIONS, TEXT_SIZE_OPTIONS, VOLUME_OPTIONS } from "./types.ts";
@@ -208,7 +208,7 @@ function KeyboardGuide(): ReactElement {
 }
 
 export function PreferencesPanel({ showLabel = false, showKeyboardButton = false, allowMarriageHighlights = true, onOpenChange }: { readonly showLabel?: boolean; readonly showKeyboardButton?: boolean; readonly allowMarriageHighlights?: boolean; readonly onOpenChange?: (open: boolean) => void }): ReactElement {
-    const { preferences, onChange } = usePreferences();
+    const { preferences, onChange, personalBackground, setPersonalBackground } = usePreferences();
     const { t } = useTranslation();
     const [category, setCategory] = useState<Category>("appearance");
     const [open, setOpen] = useState(false);
@@ -242,11 +242,12 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
                             <legend>{t("feltColor")}</legend>
                             <div className="swatches">{FELT_OPTIONS.map(([id, name]) => (
                                 <label key={id} data-felt={id} title={t(name)}>
-                                    <input type="radio" name="felt" aria-label={t(name)} checked={appearance.felt === id} onChange={() => update("appearance", { ...appearance, felt: id })}/>
+                                    <input type="radio" name="felt" aria-label={t(name)} checked={!personalBackground && appearance.felt === id} onChange={() => { setPersonalBackground(); update("appearance", { ...appearance, felt: id }); }}/>
                                     <span aria-hidden="true"/>
                                 </label>
                             ))}</div>
                         </fieldset>
+                        {open && <PersonalBackgroundControls/>}
                         <Choice name="deck-theme" label={t("deckTheme")} value={appearance.deck} options={[["auto", t("automaticTheme")], ["light", t("day")], ["dark", t("night")]]} onChange={deck => update("appearance", { ...appearance, deck })}/>
                         <label className="preferences-toggle"><input type="checkbox" checked={appearance.showCardBackPattern} onChange={event => update("appearance", { ...appearance, showCardBackPattern: event.target.checked })}/>{t("cardBackPattern")}</label>
                         <Choice name="suit-style" label={t("suitStyle")} value={appearance.style} options={SUIT_STYLE_OPTIONS.map(([style, label]) => [style, t(label)])} onChange={style => update("appearance", { ...appearance, style })}/>
@@ -313,8 +314,8 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
                     {renderCategory()}
                 </section>
                 <footer className="preferences-reset">
-                    {category !== "keyboard" && (<button type="button" onClick={() => update(category, DEFAULT_PREFERENCES[category])}>{t("resetPreferenceCategory")}</button>)}
-                    <button type="button" onClick={() => onChange(DEFAULT_PREFERENCES)}>{t("resetAllPreferences")}</button>
+                    {category !== "keyboard" && (<button type="button" onClick={() => { if (category === "appearance") setPersonalBackground(); update(category, DEFAULT_PREFERENCES[category]); }}>{t("resetPreferenceCategory")}</button>)}
+                    <button type="button" onClick={() => { setPersonalBackground(); onChange(DEFAULT_PREFERENCES); }}>{t("resetAllPreferences")}</button>
                 </footer>
             </ModalDialog>
         </>

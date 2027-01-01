@@ -5,6 +5,7 @@ import type { BotId } from "../bots/index.ts";
 import type { GamePhase } from "thousand-game";
 import { GAME_PHASES } from "thousand-game";
 
+import type { BackgroundPreview } from "../multiplayer/protocol.ts";
 import type { AccountInfo } from "../multiplayer/profile.ts";
 import { soloRandom } from "../multiplayer/solo.ts";
 import type { SoloReplay } from "../multiplayer/solo.ts";
@@ -130,6 +131,11 @@ export function App(): ReactElement {
             window.removeEventListener("focus", refresh);
         };
     }, [screen.kind]);
+
+    const [personalBackground, setPersonalBackground] = useState<BackgroundPreview>();
+    useEffect(() => {
+        setPersonalBackground(undefined);
+    }, [identity?.owner]);
 
     const [preferences, setPreferences] = useState(readPreferences);
     const [startTraining, setStartTraining] = useState(false);
@@ -345,7 +351,7 @@ export function App(): ReactElement {
     }
 
     return (
-        <PreferencesContext.Provider value={{ preferences: visiblePreferences, motion, audioPreview: gameAudio.preview, onChange: changePreferences }}>
+        <PreferencesContext.Provider value={{ personalBackground, setPersonalBackground, preferences: visiblePreferences, motion, audioPreview: gameAudio.preview, onChange: changePreferences }}>
             {renderScreen()}
         </PreferencesContext.Provider>
     );

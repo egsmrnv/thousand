@@ -168,7 +168,10 @@ test("WebSocket invitations assign private seats, resume a session and expire on
     await rejected({ kind: "resume", token: "unknown" }, "closed");
 
     const host = await connect(create);
-    const token = (await host.read("welcome")).token;
+    const welcome = await host.read("welcome");
+    const token = welcome.token;
+    const initial = { revision: 0, background: "personal", allowed: false };
+    assert.deepEqual(welcome.appearance, initial);
     const lobby = (await host.read("lobby")).lobby;
     const invite = lobby.invite.split("#room=")[1];
     assert(invite && !lobby.invite.includes(token));
@@ -197,6 +200,37 @@ test("WebSocket invitations assign private seats, resume a session and expire on
             assert(!JSON.stringify(view).includes(key));
     }
     await rejected(join, "closed", "Extra");
+
+    const change = { kind: "setTableBackground", gameId, revision: 0, background: "jade" };
+    const allow = { kind: "setBackgroundPermission", gameId, revision: 0, allowed: true };
+    async function refused(client, input, expected) {
+        client.send(input);
+        const message = await client.read("appearance");
+        assert.equal(message.rejected, true);
+        assert.deepEqual(message.appearance, expected);
+    }
+    async function accepted(client, input, expected) {
+        client.send(input);
+        for (const participant of clients) {
+            const message = await participant.read("appearance");
+            assert(!message.rejected);
+            assert.deepEqual(message.appearance, expected);
+        }
+    }
+    await refused(guest, change, initial);
+    await refused(guest, allow, initial);
+    for (const invalid of [{ ...change, background: "https://example.org" }, { ...change, gameId: "other" }, { ...change, seat: 0 }, { ...allow, allowed: 1 }, { ...change, revision: "0" }])
+        await refused(host, invalid, initial);
+    const enabled = { ...initial, revision: 1, allowed: true };
+    await accepted(host, allow, enabled);
+    const chosen = { ...enabled, revision: 2, background: "jade" };
+    await accepted(guest, { ...change, revision: 1 }, chosen);
+    await refused(last, { ...change, revision: 1, background: "wine" }, chosen);
+    const locked = { ...chosen, revision: 3, allowed: false };
+    await accepted(host, { ...allow, revision: 2, allowed: false }, locked);
+    await refused(guest, { ...change, revision: 3, background: "wine" }, locked);
+    const finalStyle = { ...locked, revision: 4, background: "wine" };
+    await accepted(host, { ...change, revision: 3, background: "wine" }, finalStyle);
     const move = { kind: "move", move: { gameId, revision, dealAttempt: observation.dealAttempt, commandId: "cut", command: { kind: "cut", count: 2 } } };
     const other = (observation.currentPlayerId + 1) % clients.length;
     clients[other].send(move);
@@ -209,7 +243,9 @@ test("WebSocket invitations assign private seats, resume a session and expire on
     await rejected({ kind: "resume", token: guestToken }, "auth", "Extra");
     const reconnect = await connect({ kind: "resume", token: guestToken }, "Second");
     assert.equal((await guest.read("error")).reason, "replaced");
-    assert.equal((await reconnect.read("welcome")).token, guestToken);
+    const resumedWelcome = await reconnect.read("welcome");
+    assert.equal(resumedWelcome.token, guestToken);
+    assert.deepEqual(resumedWelcome.appearance, finalStyle);
     const resumed = (await reconnect.read("game")).snapshot;
     assert.equal(resumed.observation.playerId, 1);
     assert.equal(resumed.revision, revision + 1);
@@ -227,7 +263,7 @@ test("WebSocket invitations assign private seats, resume a session and expire on
 
     await t.test("Several lost seats share one deadline through a partial transfer and room expiry", async () => {
         const waiting = await connect({ ...create, count: 4 });
-        await waiting.read("welcome");
+        assert.deepEqual((await waiting.read("welcome")).appearance, initial);
         const { lobby } = await waiting.read("lobby");
         const join = { kind: "join", invite: lobby.invite.split("=")[1] };
         const one = await connect(join, "Extra");

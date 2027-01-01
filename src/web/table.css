@@ -118,7 +118,8 @@ button { cursor: pointer; }
     color: var(--table-text);
 }
 
-.table-toolbar button,
+.table-toolbar > button,
+.table-tools > button,
 .game-controls button,
 .game-controls select,
 .center-actions button,
@@ -571,12 +572,11 @@ button { cursor: pointer; }
 .modal-surface {
     min-width: 0;
     padding: clamp(10px, 3vmin, 22px);
-    border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
-    border-radius: 17px;
+    border-radius: 16px;
     background: var(--panel);
     color: var(--ink);
     text-align: start;
-    box-shadow: 0 12px 36px #081e1945;
+    box-shadow: 0 8px 30px #081e192b;
 }
 
 .modal-overlay[open] > .modal-frame > .modal-surface,
@@ -600,11 +600,12 @@ button { cursor: pointer; }
     min-height: 44px;
     padding: 6px 10px;
     color: var(--ink);
-    background: var(--track);
-    border: 1px solid var(--seam);
+    background: transparent;
+    border: 0;
     border-radius: 9px;
+    flex: 0 0 auto;
 }
-.modal-close { flex: 0 0 auto; }
+
 .decision-controls { width: 100%; max-width: none; padding: 0; overflow-wrap: anywhere; }
 .preferences-choice { margin: 16px 0 0; padding: 0; border: none; min-width: 0; }
 .preferences-choice legend { margin-bottom: 5px; padding: 0; font-size: calc(14px * var(--text-scale)); font-weight: 600; }
@@ -660,7 +661,6 @@ button:focus-visible, select:focus-visible, summary:focus-visible, :is(.segments
     gap: 4px;
     margin-block: 10px 12px;
     padding-block-end: 10px;
-    border-block-end: 1px solid var(--seam);
 }
 
 .preferences-categories button, .preferences-reset button, .sound-previews button {
@@ -675,7 +675,11 @@ button:focus-visible, select:focus-visible, summary:focus-visible, :is(.segments
     font-size: calc(13px * var(--text-scale));
 }
 
-.preferences-categories button[aria-pressed="true"] { background: var(--active); border-color: var(--accent); font-weight: 700; }
+.preferences-panel { width: min(100%, 510px); }
+.preferences-categories button, .preferences-reset button { background: transparent; font-weight: 600; }
+.preferences-categories button[aria-pressed="true"] { background: var(--track); }
+.preferences-reset button { flex: 1 1 auto; }
+.modal-surface, .screen-frame-content { scrollbar-width: thin; scrollbar-color: var(--seam) transparent; }
 .preferences-category .preferences-choice:first-child, .preferences-category .preferences-toggle:first-child { margin-top: 0; }
 .preferences-category > p { margin-block: 0; }
 .preferences-category > .preferences-note, .sound-group .preferences-note { margin-top: 6px; font-size: calc(.875rem * var(--text-scale)); }
@@ -716,8 +720,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible, :is(.segments
     flex-wrap: wrap;
     gap: 6px;
     margin-top: 16px;
-    padding-top: 12px;
-    border-top: 1px solid var(--seam);
+    padding-top: 8px;
 }
 
 .keyboard-guide { display: grid; gap: 12px; font-size: calc(14px * var(--text-scale)); }

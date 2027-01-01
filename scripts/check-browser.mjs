@@ -995,7 +995,7 @@ async function openSession({count, width, height, language, touch = false, dange
     await page.goto(base);
     await page.getByRole("heading",{name:"Thousand",exact:true}).waitFor();
     const menuEmblem = page.locator(".menu-emblem");
-    assert.equal(await page.locator(".menu-footer span").textContent(), WEB_VERSION + " · Browser Edition");
+    assert.deepEqual(await page.locator(".menu-version > span").allTextContents(), [WEB_VERSION, "Browser Edition"]);
     assert.equal(await menuEmblem.locator(":scope > *").count(),3);
     assert.equal(await menuEmblem.locator(":scope > .card-back:first-child").count(),1);
     const logo = page.locator('.main-menu h1 img[alt="Thousand"]');
@@ -1128,7 +1128,7 @@ async function openSession({count, width, height, language, touch = false, dange
     await confirmKeyboardExit(page,true);
     const resume = page.getByRole("button",{name:ru?"Продолжить партию":"Continue game",exact:true});
     assert(await resume.isVisible());
-    assert.equal((await resume.locator(".menu-session-score").innerText()).trim(),ru ? "· Счёт: 0" : "· Score: 0");
+    assert.equal((await resume.locator(".menu-session-score").innerText()).trim(),ru ? "Счёт: 0" : "Score: 0");
     assert.equal(await resume.getAttribute("aria-describedby"),"menu-session-summary");
     assert(await newGame.isVisible());
     assert.equal(await resume.getAttribute("aria-keyshortcuts"),"Enter");
@@ -2361,6 +2361,62 @@ async function openRoomSetup(host) {
     return player;
 }
 
+async function checkRoomBackground(host, guest) {
+    const panel = page => page.locator("#user-preferences[open]");
+    const picker = page => panel(page).locator(".room-background");
+    const select = (page, value) => picker(page).locator('label:has(input[value="' + value + '"])').click();
+    const apply = page => picker(page).getByRole("button", { name: "Применить для всех" });
+    const visible = (page, value) => page.locator('.play-screen[data-room-background="' + value + '"]').waitFor();
+    const permission = picker(host).locator('[name="allow-background"]');
+    async function togglePermission(allowed) {
+        // Only the WebSocket response confirms the change.
+        // Переключатель меняется после ответа сервера.
+        await permission.click();
+        await picker(host).locator('[name="allow-background"]' + (allowed ? ":checked" : ":not(:checked)")).waitFor();
+    }
+
+    for (const page of [host, guest]) {
+        await visible(page, "personal");
+        await page.locator(".table-toolbar .settings-trigger").click();
+        await picker(page).waitFor();
+    }
+    assert(!await permission.isChecked());
+    assert.equal(await picker(guest).locator("input").count(), 0);
+    await select(host, "graphite");
+    await visible(host, "graphite");
+    await panel(host).locator(".modal-close").click();
+    await visible(host, "personal");
+    await host.locator(".table-toolbar .settings-trigger").click();
+    await select(host, "jade");
+    await visible(host, "jade");
+    await visible(guest, "personal");
+    await apply(host).click();
+    await visible(guest, "jade");
+    await togglePermission(true);
+    await select(guest, "wine");
+    await visible(guest, "wine");
+    await visible(host, "jade");
+    await togglePermission(false);
+    await picker(guest).locator(".background-options").waitFor({ state: "detached" });
+    await visible(guest, "jade");
+    await togglePermission(true);
+    await select(guest, "navy");
+    await visible(guest, "navy");
+    await visible(host, "jade");
+    await guest.screenshot({ path: join(root, "shared-background-mobile.png") });
+    await apply(guest).click();
+    for (const page of [host, guest]) await visible(page, "navy");
+    await togglePermission(false);
+    await picker(guest).locator('[name="hide-background"]').check();
+    await guest.locator(".play-screen:not([data-room-background])").waitFor();
+    await visible(host, "navy");
+    await picker(guest).locator('[name="hide-background"]').uncheck();
+    await visible(guest, "navy");
+    await host.screenshot({ path: join(root, "shared-background.png") });
+    for (const page of [host, guest]) await panel(page).locator(".modal-close").click();
+    await host.screenshot({ path: join(root, "shared-table.png") });
+}
+
 async function checkLocalDuel() {
     const context = await browser.newContext({ viewport: { width: 1180, height: 820 }, reducedMotion: "reduce" });
     const other = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
@@ -2414,6 +2470,8 @@ async function checkLocalDuel() {
             assert.match(await page.title(), new RegExp("Игрок " + (index + 1)));
             assert.equal(await page.locator("vite-error-overlay").count(), 0);
         }
+
+        await checkRoomBackground(host, guest);
 
         // Repeated cuts are possible before a valid deal.
         // До успешной раздачи возможны повторные снятия.
@@ -2473,6 +2531,7 @@ async function checkLocalDuel() {
         await phone.getByRole("button", { name: "Вернуться за стол" }).click();
         await phone.locator(".hand-slot").nth(9).waitFor();
         assert.match(await phone.title(), /Игрок 2/);
+        assert.equal(await phone.locator(".play-screen").getAttribute("data-room-background"), "navy");
         assert.equal(new URL(phone.url()).hash, "");
         assert.deepEqual(await phone.locator(".hand-slot").evaluateAll(slots => slots.map(slot => slot.dataset.cardId)), hands[1]);
         await timer.waitFor({ state: "detached" });
@@ -2495,6 +2554,7 @@ async function checkLocalDuel() {
         returned.once("dialog", dialog => dialog.accept());
         await returned.locator(".exit-trigger").click();
         await returned.locator(".main-menu").waitFor();
+        assert.equal(await returned.locator(".main-menu").getAttribute("data-room-background"), null);
         await host.getByText("Стол закрыт", { exact: false }).waitFor();
         assert.deepEqual(errors, []);
         console.log("Local duel: private hands, reconnect, countdown, profile transfer, scoring, next round and exit OK");

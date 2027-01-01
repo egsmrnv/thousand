@@ -11,6 +11,7 @@ import { ModalDialog } from "../components/ModalDialog.tsx";
 import { PLAYER_COUNTS } from "../game/types.ts";
 import { useTranslation } from "../locale-context.ts";
 
+import { RoomBackgroundControls } from "./RoomBackground.tsx";
 import { usePreferences } from "./context.ts";
 import { DEFAULT_PREFERENCES } from "./defaults.ts";
 import { CARD_LAYOUT_OPTIONS, FELT_OPTIONS, REDUCE_MOTION_OPTIONS, SUIT_STYLE_OPTIONS, TEXT_SIZE_OPTIONS, VOLUME_OPTIONS } from "./types.ts";
@@ -235,6 +236,7 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
             case "appearance":
                 return (
                     <>
+                        {open && <RoomBackgroundControls/>}
                         <Choice name="table-theme" label={t("tableTheme")} value={appearance.theme} options={[["light", t("day")], ["dark", t("night")]]} onChange={theme => update("appearance", { ...appearance, theme })}/>
                         <fieldset className="preferences-choice">
                             <legend>{t("feltColor")}</legend>
@@ -248,7 +250,7 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
                         <Choice name="deck-theme" label={t("deckTheme")} value={appearance.deck} options={[["auto", t("automaticTheme")], ["light", t("day")], ["dark", t("night")]]} onChange={deck => update("appearance", { ...appearance, deck })}/>
                         <label className="preferences-toggle"><input type="checkbox" checked={appearance.showCardBackPattern} onChange={event => update("appearance", { ...appearance, showCardBackPattern: event.target.checked })}/>{t("cardBackPattern")}</label>
                         <Choice name="suit-style" label={t("suitStyle")} value={appearance.style} options={SUIT_STYLE_OPTIONS.map(([style, label]) => [style, t(label)])} onChange={style => update("appearance", { ...appearance, style })}/>
-                        <p className="preferences-note">{t("mixedSuitStyleDescription")}</p>
+                        {appearance.style === "mixed" && <p className="preferences-note">{t("mixedSuitStyleDescription")}</p>}
                     </>
                 );
             case "gameplay":

@@ -4,11 +4,13 @@ import type { GamePhase } from "thousand-game";
 import type { GameAudioOutput } from "../audio/useGameAudio.ts";
 import { connectDuel, initialDuel, ONLINE } from "../game/duel.ts";
 import type { DuelLaunch, DuelView, JoinOptions } from "../game/duel.ts";
-import type { Lobby } from "../../multiplayer/protocol.ts";
+import { DEFAULT_ROOM_APPEARANCE } from "../../multiplayer/protocol.ts";
+import type { Lobby, RoomAppearance, TableBackground } from "../../multiplayer/protocol.ts";
 import { useTranslation } from "../locale-context.ts";
 import { ScreenFrame } from "./ScreenFrame.tsx";
 import { RoomCountdown } from "../components/RoomCountdown.tsx";
 import { GameScreen } from "./GameScreen.tsx";
+import { RoomBackgroundContext } from "../preferences/RoomBackground.tsx";
 import { RoomSetup } from "./RoomSetup.tsx";
 
 function WaitingRoom({ lobby, offline, deadline }: { lobby: Lobby; offline: readonly number[]; deadline?: number }): ReactElement {
@@ -31,14 +33,14 @@ function WaitingRoom({ lobby, offline, deadline }: { lobby: Lobby; offline: read
 
     return (
         <div className="duel-lobby">
-            <strong role="status">{t("duelWaiting")} · {lobby.players.filter(Boolean).length}/{lobby.count}</strong>
+            <strong role="status">{t("duelWaiting")} <span>{lobby.players.filter(Boolean).length}/{lobby.count}</span></strong>
             {deadline !== undefined && <RoomCountdown deadline={deadline}/>}
             <div className="duel-seats">
                 {lobby.players.map((member, index) => (
                     <div key={index} data-free={!member} data-offline={offline.includes(index) || undefined}>
                         <span>{member?.photo ? <img src={member.photo} referrerPolicy="no-referrer" alt=""/> : member?.avatar ?? index + 1}</span>
                         <section>
-                            {member?.nickname ?? t("duelOpenSeat")}{index === lobby.seat && " · " + t("you")}
+                            {member?.nickname ?? t("duelOpenSeat")}{index === lobby.seat && <small>{t("you")}</small>}
                             {offline.includes(index) && <strong className="room-offline" role="status">{t("roomOffline")}</strong>}
                         </section>
                     </div>
@@ -57,6 +59,9 @@ export function DuelScreen({ launch, gameAudio, onBack }: { launch: DuelLaunch; 
     const { t } = useTranslation();
     const [view, setView] = useState<DuelView>({ kind: "connecting" });
     const [presence, setPresence] = useState<{ offline: readonly number[]; deadline?: number }>({ offline: [] });
+    const [room, setRoom] = useState<{ appearance: RoomAppearance; rejected: boolean }>({ appearance: DEFAULT_ROOM_APPEARANCE, rejected: false });
+    const [preview, setPreview] = useState<TableBackground>();
+    const [hidden, setHidden] = useState(false);
     const [seenLessons] = useState(() => new Set<GamePhase>());
     const connection = useRef<ReturnType<typeof connectDuel> | null>(null);
     const [options, setOptions] = useState<JoinOptions | null>(() => {
@@ -68,6 +73,9 @@ export function DuelScreen({ launch, gameAudio, onBack }: { launch: DuelLaunch; 
         if (!options) return;
         const session = connectDuel(options, setView, ({ offline, remainingMs }) => {
             setPresence({ offline, deadline: offline.length ? Date.now() + remainingMs : undefined });
+        }, (appearance, rejected = false) => {
+            setPreview(undefined);
+            setRoom({ appearance, rejected });
         });
         connection.current = session;
         return () => session.disconnect();
@@ -88,8 +96,14 @@ export function DuelScreen({ launch, gameAudio, onBack }: { launch: DuelLaunch; 
         onBack();
     }
 
-    if (view.kind === "playing")
-        return (<GameScreen key={view.controller.sessionId} controller={view.controller} offline={presence.offline} deadline={presence.deadline} gameAudio={gameAudio} seenLessons={seenLessons} onExit={leave}/>);
+    if (view.kind === "playing") {
+        const { controller } = view;
+        return (
+            <RoomBackgroundContext.Provider value={{ ...room, host: controller.humanPlayerId === 0, hidden, setHidden, preview, setPreview, change: controller.changeAppearance }}>
+                <GameScreen key={controller.sessionId} controller={controller} offline={presence.offline} deadline={presence.deadline} gameAudio={gameAudio} seenLessons={seenLessons} onExit={leave}/>
+            </RoomBackgroundContext.Provider>
+        );
+    }
 
     const saved = view.kind === "auth" ? initialDuel() : null;
     const resume = saved?.kind === "resume" ? saved : undefined;
@@ -97,7 +111,7 @@ export function DuelScreen({ launch, gameAudio, onBack }: { launch: DuelLaunch; 
     const status = view.kind === "closed" ? "duelClosed" : view.kind === "replaced" ? "roomReplaced" : view.kind === "unavailable" ? "duelUnavailable" : view.kind === "reconnecting" ? "duelReconnecting" : "duelConnecting";
 
     return (
-        <ScreenFrame title={t("localDuel")} subtitle={t("localDuelSubtitle")} wide={false} showPreferences={view.kind !== "reconnecting"} onBack={leave} primaryAction={view.kind === "reconnecting" && <button className="setup-button primary" type="button" onClick={() => connection.current?.retry()}>{t("duelRetry")}</button>}>
+        <ScreenFrame title={t("localDuel")} wide={false} showPreferences={view.kind !== "reconnecting"} onBack={leave} primaryAction={view.kind === "reconnecting" && <button className="setup-button primary" type="button" onClick={() => connection.current?.retry()}>{t("duelRetry")}</button>}>
             {!options || issue ? <RoomSetup resume={resume} previous={options?.kind === "resume" ? null : options} invite={"invite" in launch ? launch.invite : undefined} issue={issue} enter={value => { setView({ kind: "connecting" }); setOptions(value); }}/>
                 : view.kind === "waiting" ? <WaitingRoom lobby={view.lobby} {...presence}/> : <strong role="status">{t(status)}</strong>}
             {view.kind === "unavailable" && <button className="setup-button primary" type="button" onClick={() => location.reload()}>{t("duelReconnect")}</button>}

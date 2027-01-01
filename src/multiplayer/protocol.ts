@@ -8,7 +8,7 @@ import type { GameController, TableObservation } from "../web/game/types.ts";
 // Протокол сетевой игры. Команды не задают место или личность.
 // ##############
 
-export const DUEL_VERSION = 4;
+export const DUEL_VERSION = 5;
 export const DUEL_PATH = "/__thousand/rooms";
 
 export type PlayerCommand =
@@ -43,8 +43,22 @@ export type RoomPresence = {
     readonly remainingMs: number;
 };
 
+export const TABLE_BACKGROUNDS = ["personal", "jade", "navy", "wine", "graphite"] as const;
+export type TableBackground = typeof TABLE_BACKGROUNDS[number];
+export type RoomAppearance = {
+    readonly revision: number;
+    readonly background: TableBackground;
+    readonly allowed: boolean;
+};
+export const DEFAULT_ROOM_APPEARANCE: RoomAppearance = Object.freeze({ revision: 0, background: "personal", allowed: false });
+
+export type AppearanceChange =
+    | { kind: "setTableBackground"; background: TableBackground }
+    | { kind: "setBackgroundPermission"; allowed: boolean };
+
 export type RoomMessage =
-    | { kind: "welcome"; token: string; presence: RoomPresence }
+    | { kind: "welcome"; token: string; presence: RoomPresence; appearance: RoomAppearance }
+    | { kind: "appearance"; appearance: RoomAppearance; rejected?: boolean }
     | { kind: "presence"; presence: RoomPresence }
     | { kind: "lobby"; lobby: Lobby }
     | { kind: "game"; snapshot: DuelSnapshot }
@@ -59,6 +73,7 @@ export type DuelMove = {
 };
 
 export type DuelController = Pick<GameController, "sessionId" | "humanPlayerId" | "getBotId" | "getObservation" | "getEventCursor"> & {
+    readonly changeAppearance: (revision: number, change: AppearanceChange) => void;
     readonly send: (command: PlayerCommand) => void;
     readonly subscribe: (receive: (snapshot: DuelSnapshot) => void) => () => void;
 };

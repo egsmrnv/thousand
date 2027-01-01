@@ -1,9 +1,11 @@
+import { useContext } from "react";
 import type { KeyboardEvent, ReactElement, ReactNode, Ref } from "react";
 
 import { getCardId } from "thousand-game";
 import type { Card, CardTransfer } from "thousand-game";
 
 import { usePreferences } from "./preferences/context.ts";
+import { RoomBackgroundContext } from "./preferences/RoomBackground.tsx";
 import { PreferencesPanel } from "./preferences/PreferencesPanel.tsx";
 
 import { Icon } from "./PlayingCard.tsx";
@@ -85,6 +87,7 @@ type GameTableProps = {
 
 export function GameTable({ observation, players, tableRef, handInteraction, dealing, showTakenTalon, actionCardId, canDeclareSelected, onSelectCard, onConfirmCard, onKeyDown, onScrollCapture, toolbar, onOpenRules, tableStatus, decision, overlays, onPreferencesOpenChange, playerActivity, activityPaused, centerStatus, centerActions, secondaryActions, cardActions, exchange, roundResults }: GameTableProps): ReactElement {
     const { t } = useTranslation();
+    const room = useContext(RoomBackgroundContext);
     const { preferences: { appearance, gameplay, accessibility: { cardLayout, showCardDecorations } } } = usePreferences();
     const handAction = exchange ? "exchange" : !handInteraction.canPlay ? null : observation.currentTrick.length ? "follow" : "lead";
     const highlightMarriages = gameplay.highlightMarriages && handInteraction.allowMarriageHighlights;
@@ -98,7 +101,7 @@ export function GameTable({ observation, players, tableRef, handInteraction, dea
     }
 
     return (
-        <main ref={tableRef} className="game-table play-screen" tabIndex={-1} data-table-theme={appearance.theme} data-felt={appearance.felt} aria-label={t("gameTable")} onKeyDown={onKeyDown} onScrollCapture={onScrollCapture}>
+        <main ref={tableRef} className="game-table play-screen" data-room-background={room && !room.hidden ? room.preview ?? room.appearance.background : undefined} tabIndex={-1} data-table-theme={appearance.theme} data-felt={appearance.felt} aria-label={t("gameTable")} onKeyDown={onKeyDown} onScrollCapture={onScrollCapture}>
             <header className="table-toolbar">
                 {toolbar}
                 {tableStatus}

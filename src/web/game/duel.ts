@@ -1,6 +1,6 @@
 import type { GameRules } from "thousand-game";
 import { DUEL_PATH, DUEL_VERSION } from "../../multiplayer/protocol.ts";
-import type { DuelController, DuelMove, DuelSnapshot, Lobby, PlayerCommand, RoomMessage, RoomPresence } from "../../multiplayer/protocol.ts";
+import type { DuelController, DuelMove, DuelSnapshot, Lobby, PlayerCommand, RoomAppearance, RoomMessage, RoomPresence } from "../../multiplayer/protocol.ts";
 
 const STORAGE_KEY = "thousand.roomSeat.v3";
 const LOCAL_ACCOUNT = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -45,7 +45,7 @@ function rememberSeat(token: string | null): void {
 // React получает подтверждённые снимки. Переподключение не повторяет ход.
 // ##############
 
-export function connectDuel(launch: JoinOptions, show: (view: DuelView) => void, presence: (status: RoomPresence) => void) {
+export function connectDuel(launch: JoinOptions, show: (view: DuelView) => void, presence: (status: RoomPresence) => void, appearance: (style: RoomAppearance, rejected?: boolean) => void) {
     let token = launch.kind === "resume" ? launch.token : undefined;
     let connection: ReturnType<typeof openDuel> | undefined;
     let retry: number | undefined;
@@ -77,7 +77,7 @@ export function connectDuel(launch: JoinOptions, show: (view: DuelView) => void,
     function start(): void {
         if (stopped || connection) return;
         window.clearTimeout(retry);
-        connection = openDuel(token ? { kind: "resume", token } : launch, value => { token = value; }, lost, presence, view => {
+        connection = openDuel(token ? { kind: "resume", token } : launch, value => { token = value; }, lost, presence, appearance, view => {
             if (view.kind === "playing" || view.kind === "waiting")
                 failures = 0;
             else
@@ -114,7 +114,7 @@ export function connectDuel(launch: JoinOptions, show: (view: DuelView) => void,
     };
 }
 
-function openDuel(launch: JoinOptions, welcome: (token: string) => void, lost: () => void, presence: (status: RoomPresence) => void, show: (view: DuelView) => void) {
+function openDuel(launch: JoinOptions, welcome: (token: string) => void, lost: () => void, presence: (status: RoomPresence) => void, appearance: (style: RoomAppearance, rejected?: boolean) => void, show: (view: DuelView) => void) {
     let current: DuelSnapshot | undefined;
     let receive: ((snapshot: DuelSnapshot) => void) | undefined;
     let pendingRevision = -1;
@@ -158,6 +158,10 @@ function openDuel(launch: JoinOptions, welcome: (token: string) => void, lost: (
             getEventCursor: () => (current ?? snapshot).cursor,
             getBotId: () => undefined,
             send,
+            changeAppearance(revision, change) {
+                if (!stopped && socket.readyState === WebSocket.OPEN)
+                    socket.send(JSON.stringify({ protocol: DUEL_VERSION, gameId: snapshot.gameId, revision, ...change }));
+            },
             subscribe(listener) {
                 receive = listener;
                 return () => { receive = undefined; };
@@ -190,9 +194,13 @@ function openDuel(launch: JoinOptions, welcome: (token: string) => void, lost: (
         switch (message.kind) {
             case "welcome":
                 presence(message.presence);
+                appearance(message.appearance);
                 welcome(message.token);
                 rememberSeat(message.token);
                 history.replaceState(null, "", location.pathname);
+                break;
+            case "appearance":
+                appearance(message.appearance, message.rejected);
                 break;
             case "presence":
                 presence(message.presence);

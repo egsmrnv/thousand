@@ -104,12 +104,22 @@ test("Restart recovers lobby, private hands, move receipts and seat ownership wi
             const player = await open(cookie, resume(seat));
             const welcome = await player.read("welcome");
             assert.equal(welcome.token, tokens[seat]);
+            assert.deepEqual(welcome.appearance, { revision: 0, background: "personal", allowed: false });
             assert.deepEqual(welcome.presence.offline, seat ? [] : [1]);
             players.push(player);
         }
         return players;
     }
     const [start] = await snapshots(pair);
+    // The transferred host keeps the controls. The journal only restores gameplay.
+    // После переноса хост сохраняет права. Из журнала восстанавливается только игра.
+    device.send({ kind: "setBackgroundPermission", gameId: start.gameId, revision: 0, allowed: true });
+    for (const player of pair)
+        assert.deepEqual((await player.read("appearance")).appearance, { revision: 1, background: "personal", allowed: true });
+    guest.send({ kind: "setTableBackground", gameId: start.gameId, revision: 1, background: "graphite" });
+    for (const player of pair)
+        assert.deepEqual((await player.read("appearance")).appearance, { revision: 2, background: "graphite", allowed: true });
+
     const cutter = start.observation.currentPlayerId;
     const move = { kind: "move", move: { gameId: start.gameId, commandId: "cut", revision: start.revision, dealAttempt: start.observation.dealAttempt, command: { kind: "cut", count: 1 } } };
     pair[cutter].send(move);

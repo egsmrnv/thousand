@@ -407,7 +407,11 @@
     .room-identity button { flex: 1 1 auto; }
 }
 
-.room-return { padding: 16px; border: 1px solid var(--seam); border-radius: 12px; background: var(--track); }
+.room-return { padding-block: 8px; }
+.room-identity .setup-button, .screen-frame-footer .setup-actions > .setup-button:not(.primary) { background: transparent; }
+.duel-lobby > strong { display: flex; align-items: baseline; gap: 10px; }
+.duel-seats small { display: block; }
+.screen-frame .screen-frame-panel { border: 0; box-shadow: 0 8px 30px #081e192b; }
 .room-return button { margin-top: 4px; }
 .room-offline { display: block; color: var(--warning); }
 .seat-activity-status .room-offline, .room-countdown {

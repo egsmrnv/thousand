@@ -5,8 +5,8 @@ import { WebSocket, WebSocketServer } from "ws";
 import { DEFAULT_GAME_RULES, createGameRules } from "thousand-game";
 import type { GameRandomSources } from "../web/game/types.ts";
 import type { GameRules } from "thousand-game";
-import { DUEL_PATH, DUEL_VERSION } from "../multiplayer/protocol.ts";
-import type { RoomMessage, RoomPresence } from "../multiplayer/protocol.ts";
+import { DEFAULT_ROOM_APPEARANCE, DUEL_PATH, DUEL_VERSION, TABLE_BACKGROUNDS } from "../multiplayer/protocol.ts";
+import type { RoomAppearance, RoomMessage, RoomPresence } from "../multiplayer/protocol.ts";
 import { nicknameKey } from "../multiplayer/profile.ts";
 import type { AccountInfo, PublicProfile } from "../multiplayer/profile.ts";
 import { deckRandom, RETURN_WINDOW } from "./room-store.ts";
@@ -16,6 +16,7 @@ import { createRoom, isRecord } from "./room.ts";
 type Member = { owner: number; request?: IncomingMessage; key: string; profile: PublicProfile; socket?: WebSocket; index: number; revision: number };
 type Table = {
     invite: string;
+    appearance?: RoomAppearance;
     seed: string;
     gameId: string;
     deadline?: number;
@@ -167,6 +168,31 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
             if (member) remove(table, member);
     }
 
+    // Appearance belongs to this live room only. It never advances the game or its timers.
+    // Оформление живёт только в комнате и не меняет игровую версию или таймеры.
+    function changeAppearance(table: Table, member: Member, input: Record<string, unknown>): void {
+        const current = table.appearance ?? DEFAULT_ROOM_APPEARANCE;
+        const host = member.index === 0;
+        let next: RoomAppearance | undefined;
+        if (table.game && available(table) && input.gameId === table.gameId && input.revision === current.revision && Object.keys(input).length === 5) {
+            if (input.kind === "setBackgroundPermission" && host && typeof input.allowed === "boolean")
+                next = { ...current, revision: current.revision + 1, allowed: input.allowed };
+            if (input.kind === "setTableBackground" && (host || current.allowed)) {
+                const background = TABLE_BACKGROUNDS.find(id => id === input.background);
+                if (background)
+                    next = { ...current, revision: current.revision + 1, background };
+            }
+        }
+
+        if (!next)
+            return send(member.socket, { kind: "appearance", appearance: current, rejected: true });
+
+        table.appearance = next;
+        for (const recipient of table.members)
+            if (recipient?.socket?.readyState === WebSocket.OPEN && authenticated(recipient))
+                send(recipient.socket, { kind: "appearance", appearance: next });
+    }
+
     function publish(table: Table): void {
         const game = table.game;
         const players = table.members.map(member => member?.profile ?? null);
@@ -280,6 +306,8 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
                         return socket.terminate();
                     if (input.kind === "leave")
                         return leave(table, member);
+                    if (input.kind === "setTableBackground" || input.kind === "setBackgroundPermission")
+                        return changeAppearance(table, member, input);
                     if (input.kind !== "move" || !table.game)
                         return reject("invalid");
 
@@ -379,7 +407,7 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
                 }
 
                 clearTimeout(hello);
-                send(socket, { kind: "welcome", token, presence: presence(binding.table) });
+                send(socket, { kind: "welcome", token, presence: presence(binding.table), appearance: binding.table.appearance ?? DEFAULT_ROOM_APPEARANCE });
                 publish(binding.table);
             } catch {
                 reject("invalid");

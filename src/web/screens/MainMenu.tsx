@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { KeyboardEvent, ReactElement } from "react";
 
 import type { AccountInfo } from "../../multiplayer/profile.ts";
@@ -9,6 +9,7 @@ import { KeyHint } from "../components/KeyHint.tsx";
 import { CardBack } from "../components/CardComponents.tsx";
 import { usePreferences } from "../preferences/context.ts";
 import { PreferencesPanel } from "../preferences/PreferencesPanel.tsx";
+import { surfaceStyle } from "../preferences/background-image.ts";
 
 import { useTranslation } from "../locale-context.ts";
 import { WEB_VERSION } from "../version.ts";
@@ -44,8 +45,9 @@ export function MainMenu({ account, onAccount, warning, activeGame, onContinue, 
     const { t } = useTranslation();
     const lockReason = account?.profile ? undefined : t(account?.signedIn ? "roomNeedProfile" : "roomSignIn");
     const [cards] = useState(() => drawMenuCards(() => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32));
-    const { preferences, onChange } = usePreferences();
+    const { personalBackground, preferences, onChange } = usePreferences();
     const { appearance, general, accessibility: { showCardDecorations } } = preferences;
+    const surface = useMemo(() => surfaceStyle(personalBackground), [personalBackground]);
 
     function handleMenuKey(event: KeyboardEvent<HTMLElement>): void {
         if ((event.key !== "ArrowUp" && event.key !== "ArrowDown") || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.nativeEvent.isComposing)
@@ -66,7 +68,7 @@ export function MainMenu({ account, onAccount, warning, activeGame, onContinue, 
     }
 
     return (
-        <main className="game-table main-menu" data-table-theme={appearance.theme} data-felt={appearance.felt} aria-label={t("mainMenu")}>
+        <main className="game-table main-menu" data-table-theme={appearance.theme} data-felt={appearance.felt} data-surface={surface && personalBackground?.background} style={surface} aria-label={t("mainMenu")}>
             <header className="menu-toolbar">
                 {onAccount && (
                     <button className="menu-account" type="button" onClick={onAccount} title={t(account?.signedIn ? "accountTitle" : "accountLogin")}>

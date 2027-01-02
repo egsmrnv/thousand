@@ -73,20 +73,53 @@ function mountNetwork(server: Server, accounts: ReturnType<typeof createAccounts
     });
     secureServer?.on("upgrade", rooms.upgrade);
 
-    server.once("close", () => {
-        secureServer?.off("upgrade", rooms.upgrade);
-        rooms.dispose();
-        accounts.dispose();
-    });
+    const listeners = secureServer ? [server, secureServer] : [server];
+    let stopping = false;
+    let listenersLeft = listeners.length;
+    let requests = 0;
+
+    function disposeAccountsWhenIdle(): void {
+        if (listenersLeft === 0 && requests === 0)
+            accounts.dispose();
+    }
+
+    // HTTP close waits for upgraded sockets. Dispose the shared room transport first,
+    // then close both LAN listeners and keep SQLite alive until account requests settle.
+    // HTTP close ждёт закрытия WebSocket. Сначала освобождаем общий транспорт комнат,
+    // затем закрываем оба LAN-слушателя и ждём завершения запросов к SQLite.
+    for (const listener of listeners) {
+        const close = listener.close.bind(listener);
+        listener.close = callback => {
+            if (!stopping) {
+                stopping = true;
+                secureServer?.off("upgrade", rooms.upgrade);
+                rooms.dispose();
+                for (const other of listeners)
+                    if (other !== listener) other.close();
+            }
+            return close(callback);
+        };
+        listener.once("close", () => {
+            listenersLeft--;
+            disposeAccountsWhenIdle();
+        });
+    }
 
     return function api(req: IncomingMessage, res: ServerResponse, next: () => void): void {
         if (!req.url?.startsWith("/api/account"))
             return next();
-        if (permitted(req)) {
+        if (stopping) {
+            res.writeHead(503);
+            res.end();
+        } else if (permitted(req)) {
             res.once("finish", () => {
                 if (res.hasHeader("Set-Cookie")) rooms.revalidate();
             });
-            void accounts.handle(req, res, rooms.active, proxyOrigin, rooms.activeRoom);
+            requests++;
+            void accounts.handle(req, res, rooms.active, proxyOrigin, rooms.activeRoom).catch(() => res.destroy()).finally(() => {
+                requests--;
+                disposeAccountsWhenIdle();
+            });
         } else {
             res.writeHead(403);
             res.end();

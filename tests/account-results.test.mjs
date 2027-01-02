@@ -119,7 +119,9 @@ test("WebSocket completion credits each authenticated seat across a reconnect", 
             socket,
             send: value => socket.send(JSON.stringify({ protocol: DUEL_VERSION, ...value })),
             async next(kind) {
-                const message = JSON.parse((await messages.next()).value[0]);
+                let message = JSON.parse((await messages.next()).value[0]);
+                while (message.kind === "commandResult" && kind !== "commandResult")
+                    message = JSON.parse((await messages.next()).value[0]);
                 assert.equal(message.kind, kind);
                 return message;
             }
@@ -183,7 +185,7 @@ test("WebSocket completion credits each authenticated seat across a reconnect", 
     assert.deepEqual(results.history(33), []);
 });
 
-test("Restoring a room replays automatic steps and receipts, then commits scores and journal cleanup together", t => {
+test("Restoring a room replays automatic steps and receipts, then commits scores and the terminal journal together", t => {
     const db = new DatabaseSync(":memory:");
     t.after(() => db.close());
     const results = createResults(db);
@@ -196,7 +198,7 @@ test("Restoring a room replays automatic steps and receipts, then commits scores
     const members = owners.map(owner => ({ owner, key: String(owner).repeat(32) }));
     store.write({ invite, seed, gameId, rules, members }, Date.now() + 600000);
     let room = createRoom(rules, { game: deckRandom(seed) }, 3, gameId);
-    let first, checked = false;
+    let first, finalStep, checked = false;
     for (let i = 0; i < 20000 && !room.finished; i++) {
         const automatic = room.pendingStep();
         let step = null;
@@ -210,7 +212,10 @@ test("Restoring a room replays automatic steps and receipts, then commits scores
             step = { seat, move };
             first ??= step;
         }
-        if (room.finished) break;
+        if (room.finished) {
+            finalStep = step;
+            break;
+        }
         store.append(invite, room.revision, step);
         if (!checked && room.read(0, -1).observation.roundHistory.length) {
             const before = owners.map((_, seat) => room.read(seat, -1));
@@ -221,17 +226,23 @@ test("Restoring a room replays automatic steps and receipts, then commits scores
         }
     }
     assert(checked && room.finished);
-    db.exec("CREATE TRIGGER reject_cleanup BEFORE DELETE ON active_rooms BEGIN SELECT RAISE(ABORT, 'busy'); END");
-    assert.throws(() => results.room(room, owners, invite));
+    db.exec("CREATE TRIGGER reject_final BEFORE INSERT ON room_steps BEGIN SELECT RAISE(ABORT, 'busy'); END");
+    const commitFinal = () => store.append(invite, room.revision, finalStep);
+    assert.throws(() => results.room(room, owners, commitFinal));
     for (const owner of owners) assert.deepEqual(results.history(owner), []);
-    db.exec("DROP TRIGGER reject_cleanup");
+    db.exec("DROP TRIGGER reject_final");
     const recovered = store.load()[0].game;
     recovered.pendingStep().advance();
     assert(recovered.finished);
     assert.deepEqual(recovered.read(0, -1), room.read(0, -1));
-    results.room(recovered, owners, invite);
-    results.room(recovered, owners, invite);
+    results.room(recovered, owners, commitFinal);
+    results.room(recovered, owners, commitFinal);
     for (const owner of owners) assert.equal(results.history(owner).length, 1);
+    const terminal = store.load()[0].game;
+    assert(terminal.finished);
+    assert.deepEqual(terminal.read(0, -1), recovered.read(0, -1));
+    assert.equal(terminal.move(first.seat, first.move), first.move.revision + 1);
+    store.remove(invite);
     assert.deepEqual(store.load(), []);
     assert.equal(db.prepare("SELECT count(*) AS n FROM room_steps").get().n, 0);
 });

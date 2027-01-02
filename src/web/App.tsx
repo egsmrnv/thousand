@@ -5,11 +5,10 @@ import type { BotId } from "../bots/index.ts";
 import type { GamePhase } from "thousand-game";
 import { GAME_PHASES } from "thousand-game";
 
-import type { BackgroundPreview } from "../multiplayer/protocol.ts";
 import type { AccountInfo } from "../multiplayer/profile.ts";
 import { soloRandom } from "../multiplayer/solo.ts";
 import type { SoloReplay } from "../multiplayer/solo.ts";
-import { ACCOUNT_ENABLED, account, syncResults } from "./game/account.ts";
+import { ACCOUNT_ENABLED, account, completeExternalAccountChange, hasAccountChangeChannel, subscribeAccountChanges, syncResults } from "./game/account.ts";
 import { RoomSetup } from "./screens/RoomSetup.tsx";
 import { ScreenFrame } from "./screens/ScreenFrame.tsx";
 import { DuelScreen } from "./screens/DuelScreen.tsx";
@@ -29,6 +28,8 @@ import { createArchiveEntry, readGameArchive, storeGameArchive } from "./game/ar
 import { useAppAudio } from "./audio/useGameAudio.ts";
 import { PreferencesContext } from "./preferences/context.ts";
 import { readPreferences, storePreferences } from "./preferences/storage.ts";
+import { backgroundOwnerKey } from "./preferences/personal-background-store.ts";
+import { usePersonalBackground } from "./preferences/usePersonalBackground.ts";
 import type { UserPreferences } from "./preferences/types.ts";
 import { translate } from "./i18n.ts";
 import { getMotionPolicy, readSystemMotion, subscribeToSystemMotion } from "./motion.ts";
@@ -110,32 +111,90 @@ export function App(): ReactElement {
     });
     const [identity, setIdentity] = useState<AccountInfo>();
     const [warning, setWarning] = useState<"accountOffline" | "accountPending">();
+    const [backgroundOwner, setBackgroundOwner] = useState<string>();
+    const refreshAccount = useRef<(hide: boolean) => void>(() => {});
+    const previousScreen = useRef(screen.kind);
     useEffect(() => {
-        if (!ACCOUNT_ENABLED || screen.kind !== "menu") return;
+        if (!ACCOUNT_ENABLED) return;
         let active = true;
-        async function refresh(): Promise<void> {
+        let revision = 0;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const changes = new Set<string>();
+
+        async function refresh(hide: boolean): Promise<void> {
+            const request = ++revision;
+            if (hide) setBackgroundOwner(undefined);
+            if (changes.size) return;
             try {
                 const info = await account({ kind: "info" });
-                if (!active) return;
+                if (!active || request !== revision) return;
                 setIdentity(info);
+                setBackgroundOwner(!info.signedIn ? backgroundOwnerKey(null) : info.owner ? backgroundOwnerKey(info.owner) : "offline");
+
                 const saved = await syncResults(info.owner);
-                if (active) setWarning(saved ? undefined : "accountPending");
+                if (active && request === revision) setWarning(saved ? undefined : "accountPending");
             } catch {
-                if (active) setWarning("accountOffline");
+                if (active && request === revision) {
+                    setBackgroundOwner("offline");
+                    setWarning("accountOffline");
+                }
             }
         }
-        void refresh();
-        window.addEventListener("focus", refresh);
+
+        // Auth requests can race an older profile response in this tab and in other tabs.
+        // Запрос смены аккаунта может опередить старый ответ профиля в этой и других вкладках.
+        const unsubscribe = subscribeAccountChanges(({ id, changing }) => {
+            if (changing) changes.add(id);
+            else changes.delete(id);
+            clearTimeout(timer);
+            if (changes.size) {
+                revision++;
+                setBackgroundOwner(undefined);
+                // A tab may close during a request. Recover after the account request timeout.
+                // Вкладка может закрыться во время запроса. Восстанавливаемся после его тайм-аута.
+                timer = setTimeout(() => { changes.clear(); void refresh(true); }, 20000);
+            } else void refresh(true);
+        });
+        // A native file picker can restore window focus without hiding the page.
+        // Нативный выбор файла возвращает фокус, не обязательно скрывая страницу.
+        const focus = () => { void refresh(!hasAccountChangeChannel()); };
+        const visible = () => {
+            if (document.visibilityState === "visible") void refresh(true);
+            else {
+                revision++;
+                setBackgroundOwner(undefined);
+            }
+        };
+
+        refreshAccount.current = hide => { void refresh(hide); };
+        completeExternalAccountChange();
+        void refresh(true);
+        window.addEventListener("focus", focus);
+        document.addEventListener("visibilitychange", visible);
         return () => {
             active = false;
-            window.removeEventListener("focus", refresh);
+            clearTimeout(timer);
+            unsubscribe();
+            refreshAccount.current = () => {};
+            window.removeEventListener("focus", focus);
+            document.removeEventListener("visibilitychange", visible);
         };
+    }, []);
+
+    useEffect(() => {
+        if (previousScreen.current !== "menu" && screen.kind === "menu")
+            refreshAccount.current(false);
+        previousScreen.current = screen.kind;
     }, [screen.kind]);
 
-    const [personalBackground, setPersonalBackground] = useState<BackgroundPreview>();
-    useEffect(() => {
-        setPersonalBackground(undefined);
-    }, [identity?.owner]);
+    function profileChanged(info: AccountInfo): void {
+        setIdentity(info);
+        const owner = !info.signedIn ? backgroundOwnerKey(null) : info.owner ? backgroundOwnerKey(info.owner) : "offline";
+        if (owner !== backgroundOwner)
+            refreshAccount.current(true);
+    }
+
+    const personal = usePersonalBackground(ACCOUNT_ENABLED ? backgroundOwner : backgroundOwnerKey(null), backgroundOwner !== "offline");
 
     const [preferences, setPreferences] = useState(readPreferences);
     const [startTraining, setStartTraining] = useState(false);
@@ -306,12 +365,12 @@ export function App(): ReactElement {
             case "account":
                 if (!ACCOUNT_ENABLED)
                     throw new Error("Local server unavailable.");
-                return (<ScreenFrame title={translate(language, identity?.signedIn ? "accountTitle" : "accountLogin")} onBack={openMenu}><RoomSetup previous={null} onIdentity={setIdentity} onTransfer={ticket => setScreen({ kind: "duel", launch: { kind: "transfer", ticket } })}/></ScreenFrame>);
+                return (<ScreenFrame title={translate(language, identity?.signedIn ? "accountTitle" : "accountLogin")} onBack={openMenu}><RoomSetup previous={null} onIdentity={profileChanged} onTransfer={ticket => setScreen({ kind: "duel", launch: { kind: "transfer", ticket } })}/></ScreenFrame>);
 
             case "duel":
                 if (!LOCAL_DUELS)
                     throw new Error("Local server unavailable.");
-                return (<DuelScreen launch={screen.launch} gameAudio={gameAudio} onBack={openMenu}/>);
+                return (<DuelScreen launch={screen.launch} gameAudio={gameAudio} onIdentity={profileChanged} onBack={openMenu}/>);
 
             case "configuration":
                 return (<ConfigurationScreen setup={setup} onChange={setSetup} onContinue={openOpponents} onBack={openMenu}/>);
@@ -351,7 +410,7 @@ export function App(): ReactElement {
     }
 
     return (
-        <PreferencesContext.Provider value={{ personalBackground, setPersonalBackground, preferences: visiblePreferences, motion, audioPreview: gameAudio.preview, onChange: changePreferences }}>
+        <PreferencesContext.Provider value={{ ...personal, preferences: visiblePreferences, motion, audioPreview: gameAudio.preview, onChange: changePreferences }}>
             {renderScreen()}
         </PreferencesContext.Provider>
     );

@@ -6,7 +6,7 @@ import { DEFAULT_GAME_RULES, createGameRules } from "thousand-game";
 import type { GameRandomSources } from "../web/game/types.ts";
 import type { GameRules } from "thousand-game";
 import { DEFAULT_ROOM_APPEARANCE, DUEL_PATH, DUEL_VERSION, TABLE_BACKGROUNDS } from "../multiplayer/protocol.ts";
-import type { RoomAppearance, RoomMessage, RoomPresence } from "../multiplayer/protocol.ts";
+import type { CommandResult, RoomAppearance, RoomMessage, RoomPresence } from "../multiplayer/protocol.ts";
 import { MAX_IMAGE_BYTES } from "../multiplayer/backgrounds.ts";
 import { nicknameKey } from "../multiplayer/profile.ts";
 import type { AccountInfo, PublicProfile } from "../multiplayer/profile.ts";
@@ -15,13 +15,15 @@ import type { createRoomStore } from "./room-store.ts";
 import { createRoom, isRecord } from "./room.ts";
 import { normalizeBackground } from "./background.ts";
 
-type Member = { uploadAfter?: number; owner: number; request?: IncomingMessage; key: string; profile: PublicProfile; socket?: WebSocket; index: number; revision: number };
+type Member = { released?: boolean; rejected?: Set<string>; uploadAfter?: number; owner: number; request?: IncomingMessage; key: string; profile: PublicProfile; socket?: WebSocket; index: number; revision: number };
 type Table = {
     invite: string;
     appearance?: RoomAppearance;
     seed: string;
     gameId: string;
     deadline?: number;
+    completed?: boolean;
+    closing?: boolean;
     count: 2 | 3 | 4;
     rules: GameRules;
     members: (Member | null)[];
@@ -34,7 +36,7 @@ type Table = {
 type Access = {
     allowed: (request: IncomingMessage) => boolean;
     account: (request: IncomingMessage) => { id: number; profile: PublicProfile } | undefined;
-    recordRoom: (game: ReturnType<typeof createRoom>, owners: readonly (number | undefined)[], invite?: string) => void;
+    recordRoom: (game: ReturnType<typeof createRoom>, owners: readonly (number | undefined)[], finalize?: () => void) => void;
     inviteBase?: string;
     store?: ReturnType<typeof createRoomStore>;
 };
@@ -44,8 +46,13 @@ function seatKey(token: string): string {
 }
 
 function send(socket: WebSocket | undefined, message: RoomMessage): void {
-    if (socket?.readyState === WebSocket.OPEN)
+    if (socket?.readyState !== WebSocket.OPEN)
+        return;
+    try {
         socket.send(JSON.stringify({ protocol: DUEL_VERSION, ...message }));
+    } catch {
+        socket.terminate();
+    }
 }
 
 // ##############
@@ -59,10 +66,17 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
     const seats = new Map<string, { table: Table; member: Member }>();
     const active = new Set<string>();
     let uploads = 0;
+    let disposed = false;
+    const handshakes = new Map<WebSocket, NodeJS.Timeout>();
 
     function authenticated(member: Member): boolean {
-        if (member.request && access.account(member.request)?.id === member.owner)
-            return true;
+        try {
+            if (member.request && access.account(member.request)?.id === member.owner)
+                return true;
+        } catch {
+            member.socket?.terminate();
+            return false;
+        }
         send(member.socket, { kind: "error", reason: "auth" });
         member.socket?.close();
         return false;
@@ -99,12 +113,12 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
     }
 
     function presence(table: Table): RoomPresence {
-        const offline = table.members.flatMap(member => member && member.socket?.readyState !== WebSocket.OPEN ? [member.index] : []);
+        const offline = table.members.flatMap(member => member && !member.released && member.socket?.readyState !== WebSocket.OPEN ? [member.index] : []);
         return { offline, remainingMs: Math.max(0, (table.deadline ?? 0) - Date.now()) };
     }
 
     function available(table: Table): boolean {
-        return !table.game?.finished && (table.deadline === undefined || table.deadline > Date.now());
+        return !table.completed && !table.closing && (table.deadline === undefined || table.deadline > Date.now());
     }
 
     function ownedSeat(owner: number) {
@@ -127,14 +141,17 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
     function checkConnections(table: Table, returning?: Member): void {
         const wasWaiting = table.deadline !== undefined;
         clearTimeout(table.expires);
-        if (table.members.some(member => member && member.socket?.readyState !== WebSocket.OPEN)) {
+        table.expires = undefined;
+        if (table.completed)
             table.deadline ??= Date.now() + RETURN_WINDOW;
-            table.expires = setTimeout(() => close(table), Math.max(0, table.deadline - Date.now())).unref();
-        } else {
+        else if (table.members.some(member => member && member.socket?.readyState !== WebSocket.OPEN))
+            table.deadline ??= Date.now() + RETURN_WINDOW;
+        else
             table.deadline = undefined;
-        }
+        if (table.deadline !== undefined)
+            table.expires = setTimeout(() => close(table), Math.max(0, table.deadline - Date.now())).unref();
         keep(table);
-        if ((wasWaiting || table.deadline !== undefined) && !table.game?.finished) {
+        if ((wasWaiting || table.deadline !== undefined) && !table.completed) {
             const status = presence(table);
             for (const other of table.members)
                 if (other && other !== returning && other.socket?.readyState === WebSocket.OPEN && authenticated(other))
@@ -146,15 +163,30 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
         access.store?.write(table, table.deadline ?? Date.now() + RETURN_WINDOW);
     }
 
-    function remove(table: Table, member: Member): void {
+    function release(table: Table, member: Member): void {
         seats.delete(member.key);
-        active.delete(nicknameKey(member.profile.nickname));
+        if (!table.completed)
+            active.delete(nicknameKey(member.profile.nickname));
+        const socket = member.socket;
+        member.socket = undefined;
+        member.request = undefined;
+        member.released = true;
+        member.rejected = undefined;
+        send(socket, { kind: "error", reason: "closed" });
+        socket?.close();
+    }
+
+    function remove(table: Table, member: Member): void {
+        release(table, member);
         table.members[member.index] = null;
-        send(member.socket, { kind: "error", reason: "closed" });
-        member.socket?.close();
     }
 
     function close(table: Table): void {
+        table.closing = true;
+        clearTimeout(table.timer);
+        table.timer = undefined;
+        clearTimeout(table.retry);
+        table.retry = undefined;
         try {
             access.store?.remove(table.invite);
         } catch {
@@ -163,12 +195,13 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
             table.expires = setTimeout(() => close(table), 5000).unref();
             return;
         }
-        clearTimeout(table.timer);
-        clearTimeout(table.retry);
         clearTimeout(table.expires);
+        table.expires = undefined;
         tables.delete(table.invite);
+        table.appearance = undefined;
         for (const member of table.members)
-            if (member) remove(table, member);
+            if (member && !member.released) remove(table, member);
+        table.game = undefined;
     }
 
     // Appearance belongs to this live room only. It never advances the game or its timers.
@@ -241,36 +274,66 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
 
     // Never publish a revision until SQLite has accepted it. Retry only the write.
     // До записи версии не показываем её игрокам. При сбое повторяем только запись.
-    function advance(table: Table, step?: { seat: number; move: unknown } | null): void {
+    function advance(table: Table, step?: { seat: number; move: unknown } | null, receipt?: { socket: WebSocket; result: CommandResult }): void {
         const game = table.game;
-        if (!game) return;
+        if (!game || disposed || table.closing) return;
         try {
-            if (game.finished) {
-                table.appearance = undefined;
-                access.recordRoom(game, table.members.map(member => member?.owner), access.store ? table.invite : undefined);
+            if (game.finished && step !== undefined) {
+                table.deadline ??= Date.now() + RETURN_WINDOW;
+                const store = access.store;
+                access.recordRoom(game, table.members.map(member => member?.owner), store && (() => {
+                    store.append(table.invite, game.revision, step);
+                    store.touch(table.invite, table.deadline!);
+                }));
             } else if (step !== undefined)
                 access.store?.append(table.invite, game.revision, step);
         } catch {
             console.error("Could not save room progress. Retrying.");
-            table.retry = setTimeout(() => advance(table, step), 5000).unref();
+            table.retry = setTimeout(() => advance(table, step, receipt), 5000).unref();
             return;
         }
         table.retry = undefined;
+        if (game.finished && !table.completed) {
+            // Keep the final revision and receipts available only during the existing return window.
+            // Сохраняем финальную версию и квитанции в пределах прежнего срока возврата.
+            for (const member of table.members)
+                if (member && !member.released) active.delete(nicknameKey(member.profile.nickname));
+            table.completed = true;
+            if (table.appearance) {
+                table.appearance = undefined;
+                for (const member of table.members)
+                    if (member?.socket?.readyState === WebSocket.OPEN && authenticated(member))
+                        send(member.socket, { kind: "appearance", appearance: DEFAULT_ROOM_APPEARANCE });
+            }
+            clearTimeout(table.expires);
+            table.deadline ??= Date.now() + RETURN_WINDOW;
+            table.expires = setTimeout(() => close(table), Math.max(0, table.deadline - Date.now())).unref();
+        }
         publish(table);
+        if (receipt)
+            send(receipt.socket, { kind: "commandResult", ...receipt.result });
+        clearTimeout(table.timer);
+        table.timer = undefined;
         const pending = game.pendingStep();
         if (pending)
             table.timer = setTimeout(() => {
+                table.timer = undefined;
                 pending.advance();
                 advance(table, null);
             }, pending.delay);
     }
 
-    for (const table of access.store?.load() ?? []) {
+    for (const restored of access.store?.load() ?? []) {
+        const table: Table = { ...restored, completed: restored.game?.finished };
         tables.set(table.invite, table);
         for (const member of table.members) {
-            if (!member) continue;
+            if (!member || member.released) continue;
             seats.set(member.key, { table, member });
-            active.add(nicknameKey(member.profile.nickname));
+            if (!table.completed) active.add(nicknameKey(member.profile.nickname));
+        }
+        if (table.members.every(member => !member || member.released)) {
+            close(table);
+            continue;
         }
         checkConnections(table);
         advance(table);
@@ -279,6 +342,15 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
     function leave(table: Table, member: Member): void {
         if (table.game ? !table.game.finished : member.index === 0)
             return close(table);
+
+        if (table.game?.finished) {
+            if (table.members.every(other => !other || other === member || other.released))
+                return close(table);
+            const members = table.members.map(other => other === member ? { ...member, released: true } : other);
+            saveSeats({ ...table, members });
+            release(table, member);
+            return;
+        }
 
         if (!table.game && access.store) {
             const members = table.members.map(other => other === member ? null : other);
@@ -295,17 +367,22 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
 
     function connect(socket: WebSocket, request: IncomingMessage): void {
         let binding: { table: Table; member: Member } | undefined;
-        const hello = setTimeout(() => socket.close(), 10000);
+        const hello = setTimeout(() => socket.close(), 10000).unref();
+        handshakes.set(socket, hello);
+        function clearHello(): void {
+            clearTimeout(hello);
+            handshakes.delete(socket);
+        }
         socket.on("pong", () => waiting.delete(socket));
         socket.on("error", () => socket.terminate());
         socket.on("close", () => {
-            clearTimeout(hello);
+            clearHello();
             if (!binding || binding.member.socket !== socket || !seats.has(binding.member.key))
                 return;
             const { table } = binding;
             binding.member.socket = undefined;
             binding.member.request = undefined;
-            checkConnections(table);
+            if (!table.closing) checkConnections(table);
         });
 
         function reject(reason: "auth" | "closed" | "invalid" | "taken"): void {
@@ -322,7 +399,9 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
                 if (!isRecord(input) || input.protocol !== DUEL_VERSION || (large && input.kind !== "uploadBackground"))
                     return reject("invalid");
 
-                const account = access.account(request);
+                let account: ReturnType<Access["account"]>;
+                try { account = access.account(request); }
+                catch { return socket.terminate(); }
                 if (!account || (binding && binding.member.owner !== account.id))
                     return reject("auth");
 
@@ -330,25 +409,61 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
                     const { table, member } = binding;
                     if (member.socket !== socket || !seats.has(member.key))
                         return reject("closed");
+                    if (table.closing || (table.deadline !== undefined && table.deadline <= Date.now()))
+                        return reject("closed");
                     if (table.retry)
                         return socket.terminate();
                     if (input.kind === "leave")
                         return leave(table, member);
                     if (input.kind === "setTableBackground" || input.kind === "setBackgroundPermission" || input.kind === "uploadBackground")
                         return void changeAppearance(table, member, input).catch(() => socket.terminate());
-                    if (input.kind !== "move" || !table.game)
+                    if (input.kind !== "move" || Object.keys(input).length !== 3 || !table.game)
                         return reject("invalid");
 
-                    const previous = table.game.revision;
+                    const game = table.game;
+                    if (!isRecord(input.move) || typeof input.move.commandId !== "string" || !/^[\w-]{1,64}$/.test(input.move.commandId))
+                        return reject("invalid");
+                    const { commandId } = input.move;
+                    const gameId = table.gameId;
+                    if (Object.keys(input.move).length !== 5 || input.move.gameId !== gameId || !Number.isSafeInteger(input.move.revision) || !Number.isSafeInteger(input.move.dealAttempt) || !isRecord(input.move.command))
+                        return reject("invalid");
+                    const rejectMove = () => send(socket, { kind: "commandResult", gameId, commandId, accepted: false, currentRevision: game.revision });
                     try {
-                        table.game.move(member.index, input.move);
+                        if (access.store?.isRejected(table.invite, member.index, commandId) || member.rejected?.has(commandId))
+                            return rejectMove();
                     } catch {
-                        member.revision = -1;
-                        publish(table);
-                        return;
+                        return socket.terminate();
                     }
-                    if (table.game.revision !== previous)
-                        advance(table, { seat: member.index, move: input.move });
+                    const previous = game.revision;
+                    let revision: number;
+                    try {
+                        revision = game.move(member.index, input.move);
+                    } catch {
+                        if (!game.hasReceipt(member.index, commandId)) {
+                            try {
+                                if (access.store) {
+                                    if (!access.store.reject(table.invite, member.index, commandId))
+                                        return reject("invalid");
+                                } else {
+                                    member.rejected ??= new Set();
+                                    if (member.rejected.size >= 256)
+                                        return reject("invalid");
+                                    member.rejected.add(commandId);
+                                }
+                            } catch {
+                                return socket.terminate();
+                            }
+                        }
+                        publish(table);
+                        return rejectMove();
+                    }
+                    const result: CommandResult = { gameId, commandId, accepted: true, revision, currentRevision: game.revision };
+                    if (game.revision !== previous)
+                        advance(table, { seat: member.index, move: input.move }, { socket, result });
+                    else {
+                        publish(table);
+                        send(socket, { kind: "commandResult", ...result });
+                    }
                     return;
                 }
 
@@ -359,7 +474,7 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
                     if (typeof credential !== "string" || Object.keys(input).length !== 3)
                         return reject("invalid");
                     const previous = transfer ? ownedSeat(account.id) : seats.get(seatKey(credential));
-                    if (!previous || (previous.table.deadline !== undefined && previous.table.deadline <= Date.now()))
+                    if (!previous || previous.table.closing || (previous.table.deadline !== undefined && previous.table.deadline <= Date.now()))
                         return reject("closed");
                     if (previous.member.owner !== account.id)
                         return reject("auth");
@@ -407,7 +522,7 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
                         tables.set(table.invite, table);
                     } else if (input.kind === "join" && typeof input.invite === "string") {
                         const found = tables.get(input.invite);
-                        if (!found || found.game || (found.deadline !== undefined && found.deadline <= Date.now()))
+                        if (!found || found.closing || found.game || (found.deadline !== undefined && found.deadline <= Date.now()))
                             return reject("closed");
                         table = found;
                     } else return reject("invalid");
@@ -434,7 +549,7 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
                     seats.set(member.key, binding);
                 }
 
-                clearTimeout(hello);
+                clearHello();
                 send(socket, { kind: "welcome", token, presence: presence(binding.table), appearance: binding.table.appearance ?? DEFAULT_ROOM_APPEARANCE });
                 publish(binding.table);
             } catch {
@@ -458,7 +573,11 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
 
     server.on("upgrade", upgrade);
     function dispose(): void {
+        if (disposed) return;
+        disposed = true;
         clearInterval(heartbeat);
+        for (const timer of handshakes.values()) clearTimeout(timer);
+        handshakes.clear();
         server.off("upgrade", upgrade);
         // A process shutdown is not a player leaving the table.
         // Остановка процесса сохраняет места и срок возврата.
@@ -466,7 +585,7 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
             clearTimeout(table.timer);
             clearTimeout(table.retry);
             clearTimeout(table.expires);
-            keep(table);
+            if (!table.closing) keep(table);
         }
         seats.clear();
         tables.clear();
@@ -475,5 +594,20 @@ export function attachRooms(server: Server, access: Access, random?: () => GameR
             client.terminate();
         ws.close();
     }
-    return { dispose, active, activeRoom, revalidate, upgrade };
+    function resources() {
+        let timers = Number(!disposed) + handshakes.size;
+        let receipts = 0;
+        let controllers = 0;
+        let appearances = 0;
+        for (const table of tables.values()) {
+            timers += Number(!!table.timer) + Number(!!table.retry) + Number(!!table.expires);
+            receipts += table.game?.receiptCount ?? 0;
+            controllers += Number(!!table.game);
+            appearances += Number(!!table.appearance);
+            for (const member of table.members)
+                receipts += member?.rejected?.size ?? 0;
+        }
+        return { tables: tables.size, seats: seats.size, active: active.size, sockets: ws.clients.size, timers, receipts, controllers, appearances, uploads };
+    }
+    return { dispose, active, activeRoom, revalidate, upgrade, resources };
 }

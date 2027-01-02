@@ -208,7 +208,7 @@ function KeyboardGuide(): ReactElement {
 }
 
 export function PreferencesPanel({ showLabel = false, showKeyboardButton = false, allowMarriageHighlights = true, onOpenChange }: { readonly showLabel?: boolean; readonly showKeyboardButton?: boolean; readonly allowMarriageHighlights?: boolean; readonly onOpenChange?: (open: boolean) => void }): ReactElement {
-    const { preferences, onChange, personalBackground, setPersonalBackground } = usePreferences();
+    const { preferences, onChange, personalBackground, setPersonalBackground, clearPersonalBackground, backgroundOwner, backgroundStatus } = usePreferences();
     const { t } = useTranslation();
     const [category, setCategory] = useState<Category>("appearance");
     const [open, setOpen] = useState(false);
@@ -242,7 +242,7 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
                             <legend>{t("feltColor")}</legend>
                             <div className="swatches">{FELT_OPTIONS.map(([id, name]) => (
                                 <label key={id} data-felt={id} title={t(name)}>
-                                    <input type="radio" name="felt" aria-label={t(name)} checked={!personalBackground && appearance.felt === id} onChange={() => { setPersonalBackground(); update("appearance", { ...appearance, felt: id }); }}/>
+                                    <input type="radio" name="felt" aria-label={t(name)} checked={!personalBackground && appearance.felt === id} disabled={backgroundStatus === "loading"} onChange={() => { setPersonalBackground("personal"); update("appearance", { ...appearance, felt: id }); }}/>
                                     <span aria-hidden="true"/>
                                 </label>
                             ))}</div>
@@ -314,8 +314,8 @@ export function PreferencesPanel({ showLabel = false, showKeyboardButton = false
                     {renderCategory()}
                 </section>
                 <footer className="preferences-reset">
-                    {category !== "keyboard" && (<button type="button" onClick={() => { if (category === "appearance") setPersonalBackground(); update(category, DEFAULT_PREFERENCES[category]); }}>{t("resetPreferenceCategory")}</button>)}
-                    <button type="button" onClick={() => { setPersonalBackground(); onChange(DEFAULT_PREFERENCES); }}>{t("resetAllPreferences")}</button>
+                    {category !== "keyboard" && (<button type="button" disabled={category === "appearance" && !backgroundOwner} onClick={() => { if (category === "appearance") clearPersonalBackground(); update(category, DEFAULT_PREFERENCES[category]); }}>{t("resetPreferenceCategory")}</button>)}
+                    <button type="button" disabled={!backgroundOwner} onClick={() => { clearPersonalBackground(); onChange(DEFAULT_PREFERENCES); }}>{t("resetAllPreferences")}</button>
                 </footer>
             </ModalDialog>
         </>

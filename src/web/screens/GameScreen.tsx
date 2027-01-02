@@ -15,6 +15,7 @@ import { useGame } from "../game/useGame.ts";
 import { getAutomaticPlayerId } from "../game/automation.ts";
 
 import type { DuelController } from "../../multiplayer/protocol.ts";
+import type { DuelCommandState } from "../game/duel.ts";
 import type { GameController, TableObservation } from "../game/types.ts";
 import { usePreferences } from "../preferences/context.ts";
 
@@ -81,6 +82,7 @@ type GameScreenProps = {
     readonly gameAudio: GameAudioOutput;
     readonly seenLessons: Set<GamePhase>;
     readonly controller: GameController | DuelController;
+    readonly commandState?: DuelCommandState;
     readonly offline?: readonly number[];
     readonly deadline?: number;
 
@@ -94,7 +96,7 @@ type GameScreenProps = {
 // Игровой экран.
 // ##############
 
-export function GameScreen({ gameAudio, seenLessons, controller, offline, deadline, onExit, onReplay, onFinished }: GameScreenProps): ReactElement {
+export function GameScreen({ gameAudio, seenLessons, controller, commandState, offline, deadline, onExit, onReplay, onFinished }: GameScreenProps): ReactElement {
     const { language, t } = useTranslation();
 
     const { preferences: { gameplay, accessibility } } = usePreferences();
@@ -118,10 +120,12 @@ export function GameScreen({ gameAudio, seenLessons, controller, offline, deadli
     const [exchangeDraft, setExchangeDraft] = useState(EMPTY_TRANSFERS);
     const resultsRef = useRef<HTMLHeadingElement>(null);
 
-    const handInteraction = getHandInteraction(observation);
+    const commandPending = commandState === "sent" || commandState === "awaiting" || commandState === "recovering";
+    const hand = getHandInteraction(observation);
+    const handInteraction = commandPending ? { ...hand, canPlay: false } : hand;
     const decisionKind = getTableDecision(observation);
     const isExchanging = decisionKind === "exchange";
-    const canExchange = isExchanging && !presenting;
+    const canExchange = isExchanging && !presenting && !commandPending;
     const recipientIds = observation.actions.exchangeRecipients;
     const transfers = isExchanging ? exchangeDraft.filter(({ recipientId, card }) => recipientIds.includes(recipientId) && observation.hand.some(handCard => getCardId(handCard) === getCardId(card))) : EMPTY_TRANSFERS;
     const assignedCardIds = new Set(transfers.map(({ card }) => getCardId(card)));
@@ -145,7 +149,7 @@ export function GameScreen({ gameAudio, seenLessons, controller, offline, deadli
     const isHumanReviewing = observation.handReviewPlayerId === observation.playerId;
     const humanPlayer = players.find(player => player.isHuman);
 
-    const needsInput = decisionKind !== null || handInteraction.canPlay || isHumanReviewing || maxCutCount !== null;
+    const needsInput = !commandPending && (decisionKind !== null || handInteraction.canPlay || isHumanReviewing || maxCutCount !== null);
     const tabTitle = seatLabel && [needsInput && t("duelYourTurn"), seatLabel, "Thousand"].filter(Boolean).join(" · ");
     useEffect(() => {
         if (tabTitle)
@@ -410,6 +414,8 @@ export function GameScreen({ gameAudio, seenLessons, controller, offline, deadli
         <div className="table-status">
             <div className="table-phase">{seatLabel && <>{seatLabel} · </>}{t("roundNumber", { number: observation.roundNumber })} · {phaseName}</div>
             {deadline !== undefined && <RoomCountdown deadline={deadline}/>}
+            {commandPending && <strong role="status">{t("duelCommandPending")}</strong>}
+            {commandState === "rejected" && <strong role="alert">{t("duelCommandRejected")}</strong>}
             {handInteraction.dangerZone && (<strong className="danger-zone-label"><span aria-hidden="true">⚠</span> {t("dangerActive")}</strong>)}
         </div>
     );
@@ -456,7 +462,7 @@ export function GameScreen({ gameAudio, seenLessons, controller, offline, deadli
     }
 
     const centerActions = (
-        <div className="center-actions" inert={dealing} data-deal-review={dealing || undefined}>
+        <div className="center-actions" inert={dealing || commandPending} data-deal-review={dealing || undefined}>
             {observation.phase === GAME_PHASES.WAITING && (<button type="button" className="primary-table-action" aria-keyshortcuts="Enter" onClick={game.start}>{t("startGame")}<KeyHint keyName="Enter" stacked/></button>)}
 
             {maxCutCount !== null && tip("tipCut")}
@@ -513,7 +519,7 @@ export function GameScreen({ gameAudio, seenLessons, controller, offline, deadli
         </ModalDialog>
     );
     const rulesDialog = panel === "rules" && (<GameRules tableSize={observation.players.length} onBack={() => setPanel(null)}/>);
-    const decision = paused || presenting || lesson !== null ? null : getDecision();
+    const decision = paused || presenting || lesson !== null || commandPending ? null : getDecision();
     const decisionTip = decisionKind === null ? null : tip(DECISION_TIPS[decisionKind]);
 
     const showRandomHint = canTransferSelected && remainingRecipientIds.length > 1;
@@ -543,7 +549,7 @@ export function GameScreen({ gameAudio, seenLessons, controller, offline, deadli
         )
     } : null;
 
-    const cardActions = selectedTransfer !== undefined ? (
+    const cardActions = commandPending ? null : selectedTransfer !== undefined ? (
         <div className="card-actions">
             <button type="button" className="exchange-undo" onClick={() => {
                 tableRef.current?.querySelector<HTMLButtonElement>(".hand-slot[data-assigned='true'][aria-pressed='true']")?.focus({ preventScroll: true });
@@ -565,7 +571,7 @@ export function GameScreen({ gameAudio, seenLessons, controller, offline, deadli
     );
 
     const roundResults = observation.roundResult !== null && (
-        <div className="game-controls round-controls scroll-panel">
+        <div className="game-controls round-controls scroll-panel" inert={commandPending}>
             <ScoringControls observation={observation} players={players} onNextRound={game.start}/>
         </div>
     );

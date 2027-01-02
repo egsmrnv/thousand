@@ -263,5 +263,16 @@ export function createAccounts(directory = join(homedir(), ".thousand"), env = p
         return user && identity ? { id: user.id, profile: identity } : undefined;
     }
 
-    return { handle, account, store, reserved, recordRoom: results.room, dispose() { clearInterval(cleanup); db.close(); } };
+    return {
+        handle, account, store, reserved, recordRoom: results.room,
+        dispose() {
+            clearInterval(cleanup);
+            mail?.close();
+            challenges.clear();
+            pending.clear();
+            limits.clear();
+            resendAfter.clear();
+            db.close();
+        }
+    };
 }

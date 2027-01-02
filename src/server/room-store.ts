@@ -6,7 +6,7 @@ import type { PublicProfile } from "../multiplayer/profile.ts";
 import { createRoom, isRecord } from "./room.ts";
 
 export const RETURN_WINDOW = 30 * 60_000;
-type Seat = { owner: number; key: string };
+type Seat = { owner: number; key: string; released?: boolean };
 type RoomHeader = {
     invite: string;
     gameId: string;
@@ -32,16 +32,24 @@ export function createRoomStore(db: DatabaseSync, lookup: (owner: number) => Pub
             invite TEXT NOT NULL REFERENCES active_rooms(invite) ON DELETE CASCADE,
             revision INTEGER NOT NULL, step TEXT NOT NULL, PRIMARY KEY(invite, revision)
         );
+        CREATE TABLE IF NOT EXISTS room_rejections (
+            invite TEXT NOT NULL REFERENCES active_rooms(invite) ON DELETE CASCADE,
+            seat INTEGER NOT NULL, command_id TEXT NOT NULL, PRIMARY KEY(invite, seat, command_id)
+        );
     `);
-    const save = db.prepare("INSERT INTO active_rooms VALUES (?, 1, ?, ?) ON CONFLICT(invite) DO UPDATE SET header=excluded.header, expires=excluded.expires WHERE version=1");
-    const touch = db.prepare("UPDATE active_rooms SET expires=? WHERE invite=? AND version=1");
-    const remove = db.prepare("DELETE FROM active_rooms WHERE invite=? AND version=1");
-    const append = db.prepare("INSERT INTO room_steps VALUES (?, ?, ?)");
+    const save = db.prepare("INSERT INTO active_rooms VALUES (?, 2, ?, ?) ON CONFLICT(invite) DO UPDATE SET version=2, header=excluded.header, expires=excluded.expires WHERE version IN (1, 2)");
+    const touch = db.prepare("UPDATE active_rooms SET version=2, expires=? WHERE invite=? AND version IN (1, 2)");
+    const remove = db.prepare("DELETE FROM active_rooms WHERE invite=? AND version IN (1, 2)");
+    const append = db.prepare("INSERT INTO room_steps VALUES (?, ?, ?) ON CONFLICT(invite, revision) DO NOTHING");
+    const storedStep = db.prepare("SELECT step FROM room_steps WHERE invite=? AND revision=?");
+    const rejected = db.prepare("SELECT 1 FROM room_rejections WHERE invite=? AND seat=? AND command_id=?");
+    const rejectionCount = db.prepare("SELECT count(*) AS n FROM room_rejections WHERE invite=? AND seat=?");
+    const reject = db.prepare("INSERT INTO room_rejections VALUES (?, ?, ?) ON CONFLICT DO NOTHING");
     const steps = db.prepare("SELECT revision, step FROM room_steps WHERE invite=? ORDER BY revision");
 
     function write(table: RoomHeader, expires: number): void {
         const { gameId, seed, rules } = table;
-        const members = table.members.map(member => member && { owner: member.owner, key: member.key });
+        const members = table.members.map(member => member && { owner: member.owner, key: member.key, ...(member.released && { released: true }) });
         if (!save.run(table.invite, expires, JSON.stringify({ gameId, seed, rules, members })).changes)
             throw new Error("Unsupported room version.");
     }
@@ -69,7 +77,9 @@ export function createRoomStore(db: DatabaseSync, lookup: (owner: number) => Pub
                 throw new Error("Missing or duplicate player.");
             owners.add(seat.owner);
             keys.add(seat.key);
-            return { owner: seat.owner, key: seat.key, profile, index, revision: -1 };
+            if (seat.released !== undefined && seat.released !== true)
+                throw new Error("Invalid release marker.");
+            return { owner: seat.owner, key: seat.key, profile, index, revision: -1, released: seat.released === true };
         });
 
         const game = members.every(Boolean) ? createRoom(rules, { game: deckRandom(data.seed) }, count, data.gameId) : undefined;
@@ -86,14 +96,16 @@ export function createRoomStore(db: DatabaseSync, lookup: (owner: number) => Pub
             if (game.revision !== row.revision)
                 throw new Error("Invalid journal entry.");
         }
+        if (!game?.finished && members.some(member => member?.released))
+            throw new Error("Unexpected release marker.");
         return { invite, gameId: data.gameId, seed: data.seed, count, rules, members, game } as const;
     }
 
     function load() {
         const now = Date.now();
-        db.prepare("DELETE FROM active_rooms WHERE version=1 AND expires<=?").run(now);
+        db.prepare("DELETE FROM active_rooms WHERE version IN (1, 2) AND expires<=?").run(now);
         const tables = [];
-        for (const row of db.prepare("SELECT invite, expires, header FROM active_rooms WHERE version=1").all()) {
+        for (const row of db.prepare("SELECT invite, expires, header FROM active_rooms WHERE version IN (1, 2)").all()) {
             try {
                 if (typeof row.invite !== "string" || typeof row.expires !== "number" || typeof row.header !== "string" || !/^[a-f0-9-]{36}$/.test(row.invite))
                     throw new Error("Invalid room.");
@@ -108,7 +120,20 @@ export function createRoomStore(db: DatabaseSync, lookup: (owner: number) => Pub
     return {
         load, write,
         append(invite: string, revision: number, step: { seat: number; move: unknown } | null): void {
-            append.run(invite, revision, JSON.stringify(step));
+            const encoded = JSON.stringify(step);
+            if (!append.run(invite, revision, encoded).changes && storedStep.get(invite, revision)?.step !== encoded)
+                throw new Error("Conflicting room journal entry.");
+        },
+        isRejected(invite: string, seat: number, commandId: string): boolean {
+            return !!rejected.get(invite, seat, commandId);
+        },
+        reject(invite: string, seat: number, commandId: string): boolean {
+            if (rejected.get(invite, seat, commandId)) return true;
+            // Limit invalid attempts without restricting valid commands or evicting recorded IDs.
+            // Ограничиваем журнал отказов без ограничения допустимых действий.
+            if (Number(rejectionCount.get(invite, seat)?.n) >= 256) return false;
+            reject.run(invite, seat, commandId);
+            return true;
         },
         touch(invite: string, expires: number): void { touch.run(expires, invite); },
         remove(invite: string): void { remove.run(invite); }

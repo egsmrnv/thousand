@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { getCardId } from "thousand-game";
 import { BOT_IDS, getBotProfile } from "../src/bots/index.ts";
 import { WEB_VERSION } from "../src/web/version.ts";
+import { checkPersonalBackgrounds, checkAccountBackgrounds } from "./check-personal-backgrounds.mjs";
 
 const playwrightPath = process.env.THOUSAND_PLAYWRIGHT;
 const { chromium } = await import(playwrightPath === undefined ? "playwright" : pathToFileURL(playwrightPath).href);
@@ -2367,6 +2368,28 @@ async function openRoomSetup(host) {
     return player;
 }
 
+async function personalImages(page) {
+    return page.evaluate(async () => {
+        const name = "thousand.personal-backgrounds";
+        const databases = await indexedDB.databases();
+        if (!databases.some(database => database.name === name)) return [];
+        return new Promise((resolve, reject) => {
+            const request = indexedDB.open(name);
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => {
+                const db = request.result;
+                const transaction = db.transaction("backgrounds", "readonly");
+                const records = transaction.objectStore("backgrounds").getAll();
+                transaction.onabort = () => { db.close(); reject(transaction.error); };
+                transaction.oncomplete = () => {
+                    db.close();
+                    resolve(records.result.filter(record => record.image instanceof Blob).map(record => ({ background: record.background, type: record.image.type, size: record.image.size })));
+                };
+            };
+        });
+    });
+}
+
 async function checkRoomBackground(host, guest) {
     const panel = page => page.locator("#user-preferences[open]");
     const picker = page => panel(page).locator(".room-background");
@@ -2416,8 +2439,12 @@ async function checkRoomBackground(host, guest) {
     await visible(host, "jade");
     await apply(guest).click();
     await visible(host, "uploaded");
+    const sharedAppliedAt = Date.now();
     const sharedImage = page => page.locator(".play-screen").evaluate(element => element.style.backgroundImage);
+    const originalShared = await sharedImage(host);
     assert((await sharedImage(host)).includes("data:image/jpeg;base64,"));
+    assert.deepEqual(await personalImages(host), []);
+    assert.deepEqual(await personalImages(guest), []);
     await togglePermission(false);
     assert.equal(await sharedImage(host), await sharedImage(guest));
     await guest.reload();
@@ -2426,13 +2453,25 @@ async function checkRoomBackground(host, guest) {
     await guest.locator(".table-toolbar .settings-trigger").click();
     await picker(guest).waitFor();
     await guest.locator(".personal-background summary").click();
-    await guest.locator('.personal-background input[type="file"]').setInputFiles(photo);
+    await guest.locator('.personal-background input[type="file"]').setInputFiles({ name: "local-test.png", mimeType: "image/png", buffer: await guest.screenshot() });
     await guest.locator(".play-screen:not([data-room-background])[data-surface=uploaded]").waitFor();
+    assert((await sharedImage(guest)).includes("blob:"));
     await visible(host, "uploaded");
-    await guest.locator(".personal-background input[value=personal]").locator("..").click();
+    assert.equal(await sharedImage(host), originalShared);
+    assert.equal(await picker(guest).getByRole("button", { name: "Выбрать личное фото" }).count(), 0);
     await guest.locator(".personal-background summary").click();
     await picker(guest).locator('[name="hide-background"]').uncheck();
     await togglePermission(true);
+    await picker(guest).getByRole("button", { name: "Выбрать личное фото" }).click();
+    await apply(guest).waitFor();
+    await guest.waitForFunction(value => document.querySelector(".play-screen").style.backgroundImage !== value, originalShared);
+    assert.equal(await sharedImage(host), originalShared);
+    // The server permits one image upload per seat every three seconds.
+    // Сервер разрешает загрузку изображения с места раз в три секунды.
+    await guest.waitForTimeout(Math.max(0, 3100 - (Date.now() - sharedAppliedAt)));
+    await apply(guest).click();
+    await host.waitForFunction(value => document.querySelector(".play-screen").style.backgroundImage !== value, originalShared);
+    await guest.waitForFunction(value => document.querySelector(".play-screen").style.backgroundImage === value, await sharedImage(host));
     await select(guest, "navy");
     await visible(guest, "navy");
     await visible(host, "uploaded");
@@ -2441,13 +2480,101 @@ async function checkRoomBackground(host, guest) {
     for (const page of [host, guest]) await visible(page, "navy");
     await togglePermission(false);
     await picker(guest).locator('[name="hide-background"]').check();
-    await guest.locator(".play-screen:not([data-room-background])").waitFor();
+    await guest.locator(".play-screen:not([data-room-background])[data-surface=uploaded]").waitFor();
     await visible(host, "navy");
     await picker(guest).locator('[name="hide-background"]').uncheck();
     await visible(guest, "navy");
+    assert.deepEqual(await personalImages(host), []);
+    const local = await personalImages(guest);
+    assert.equal(local.length, 1);
+    assert.equal(local[0].type, "image/jpeg");
+    assert.equal(local[0].background, "uploaded");
+    assert(!await guest.evaluate(() => JSON.stringify(localStorage).includes("data:image")));
     await host.screenshot({ path: join(root, "shared-background.png") });
     for (const page of [host, guest]) await panel(page).locator(".modal-close").click();
     await host.screenshot({ path: join(root, "shared-table.png") });
+}
+
+// Drop the sender's responses while leaving its WebSocket open, as with a lost acknowledgement.
+// Теряем ответы отправителю при открытом сокете, чтобы проверить восстановление подтверждения.
+async function trackRoomWire(page) {
+    await page.addInitScript(() => {
+        const wire = window.testRoomWire = { moves: [], received: [], dropped: [], connections: 0, dropNextMove: false };
+        let muted;
+        window.WebSocket = class extends WebSocket {
+            constructor(...args) {
+                super(...args);
+                if (!this.url.endsWith("/__thousand/rooms")) return;
+                window.testRoomSocket = this;
+                const connection = ++wire.connections;
+                this.addEventListener("message", event => {
+                    const message = JSON.parse(event.data);
+                    if (this === muted && (message.kind === "game" || message.kind === "commandResult")) {
+                        wire.dropped.push(message);
+                        event.stopImmediatePropagation();
+                        return;
+                    }
+                    wire.received.push({ connection, message });
+                });
+            }
+            send(data) {
+                if (this.url.endsWith("/__thousand/rooms")) {
+                    const message = JSON.parse(data);
+                    if (message.kind === "move") {
+                        wire.moves.push({ connection: wire.connections, move: message.move });
+                        if (wire.dropNextMove) {
+                            wire.dropNextMove = false;
+                            muted = this;
+                        }
+                    }
+                }
+                super.send(data);
+            }
+        };
+    });
+}
+
+async function checkLostCommandResponse(tabs) {
+    const active = await tabs[0].evaluate(() => window.testRoomWire.received.filter(item => item.message.kind === "game").at(-1).message.snapshot.observation.currentPlayerId);
+    const sender = tabs[active];
+    const receiver = tabs[1 - active];
+    const cut = sender.locator(".cut-controls button");
+    await cut.waitFor();
+    const before = await sender.evaluate(() => {
+        const wire = window.testRoomWire;
+        wire.dropNextMove = true;
+        return { connection: wire.connections, revision: wire.received.filter(item => item.message.kind === "game").at(-1).message.snapshot.revision, moves: wire.moves.length };
+    });
+    await cut.evaluate(button => {
+        button.click();
+        button.click();
+    });
+    await receiver.waitForFunction(revision => window.testRoomWire.received.some(item => item.message.kind === "game" && item.message.snapshot.revision > revision), before.revision);
+    await sender.waitForFunction(connection => window.testRoomWire.connections > connection, before.connection, { timeout: 25000 });
+    await sender.waitForFunction(({ connection, revision }) => window.testRoomWire.received.some(item => item.connection > connection && item.message.kind === "game" && item.message.snapshot.revision > revision), before);
+    await sender.waitForFunction(({ connection, moves }) => {
+        const wire = window.testRoomWire;
+        const commandId = wire.moves[moves].move.commandId;
+        return wire.received.some(item => item.connection > connection && item.message.kind === "commandResult" && item.message.commandId === commandId && item.message.accepted);
+    }, before);
+    await sender.locator(".play-screen").waitFor();
+    const outcome = await sender.evaluate(before => {
+        const wire = window.testRoomWire;
+        return { moves: wire.moves.slice(before.moves), dropped: wire.dropped, received: wire.received.filter(item => item.connection > before.connection) };
+    }, before);
+    assert.equal(outcome.moves.filter(item => item.connection === before.connection).length, 1);
+    assert(outcome.dropped.some(message => message.kind === "game" && message.snapshot.revision > before.revision));
+    const lost = outcome.dropped.find(message => message.kind === "commandResult" && message.accepted);
+    const recovered = outcome.received.find(item => item.message.kind === "commandResult" && item.message.accepted).message;
+    assert.equal(lost.commandId, recovered.commandId);
+    assert.equal(lost.revision, recovered.revision);
+    assert(recovered.currentRevision >= lost.currentRevision);
+    assert.equal(outcome.moves.length, 2);
+    assert(outcome.moves.every(item => item.move.commandId === outcome.moves[0].move.commandId));
+    const restored = outcome.received.find(item => item.message.kind === "game").message.snapshot;
+    assert.equal(restored.gameId, outcome.moves[0].move.gameId);
+    assert.equal(restored.batch, undefined);
+    console.log("Lost command response: one action, reconnect, current snapshot and original receipt OK");
 }
 
 async function checkLocalDuel() {
@@ -2466,6 +2593,7 @@ async function checkLocalDuel() {
 
     try {
         const host = await context.newPage();
+        await trackRoomWire(host);
         await host.goto(base);
         const player = await openRoomSetup(host);
         await host.getByRole("button", { name: "Создать комнату" }).click();
@@ -2483,14 +2611,7 @@ async function checkLocalDuel() {
         await account.close();
         await host.screenshot({ path: join(root, "duel-lobby.png"), animations: "disabled" });
         const guest = await other.newPage();
-        await guest.addInitScript(() => {
-            window.WebSocket = class extends WebSocket {
-                constructor(...args) {
-                    super(...args);
-                    if (this.url.endsWith("/__thousand/rooms")) window.testRoomSocket = this;
-                }
-            };
-        });
+        await trackRoomWire(guest);
         await guest.goto(base);
         await guest.locator(".menu-language select").selectOption("ru");
         await guest.goto(new URL(invite.hash, base).href);
@@ -2505,6 +2626,7 @@ async function checkLocalDuel() {
         }
 
         await checkRoomBackground(host, guest);
+        await checkLostCommandResponse(tabs);
 
         // Repeated cuts are possible before a valid deal.
         // До успешной раздачи возможны повторные снятия.
@@ -2565,6 +2687,7 @@ async function checkLocalDuel() {
         await phone.locator(".hand-slot").nth(9).waitFor();
         assert.match(await phone.title(), /Игрок 2/);
         assert.equal(await phone.locator(".play-screen").getAttribute("data-room-background"), "navy");
+        assert.deepEqual(await personalImages(phone), []);
         assert.equal(new URL(phone.url()).hash, "");
         assert.deepEqual(await phone.locator(".hand-slot").evaluateAll(slots => slots.map(slot => slot.dataset.cardId)), hands[1]);
         await timer.waitFor({ state: "detached" });
@@ -2588,6 +2711,12 @@ async function checkLocalDuel() {
         await returned.locator(".exit-trigger").click();
         await returned.locator(".main-menu").waitFor();
         assert.equal(await returned.locator(".main-menu").getAttribute("data-room-background"), null);
+        const personal = returned.locator(".personal-background");
+        await returned.locator(".settings-trigger").first().click();
+        await selectCategory(returned, "Оформление");
+        await personal.locator("summary").click();
+        await personal.locator('input[value="uploaded"]:checked').waitFor();
+        assert.equal((await personalImages(returned)).length, 1);
         await host.getByText("Стол закрыт", { exact: false }).waitFor();
         assert.deepEqual(errors, []);
         console.log("Local duel: private hands, reconnect, countdown, profile transfer, scoring, next round and exit OK");
@@ -2698,6 +2827,7 @@ try {
         await checkLanRoom(4);
     } else if (mode === "duel") {
         await checkLocalDuel();
+        await checkAccountBackgrounds({ browser, base, registerPlayer });
     } else if (mode === "training") {
         await checkTrainingAndRedeal();
     } else if (mode === "full" || mode === "motion") {
@@ -2712,6 +2842,7 @@ try {
         await checkStaticMetadata();
         await checkAudioReturn();
         await checkPreferences();
+        await checkPersonalBackgrounds({ browser, chromium, base });
         await checkGameGuide();
         await checkTrainingAndRedeal();
         await run({count:4,width:320,height:600,language:"ru",speed:"slow",theme:"light",style:"mixed",layout:"compact-table",danger:true,bananas:true,touch:true});

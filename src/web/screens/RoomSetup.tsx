@@ -45,6 +45,7 @@ export function RoomSetup({ invite, resume, enter, issue, previous, onIdentity, 
     function populate(data: AccountInfo): void {
         onIdentity?.(data);
         setInfo(data);
+        setChallenge("");
         setMode(data.signedIn ? (data.profile ? "profile" : "edit") : "login");
         setNickname(data.profile?.nickname ?? suggestedName());
         setAvatar(data.profile?.avatar ?? (data.photo ? "yandex" : AVATARS[0]));

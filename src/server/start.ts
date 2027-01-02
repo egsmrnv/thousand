@@ -50,3 +50,6 @@ const wifi = createSecureServer(lanCredentials(address), serve);
 const api = attachNetwork(server, lan, undefined, wifi);
 server.listen(port, "127.0.0.1", () => console.log("Thousand · http://localhost:" + port + "/"));
 wifi.listen(port, address, () => console.log("Wi-Fi · " + lan));
+
+for (const signal of ["SIGINT", "SIGTERM"] as const)
+    process.once(signal, () => server.close());

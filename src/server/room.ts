@@ -85,13 +85,23 @@ export function execute(controller: GameController, command: unknown): GameUpdat
 // Одна партия, адресные снимки. Автоматические этапы ведёт сервер.
 // ##############
 
+// JSON object field order does not change the identity of a command.
+// Порядок полей JSON не меняет идентичность команды.
+function canonical(value: unknown): unknown {
+    if (Array.isArray(value))
+        return value.map(canonical);
+    if (isRecord(value))
+        return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]));
+    return value;
+}
+
 export function createRoom(rules: Partial<GameRules> = {}, random: GameRandomSources = {}, count: 2 | 3 | 4 = 2, sessionId?: string) {
     const seats = createRoomControllers(count, rules, random, sessionId);
     const host = seats[0];
     const gameId = host.sessionId;
     let revision = 1;
     let batch: GameEventBatch | undefined = host.start().batch;
-    const receipts = new Map<string, string>();
+    const receipts = new Map<string, { signature: string; revision: number }>();
 
     function commit(update: GameUpdate | void): void {
         // (!) A skipped review still transfers control without producing an event.
@@ -100,16 +110,17 @@ export function createRoom(rules: Partial<GameRules> = {}, random: GameRandomSou
         batch = update?.batch;
     }
 
-    function move(seat: number, input: unknown): void {
+    function move(seat: number, input: unknown): number {
         if (!isRecord(input) || Object.keys(input).length !== 5 || input.gameId !== gameId || typeof input.commandId !== "string" || !/^[\w-]{1,64}$/.test(input.commandId))
             throw new Error("Invalid move.");
 
         const key = seat + "/" + input.commandId;
-        const signature = JSON.stringify([input.revision, input.dealAttempt, input.command]);
-        if (receipts.has(key)) {
-            if (receipts.get(key) !== signature)
+        const signature = JSON.stringify([input.revision, input.dealAttempt, canonical(input.command)]);
+        const receipt = receipts.get(key);
+        if (receipt) {
+            if (receipt.signature !== signature)
                 throw new Error("Reused command ID.");
-            return;
+            return receipt.revision;
         }
 
         const controller = seats[seat];
@@ -117,7 +128,8 @@ export function createRoom(rules: Partial<GameRules> = {}, random: GameRandomSou
             throw new Error("Stale move.");
 
         commit(execute(controller, input.command));
-        receipts.set(key, signature);
+        receipts.set(key, { signature, revision });
+        return revision;
     }
 
     function read(seat: number, previous: number): DuelSnapshot {
@@ -148,5 +160,5 @@ export function createRoom(rules: Partial<GameRules> = {}, random: GameRandomSou
         };
     }
 
-    return { read, move, pendingStep, get revision() { return revision; }, get finished() { return host.getObservation().phase === GAME_PHASES.FINISHED; } };
+    return { read, move, pendingStep, hasReceipt: (seat: number, commandId: string): boolean => receipts.has(seat + "/" + commandId), get revision() { return revision; }, get receiptCount() { return receipts.size; }, get finished() { return host.getObservation().phase === GAME_PHASES.FINISHED; } };
 }

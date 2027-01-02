@@ -251,10 +251,11 @@ test("WebSocket invitations assign private seats, resume a session and expire on
     const move = { kind: "move", move: { gameId, revision, dealAttempt: observation.dealAttempt, commandId: "cut", command: { kind: "cut", count: 2 } } };
     const other = (observation.currentPlayerId + 1) % clients.length;
     clients[other].send(move);
-    assert.deepEqual((await clients[other].read("game")).snapshot, views[other]);
+    assert.deepEqual(await clients[other].read("commandResult"), { protocol: DUEL_VERSION, kind: "commandResult", gameId, commandId: "cut", accepted: false, currentRevision: revision });
     clients[observation.currentPlayerId].send(move);
     for (const client of clients)
         assert.equal((await client.read("game")).snapshot.revision, revision + 1);
+    assert.deepEqual(await clients[observation.currentPlayerId].read("commandResult"), { protocol: DUEL_VERSION, kind: "commandResult", gameId, commandId: "cut", accepted: true, revision: revision + 1, currentRevision: revision + 1 });
 
     await rejected({ kind: "resume", token: guestToken }, "auth", "anonymous");
     await rejected({ kind: "resume", token: guestToken }, "auth", "Extra");

@@ -3,9 +3,10 @@ import type { ReactElement } from "react";
 import type { GamePhase } from "thousand-game";
 import type { GameAudioOutput } from "../audio/useGameAudio.ts";
 import { connectDuel, initialDuel, ONLINE } from "../game/duel.ts";
-import type { DuelLaunch, DuelView, JoinOptions } from "../game/duel.ts";
+import type { DuelCommandState, DuelLaunch, DuelView, JoinOptions } from "../game/duel.ts";
 import { DEFAULT_ROOM_APPEARANCE } from "../../multiplayer/protocol.ts";
 import type { BackgroundPreview, Lobby, RoomAppearance } from "../../multiplayer/protocol.ts";
+import type { AccountInfo } from "../../multiplayer/profile.ts";
 import { useTranslation } from "../locale-context.ts";
 import { ScreenFrame } from "./ScreenFrame.tsx";
 import { RoomCountdown } from "../components/RoomCountdown.tsx";
@@ -55,9 +56,10 @@ function WaitingRoom({ lobby, offline, deadline }: { lobby: Lobby; offline: read
     );
 }
 
-export function DuelScreen({ launch, gameAudio, onBack }: { launch: DuelLaunch; gameAudio: GameAudioOutput; onBack: () => void }): ReactElement {
+export function DuelScreen({ launch, gameAudio, onIdentity, onBack }: { launch: DuelLaunch; gameAudio: GameAudioOutput; onIdentity: (info: AccountInfo) => void; onBack: () => void }): ReactElement {
     const { t } = useTranslation();
     const [view, setView] = useState<DuelView>({ kind: "connecting" });
+    const [commandState, setCommandState] = useState<DuelCommandState>("ready");
     const [presence, setPresence] = useState<{ offline: readonly number[]; deadline?: number }>({ offline: [] });
     const [room, setRoom] = useState<{ appearance: RoomAppearance; rejected: boolean }>({ appearance: DEFAULT_ROOM_APPEARANCE, rejected: false });
     const [preview, setPreview] = useState<BackgroundPreview>();
@@ -79,7 +81,7 @@ export function DuelScreen({ launch, gameAudio, onBack }: { launch: DuelLaunch; 
                 appearance: appearance.background === "uploaded" && !appearance.jpeg ? { ...appearance, jpeg: previous.appearance.jpeg } : appearance,
                 rejected
             }));
-        });
+        }, setCommandState);
         connection.current = session;
         return () => session.disconnect();
     }, [options]);
@@ -103,7 +105,7 @@ export function DuelScreen({ launch, gameAudio, onBack }: { launch: DuelLaunch; 
         const { controller } = view;
         return (
             <RoomBackgroundContext.Provider value={{ ...room, host: controller.humanPlayerId === 0, hidden, setHidden, preview, setPreview, change: controller.changeAppearance }}>
-                <GameScreen key={controller.sessionId} controller={controller} offline={presence.offline} deadline={presence.deadline} gameAudio={gameAudio} seenLessons={seenLessons} onExit={leave}/>
+                <GameScreen key={controller.sessionId} controller={controller} commandState={commandState} offline={presence.offline} deadline={presence.deadline} gameAudio={gameAudio} seenLessons={seenLessons} onExit={leave}/>
             </RoomBackgroundContext.Provider>
         );
     }
@@ -115,7 +117,7 @@ export function DuelScreen({ launch, gameAudio, onBack }: { launch: DuelLaunch; 
 
     return (
         <ScreenFrame title={t("localDuel")} wide={false} showPreferences={view.kind !== "reconnecting"} onBack={leave} primaryAction={view.kind === "reconnecting" && <button className="setup-button primary" type="button" onClick={() => connection.current?.retry()}>{t("duelRetry")}</button>}>
-            {!options || issue ? <RoomSetup resume={resume} previous={options?.kind === "resume" ? null : options} invite={"invite" in launch ? launch.invite : undefined} issue={issue} enter={value => { setView({ kind: "connecting" }); setOptions(value); }}/>
+            {!options || issue ? <RoomSetup onIdentity={onIdentity} resume={resume} previous={options?.kind === "resume" ? null : options} invite={"invite" in launch ? launch.invite : undefined} issue={issue} enter={value => { setView({ kind: "connecting" }); setOptions(value); }}/>
                 : view.kind === "waiting" ? <WaitingRoom lobby={view.lobby} {...presence}/> : <strong role="status">{t(status)}</strong>}
             {view.kind === "unavailable" && <button className="setup-button primary" type="button" onClick={() => location.reload()}>{t("duelReconnect")}</button>}
         </ScreenFrame>

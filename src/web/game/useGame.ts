@@ -118,8 +118,8 @@ export function useGame(controller: GameController | DuelController, botSpeed: B
 
         const transfers = command.kind === "exchange" ? command.transfers : undefined;
         if ("send" in controller) {
-            pendingTransfers.current = transfers;
-            controller.send(command);
+            if (controller.send(command))
+                pendingTransfers.current = transfers;
         } else
             execute(observation, () => {
                 const update = local(controller);
